@@ -182,6 +182,90 @@ class ReadinessParseResponse(APIModel):
     monitors: list[ReadinessMonitorResult] = Field(default_factory=list, max_length=32)
 
 
+class LiveDataTransformKind(StrEnum):
+    UNSIGNED_8 = "unsigned_8"
+    UNSIGNED_16_BE = "unsigned_16_be"
+
+
+class LiveDataManifestRequest(APIModel):
+    schema_version: Literal["1"] = SCHEMA_VERSION
+    purpose: Literal["standalone_live_data"] = "standalone_live_data"
+    supported_pids: list[str] = Field(max_length=256)
+    supported_transforms: list[LiveDataTransformKind] = Field(max_length=16)
+    profile_id: str | None = Field(default=None, max_length=100)
+    profile_version: str | None = Field(default=None, max_length=30)
+
+    @field_validator("supported_pids")
+    @classmethod
+    def normalize_pids(cls, values: list[str]) -> list[str]:
+        normalized = [value.upper() for value in values]
+        if any(re.fullmatch(r"[0-9A-F]{2}", value) is None for value in normalized):
+            raise ValueError("supported_pids must contain two-digit hexadecimal values")
+        return list(dict.fromkeys(normalized))
+
+
+class LiveDataTransform(APIModel):
+    kind: LiveDataTransformKind
+    scale: float
+    offset: float = 0
+
+
+class LiveDataSignalDefinition(APIModel):
+    id: str = Field(pattern=r"^[a-z][A-Za-z0-9]*$")
+    mode: Literal[1]
+    pid: str = Field(pattern=r"^[0-9A-F]{2}$")
+    command: str = Field(pattern=r"^01[0-9A-F]{2}$")
+    response_mode: Literal["41"] = "41"
+    name: str = Field(min_length=1, max_length=100)
+    unit: str = Field(max_length=20)
+    byte_count: int = Field(ge=1, le=4)
+    transform: LiveDataTransform
+    precision: int = Field(ge=0, le=3)
+    poll_interval_ms: int = Field(ge=100, le=10_000)
+
+
+class LiveDataManifestResponse(APIModel):
+    schema_version: Literal["1"] = SCHEMA_VERSION
+    manifest_id: str = Field(pattern=r"^[a-f0-9]{16}$")
+    catalog_version: str
+    profile_id: str | None = None
+    profile_version: str | None = None
+    signals: list[LiveDataSignalDefinition] = Field(default_factory=list, max_length=128)
+    limitations: list[str] = Field(default_factory=list, max_length=128)
+
+
+class Mode06ParseRequest(APIModel):
+    schema_version: Literal["1"] = SCHEMA_VERSION
+    response: str = Field(min_length=1, max_length=64_000)
+    profile_id: str | None = Field(default=None, max_length=100)
+    profile_version: str | None = Field(default=None, max_length=30)
+
+
+class Mode06ResultStatus(StrEnum):
+    PASS = "pass"
+    FAIL = "fail"
+    UNINTERPRETED = "uninterpreted"
+
+
+class Mode06TestResult(APIModel):
+    monitor_id: str = Field(pattern=r"^[0-9A-F]{2}$")
+    test_id: str = Field(pattern=r"^[0-9A-F]{2}$")
+    unit_and_scaling_id: str = Field(pattern=r"^[0-9A-F]{2}$")
+    name: str | None = Field(default=None, max_length=120)
+    value: float | None = None
+    minimum: float | None = None
+    maximum: float | None = None
+    unit: str | None = Field(default=None, max_length=20)
+    status: Mode06ResultStatus
+    limitation: str | None = Field(default=None, max_length=240)
+
+
+class Mode06ParseResponse(APIModel):
+    schema_version: Literal["1"] = SCHEMA_VERSION
+    catalog_version: str
+    results: list[Mode06TestResult] = Field(default_factory=list, max_length=512)
+
+
 class HealthResponse(APIModel):
     status: Literal["ok"] = "ok"
     service: Literal["carpal-backend"] = "carpal-backend"

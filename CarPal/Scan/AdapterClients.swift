@@ -67,9 +67,21 @@ protocol ReadinessReading: Sendable {
     func readReadiness() async throws -> ReadinessReport
 }
 
-protocol ScanDiagnosticCapabilities: OBDCapabilityDiscovering, Sendable {
-    func initializeSession() async throws
-    func retrieveCoreData() async throws -> RawScanData
+protocol FreezeFrameReading: Sendable {
+    func readFreezeFrame() async throws -> FreezeFrameReport
+}
+
+protocol LiveDataReading: Sendable {
+    func readLiveDataManifest() async throws -> LiveDataManifest
+    func readLiveDataSample(for signal: LiveDataSignal) async throws -> LiveDataSample
+}
+
+protocol Mode06Reading: Sendable {
+    func readMode06() async throws -> Mode06Report
+}
+
+protocol DiagnosticProfileContextConfiguring: Sendable {
+    func setDiagnosticProfile(id: String?, version: String?) async
 }
 
 protocol OBDSessionInitializing: Sendable {
@@ -98,7 +110,10 @@ struct OBDCommandSession: Sendable {
     }
 
     nonisolated func execute(_ request: ELMCommandRequest) async throws -> String {
-        try await executeRequest(request)
+        try Task.checkCancellation()
+        let response = try await executeRequest(request)
+        try Task.checkCancellation()
+        return response
     }
 }
 
@@ -213,11 +228,12 @@ enum MockScanScenario: String, CaseIterable, Sendable {
     case healthy
     case incompleteData
     case connectionFailure
+    case moving
 }
 
 @MainActor
-final class ScriptedMockAdapter: BluetoothAdapterClient, ScanDiagnosticCapabilities,
-    OBDSessionInitializing, VehicleIdentityReading, TroubleCodeReading, ReadinessReading,
+final class ScriptedMockAdapter: BluetoothAdapterClient, ELMCommandExecuting,
+    OBDSessionInitializing, VehicleIdentityReading,
     @unchecked Sendable {
     private enum MockError: Error {
         case connectionInterrupted
@@ -226,6 +242,7 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ScanDiagnosticCapabilit
     private let scenario: MockScanScenario
     private let delay: Duration
     private var stateHandler: (@MainActor @Sendable (AdapterConnectionState) -> Void)?
+    private var liveSampleIndex = 0
     private(set) var connectionState: AdapterConnectionState = .notChecked {
         didSet { stateHandler?(connectionState) }
     }
@@ -265,76 +282,54 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ScanDiagnosticCapabilit
         try await pause()
     }
 
-    func discoverSupport() async throws -> OBDSupportReport {
-        try await pause()
-        return OBDSupportReport(
-            unavailableOptionalReadings: ["Intake airflow", "Fuel level"]
-        )
-    }
-
-    func retrieveCoreData() async throws -> RawScanData {
-        try await pause()
-
-        var values: [SensorMetric: Double] = [
-            .engineRPM: 742,
-            .vehicleSpeed: 0,
-            .coolantTemperature: 91,
-            .calculatedEngineLoad: 24,
-            .throttlePosition: 17,
-            .shortTermFuelTrim: 3.1,
-            .longTermFuelTrim: 8.4,
-            .controlModuleVoltage: 14.2
-        ]
-
-        if scenario == .incompleteData {
-            values.removeValue(forKey: .engineRPM)
-            values.removeValue(forKey: .coolantTemperature)
-            values.removeValue(forKey: .controlModuleVoltage)
+    func execute(_ request: ELMCommandRequest) async throws -> String {
+        try await Task.sleep(for: min(delay, .milliseconds(120)))
+        guard case .connected = connectionState else {
+            throw OBDTransportError.connectionFailed("Scripted adapter disconnected")
         }
-
-        let codes = scenario == .serviceSoon
-            ? [DiagnosticTroubleCode(code: "P0171", summary: "System too lean")]
-            : []
-
-        return RawScanData(
-            values: values,
-            troubleCodes: codes,
-            troubleCodesAvailable: true,
-            fuelSystemStatus: scenario == .incompleteData ? nil : "Closed loop",
-            freezeFrameAvailable: scenario == .serviceSoon
-        )
+        return switch request.command {
+        case "ATZ", "ATI": "ELM327 v1.5"
+        case "ATDP": "ISO 15765-4 CAN"
+        case "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0": "OK"
+        case "0100": scenario == .incompleteData ? "41 00 B6 08 80 01" : "41 00 BE 18 80 01"
+        case "0120": "41 20 00 00 00 01"
+        case "0140": scenario == .incompleteData ? "41 40 00 00 00 00" : "41 40 40 00 00 00"
+        case "0101":
+            switch scenario {
+            case .serviceSoon: "41 01 81 E0 A5 00"
+            case .incompleteData: "41 01 00 E0 A5 20"
+            default: "41 01 00 E0 A5 00"
+            }
+        case "0103": "41 03 02 00"
+        case "0104": "41 04 3D"
+        case "0105": "41 05 83"
+        case "0106": "41 06 84"
+        case "0107": "41 07 8B"
+        case "010C": nextScriptedRPM()
+        case "010D": scenario == .moving ? "41 0D 16" : "41 0D 00"
+        case "0111": "41 11 2B"
+        case "0142": "41 42 37 78"
+        case "0900": "49 00 50 40 00 00"
+        case "0902": "0: 49 02 01 4A 54 4A 59 41 52\n1: 42 5A 30 4C 32 30 30 30\n2: 30 30 31"
+        case "0904": "49 04 01 43 41 4C 2D 4E 58 33 30 30 2D 54 45 53 54"
+        case "090A": "49 0A 01 45 43 4D"
+        case "03": scenario == .serviceSoon ? "43 01 71" : "43 00 00"
+        case "07": scenario == .serviceSoon ? "47 03 00" : "47 00 00"
+        case "0A": scenario == .incompleteData ? "NO DATA" : "4A 00 00"
+        case "020200": scenario == .serviceSoon ? "42 02 00 01 71" : "NO DATA"
+        case "020400": "42 04 00 78"
+        case "020500": "42 05 00 80"
+        case "020C00": "42 0C 00 1C C8"
+        case "020D00": "42 0D 00 3E"
+        case "06": "46 01 01 0B 00 18 00 0A 00 32\n46 A2 0B 7F 00 18 00 0A 00 32"
+        default: "NO DATA"
+        }
     }
 
-    func readTroubleCodes() async throws -> TroubleCodeReport {
-        try await pause()
-        guard scenario != .connectionFailure else { throw MockError.connectionInterrupted }
-        guard scenario == .serviceSoon else { return TroubleCodeReport() }
-        return TroubleCodeReport(
-            confirmed: [
-                DiagnosticTroubleCode(code: "P0171", summary: "System too lean (bank 1)")
-            ],
-            pending: [
-                DiagnosticTroubleCode(code: "P0300", summary: "Random or multiple cylinder misfire detected")
-            ]
-        )
-    }
-
-    func readReadiness() async throws -> ReadinessReport {
-        try await pause()
-        guard scenario != .connectionFailure else { throw MockError.connectionInterrupted }
-        return ReadinessReport(
-            isMILOn: scenario == .serviceSoon,
-            confirmedDTCCount: scenario == .serviceSoon ? 1 : 0,
-            ignitionType: .spark,
-            monitors: [
-                ReadinessMonitor(id: "misfire", name: "Misfire", isComplete: true),
-                ReadinessMonitor(id: "fuelSystem", name: "Fuel system", isComplete: true),
-                ReadinessMonitor(id: "components", name: "Comprehensive components", isComplete: true),
-                ReadinessMonitor(id: "catalyst", name: "Catalyst", isComplete: scenario != .incompleteData),
-                ReadinessMonitor(id: "oxygenSensor", name: "Oxygen sensor", isComplete: true),
-                ReadinessMonitor(id: "evaporativeSystem", name: "Evaporative system", isComplete: scenario != .incompleteData)
-            ]
-        )
+    private func nextScriptedRPM() -> String {
+        liveSampleIndex += 1
+        let rpm = 740.0 + sin(Double(liveSampleIndex) / 2.4) * 55
+        return String(format: "41 0C %04X", Int(rpm * 4))
     }
 
     func readVehicleIdentity() async throws -> OBDVehicleIdentity {
@@ -356,40 +351,53 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ScanDiagnosticCapabilit
 @MainActor
 final class VehicleIntegration {
     let sessionManager: AdapterSessionManager
-    let diagnostics: any ScanDiagnosticCapabilities
     let identityReader: any VehicleIdentityReading
     let troubleCodeReader: any TroubleCodeReading
     let readinessReader: any ReadinessReading
+    let freezeFrameReader: any FreezeFrameReading
+    let liveDataReader: any LiveDataReading
+    let mode06Reader: any Mode06Reading
+    let quickScanReader: any QuickScanReading
+    private let profileConfigurer: any DiagnosticProfileContextConfiguring
 
     init(
         adapterClient: any BluetoothAdapterClient,
-        diagnostics: any ScanDiagnosticCapabilities,
         initializer: any OBDSessionInitializing,
         identityReader: any VehicleIdentityReading,
         troubleCodeReader: any TroubleCodeReading,
-        readinessReader: any ReadinessReading
+        readinessReader: any ReadinessReading,
+        freezeFrameReader: any FreezeFrameReading,
+        liveDataReader: any LiveDataReading,
+        mode06Reader: any Mode06Reading,
+        quickScanReader: any QuickScanReading,
+        profileConfigurer: any DiagnosticProfileContextConfiguring
     ) {
         sessionManager = AdapterSessionManager(client: adapterClient, initializer: initializer)
-        self.diagnostics = diagnostics
         self.identityReader = identityReader
         self.troubleCodeReader = troubleCodeReader
         self.readinessReader = readinessReader
+        self.freezeFrameReader = freezeFrameReader
+        self.liveDataReader = liveDataReader
+        self.mode06Reader = mode06Reader
+        self.quickScanReader = quickScanReader
+        self.profileConfigurer = profileConfigurer
     }
 
     static func live() -> VehicleIntegration {
         let client = CoreBluetoothOBDClient()
         let scheduler = OBDCommandScheduler(executor: client)
-        let service = StandardOBDDiagnosticService(
-            scheduler: scheduler,
-            diagnosticParsingClient: BackendConfiguration.diagnosticParsingClient
-        )
+        let service = StandardOBDDiagnosticService(scheduler: scheduler)
         return VehicleIntegration(
             adapterClient: client,
-            diagnostics: service,
             initializer: service,
             identityReader: service,
             troubleCodeReader: service,
-            readinessReader: service
+            readinessReader: service,
+            freezeFrameReader: service,
+            liveDataReader: service,
+            mode06Reader: service,
+            quickScanReader: service,
+            profileConfigurer: service
         )
     }
 
@@ -398,13 +406,24 @@ final class VehicleIntegration {
         delay: Duration = .milliseconds(650)
     ) -> VehicleIntegration {
         let mock = ScriptedMockAdapter(scenario: scenario, delay: delay)
+        let service = StandardOBDDiagnosticService(
+            scheduler: OBDCommandScheduler(executor: mock), usesScriptedMode06Catalog: true
+        )
         return VehicleIntegration(
             adapterClient: mock,
-            diagnostics: mock,
-            initializer: mock,
-            identityReader: mock,
-            troubleCodeReader: mock,
-            readinessReader: mock
+            initializer: service,
+            identityReader: service,
+            troubleCodeReader: service,
+            readinessReader: service,
+            freezeFrameReader: service,
+            liveDataReader: service,
+            mode06Reader: service,
+            quickScanReader: service,
+            profileConfigurer: service
         )
+    }
+
+    func configureDiagnosticProfile(id: String?, version: String?) async {
+        await profileConfigurer.setDiagnosticProfile(id: id, version: version)
     }
 }

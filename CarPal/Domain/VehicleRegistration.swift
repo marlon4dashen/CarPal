@@ -83,6 +83,7 @@ struct ConfirmedVehicleRegistration: Equatable, Sendable {
     let fuelTypeSource: APIAttributeSource
     let driveTypeSource: APIAttributeSource
     let diagnosticEligibility: APIDiagnosticEligibility
+    let vinSource: APIAttributeSource
 }
 
 struct VehicleRegistrationSelectionPolicy: Sendable {
@@ -90,6 +91,32 @@ struct VehicleRegistrationSelectionPolicy: Sendable {
 
     init(catalog: LexusVehicleCatalogRepository = .shared) {
         self.catalog = catalog
+    }
+
+    func catalogVariants(year: String) -> [String] {
+        catalog.seriesNames.flatMap { catalog.variants(forSeries: $0, year: year) }
+    }
+
+    func selectCatalogVariant(_ variant: String, in draft: inout VehicleRegistrationDraft) {
+        guard variant.isEmpty || catalogVariants(year: draft.modelYear).contains(variant) else { return }
+        let previousName = [draft.make, draft.model].filter { !$0.isEmpty }.joined(separator: " ")
+        draft.make = variant.isEmpty ? "" : catalog.makeName
+        draft.model = variant
+        draft.trim = ""
+        draft.colour = ""
+        draft.engineModel = ""
+        draft.driveType = ""
+        draft.transmissionStyle = ""
+        draft.fuelType = catalog.fuelType(for: draft.vehicleDraft) ?? ""
+        if draft.nickname.isEmpty || draft.nickname == previousName {
+            draft.nickname = [draft.make, draft.model].filter { !$0.isEmpty }.joined(separator: " ")
+        }
+    }
+
+    func validatesCatalogIdentity(_ draft: VehicleRegistrationDraft) -> Bool {
+        draft.make == catalog.makeName
+            && catalogVariants(year: draft.modelYear).contains(draft.model)
+            && draft.fuelType == (catalog.fuelType(for: draft.vehicleDraft) ?? "")
     }
 
     func trimOptions(for draft: VehicleRegistrationDraft) -> [String] {

@@ -56,9 +56,11 @@ private struct VehicleAppFlow: View {
     @State private var presentedDestination: PlaceholderDestination?
     @State private var showsEditVehicle = false
     @State private var vehicleIntegration = DebugLaunchConfiguration.usesMockAdapter
-        ? VehicleIntegration.scripted()
+        ? VehicleIntegration.scripted(scenario: DebugLaunchConfiguration.mockScenario)
         : VehicleIntegration.live()
-    private let backendClient = BackendConfiguration.vehicleIdentificationClient
+    private let identificationClient = VehicleIdentificationConfiguration.client(
+        usesScriptedAdapter: DebugLaunchConfiguration.usesMockAdapter
+    )
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -68,19 +70,23 @@ private struct VehicleAppFlow: View {
                         vehicle: vehicle.draft,
                         adapterState: adapterState,
                         assessment: latestAssessment,
+                        scanUnavailabilityReason: vehicle.scanUnavailabilityReason,
                         onCheckAdapter: checkAdapterConnection,
                         onScan: startScan,
                         onEdit: { showsEditVehicle = true },
                         onHistory: { path.append(.history) },
                         onTroubleCodes: { openDiagnosticTool(.troubleCodes) },
                         onReadiness: { openDiagnosticTool(.readiness) },
+                        onFreezeFrame: { openDiagnosticTool(.freezeFrame) },
+                        onLiveData: { openDiagnosticTool(.liveData) },
+                        onMode06: { openDiagnosticTool(.mode06) },
                         onSettings: { presentedDestination = .settings }
                     )
                 } else {
                     VehicleRegistrationView(
                         store: store,
                         integration: vehicleIntegration,
-                        backendClient: backendClient
+                        identificationClient: identificationClient
                     )
                 }
             }
@@ -115,9 +121,18 @@ private struct VehicleAppFlow: View {
         switch route {
         case .scan:
             if let vehicle = store.vehicle {
-                ScanProcessView(vehicleID: vehicle.id, coordinator: scanCoordinator) { result in
+                ScanProcessView(coordinator: QuickScanCoordinator(
+                    sessionManager: vehicleIntegration.sessionManager,
+                    reader: vehicleIntegration.quickScanReader,
+                    vehicleID: vehicle.id,
+                    context: QuickScanVehicleContext(
+                        savedVIN: vehicle.vin.nilIfEmpty,
+                        profileID: vehicle.diagnosticProfileID.nilIfEmpty,
+                        profileVersion: vehicle.diagnosticProfileVersion.nilIfEmpty
+                    )
+                )) { result in
                     try historyStore.save(result)
-                    path.append(.result(result.id))
+                    path = [.result(result.id)]
                 }
             } else {
                 ContentUnavailableView("Vehicle unavailable", systemImage: "car.fill")
@@ -143,18 +158,17 @@ private struct VehicleAppFlow: View {
             TroubleCodesView(reader: vehicleIntegration.troubleCodeReader)
         case .readiness:
             ReadinessView(reader: vehicleIntegration.readinessReader)
+        case .freezeFrame:
+            FreezeFrameView(reader: vehicleIntegration.freezeFrameReader)
+        case .liveData:
+            LiveDataView(reader: vehicleIntegration.liveDataReader)
+        case .mode06:
+            Mode06View(reader: vehicleIntegration.mode06Reader)
         }
     }
 
     private var adapterState: AdapterConnectionState {
         vehicleIntegration.sessionManager.connectionState
-    }
-
-    private var scanCoordinator: ScanCoordinator {
-        ScanCoordinator(
-            sessionManager: vehicleIntegration.sessionManager,
-            diagnostics: vehicleIntegration.diagnostics
-        )
     }
 
     private func checkAdapterConnection() {
@@ -171,13 +185,18 @@ private struct VehicleAppFlow: View {
     }
 
     private func startScan() {
-        guard adapterState.isReadyForScan else { return }
+        guard path.isEmpty, adapterState.isReadyForScan,
+              let vehicle = store.vehicle, vehicle.scanUnavailabilityReason == nil else { return }
         path.append(.scan)
     }
 
     private func openDiagnosticTool(_ route: VehicleAppRoute) {
         guard adapterState.isReadyForScan else { return }
-        path.append(route)
+        Task {
+            await configureDiagnosticProfile(for: route)
+            guard adapterState.isReadyForScan, path.isEmpty else { return }
+            path.append(route)
+        }
     }
 
     private func openDebugDiagnosticDestinationIfRequested() async {
@@ -187,6 +206,7 @@ private struct VehicleAppFlow: View {
               let route = DebugLaunchConfiguration.diagnosticRoute else { return }
         do {
             try await vehicleIntegration.sessionManager.prepareConnection()
+            await configureDiagnosticProfile(for: route)
             path.append(route)
         } catch {
             // The destination remains closed so Vehicle Home can present connection recovery.
@@ -194,14 +214,30 @@ private struct VehicleAppFlow: View {
 #endif
     }
 
+    private func configureDiagnosticProfile(for route: VehicleAppRoute) async {
+        guard route == .liveData || route == .mode06 else { return }
+        guard let vehicle = store.vehicle,
+              let vin = vehicle.vin.nilIfEmpty,
+              let id = vehicle.diagnosticProfileID.nilIfEmpty,
+              let version = vehicle.diagnosticProfileVersion.nilIfEmpty,
+              let registry = try? DiagnosticProfileRegistry.bundled.get(),
+              registry.containsEnabledProfile(id: id, version: version),
+              let connectedIdentity = try? await vehicleIntegration.identityReader.readVehicleIdentity(),
+              connectedIdentity.vin?.uppercased() == vin.uppercased() else {
+            await vehicleIntegration.configureDiagnosticProfile(id: nil, version: nil)
+            return
+        }
+        await vehicleIntegration.configureDiagnosticProfile(id: id, version: version)
+    }
+
     private var latestAssessment: AssessmentPreview? {
         if let latest = historyStore.results.first {
             return AssessmentPreview(
                 status: latest.status,
-                score: latest.score,
-                completeness: latest.completeness,
                 scannedAt: latest.scannedAt,
-                nextAction: latest.action.title
+                nextAction: latest.action.title,
+                quickStatus: latest.quickAssessment == nil ? nil : latest.displayStatus,
+                confidence: latest.quickAssessment?.confidence.rawValue
             )
         }
         return DebugLaunchConfiguration.assessment
@@ -209,7 +245,8 @@ private struct VehicleAppFlow: View {
 
     private func handlePrimaryAction(for result: ScanResult) {
         if result.action == .scanAgain {
-            path = [.scan]
+            path.removeAll()
+            startScan()
         } else {
             path.removeAll()
         }
@@ -225,6 +262,10 @@ private struct VehicleAppFlow: View {
         path.removeAll()
         showsEditVehicle = false
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 private struct EditVehicleSheet: View {
@@ -315,6 +356,13 @@ private enum DebugLaunchConfiguration {
         arguments.contains("-useMockAdapter")
     }
 
+    static var mockScenario: MockScanScenario {
+        guard let index = arguments.firstIndex(of: "-mockScanScenario"),
+              arguments.indices.contains(index + 1),
+              let scenario = MockScanScenario(rawValue: arguments[index + 1]) else { return .serviceSoon }
+        return scenario
+    }
+
     static var assessment: AssessmentPreview? {
         nil
     }
@@ -322,10 +370,14 @@ private enum DebugLaunchConfiguration {
     static var diagnosticRoute: VehicleAppRoute? {
         if arguments.contains("-openMockTroubleCodes") { return .troubleCodes }
         if arguments.contains("-openMockReadiness") { return .readiness }
+        if arguments.contains("-openMockFreezeFrame") { return .freezeFrame }
+        if arguments.contains("-openMockLiveData") { return .liveData }
+        if arguments.contains("-openMockMode06") { return .mode06 }
         return nil
     }
 #else
     static let usesMockAdapter = false
+    static let mockScenario = MockScanScenario.serviceSoon
     static let assessment: AssessmentPreview? = nil
     static let diagnosticRoute: VehicleAppRoute? = nil
 #endif
@@ -357,4 +409,7 @@ private enum VehicleAppRoute: Hashable {
     case history
     case troubleCodes
     case readiness
+    case freezeFrame
+    case liveData
+    case mode06
 }

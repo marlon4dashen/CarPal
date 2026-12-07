@@ -13,7 +13,7 @@ struct VehicleRegistrationCoordinatorTests {
         let coordinator = VehicleRegistrationCoordinator(
             sessionManager: AdapterSessionManager(client: adapter, initializer: adapter),
             identityReader: adapter,
-            backendClient: backend,
+            identificationClient: backend,
             store: store
         )
 
@@ -58,7 +58,7 @@ struct VehicleRegistrationCoordinatorTests {
         let coordinator = VehicleRegistrationCoordinator(
             sessionManager: AdapterSessionManager(client: adapter, initializer: adapter),
             identityReader: adapter,
-            backendClient: makeBackendClient(),
+            identificationClient: makeBackendClient(),
             store: store
         )
 
@@ -66,6 +66,69 @@ struct VehicleRegistrationCoordinatorTests {
 
         #expect(coordinator.phase == .needsAdapter)
         #expect(coordinator.errorMessage != nil)
+        #expect(store.vehicle == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func catalogRegistrationWorksWithoutNetworkAndRequiresConfirmedPowertrainForHealth(
+        enterEngineCode: Bool
+    ) async throws {
+        let container = try makeContainer()
+        let store = VehicleProfileStore(modelContext: container.mainContext)
+        let adapter = ScriptedMockAdapter(scenario: .healthy, delay: .zero)
+        let coordinator = VehicleRegistrationCoordinator(
+            sessionManager: AdapterSessionManager(client: adapter, initializer: adapter),
+            identityReader: adapter,
+            identificationClient: LocalVehicleIdentificationClient(),
+            store: store
+        )
+
+        await coordinator.beginConnection()
+        coordinator.draft.modelYear = "2020"
+        await coordinator.decodeVehicle()
+
+        #expect(coordinator.needsCatalogSelection)
+        #expect(coordinator.candidate?.model.value == nil)
+        #expect(!coordinator.canSaveConfirmedVehicle)
+        coordinator.selectCatalogVariant("NX 300")
+        if enterEngineCode { coordinator.draft.engineModel = "8AR-FTS" }
+        let selectionPolicy = VehicleRegistrationSelectionPolicy()
+        coordinator.draft.trim = try #require(selectionPolicy.trimOptions(for: coordinator.draft).first)
+        coordinator.draft.colour = try #require(selectionPolicy.colourOptions(for: coordinator.draft).first)
+        #expect(coordinator.canSaveConfirmedVehicle)
+
+        await coordinator.saveConfirmedVehicle()
+
+        let saved = try #require(store.vehicle)
+        #expect(coordinator.phase == .registered)
+        #expect(saved.variant == "NX 300")
+        #expect(saved.vinSource == APIAttributeSource.obd.rawValue)
+        #expect(saved.makeSource == APIAttributeSource.user.rawValue)
+        #expect(saved.fuelTypeSource == APIAttributeSource.vehicleCatalog.rawValue)
+        #expect(saved.quickScanSupport == "supported")
+        #expect(saved.healthScanSupport == (enterEngineCode ? "supported" : "unsupported"))
+        #expect(saved.driveType.isEmpty)
+        #expect(saved.transmissionStyle.isEmpty)
+    }
+
+    @Test
+    func lostAdapterBeforeVehicleConfirmationReturnsToConnectionStep() async throws {
+        let container = try makeContainer()
+        let store = VehicleProfileStore(modelContext: container.mainContext)
+        let adapter = ScriptedMockAdapter(scenario: .healthy, delay: .zero)
+        let sessionManager = AdapterSessionManager(client: adapter, initializer: adapter)
+        let coordinator = VehicleRegistrationCoordinator(
+            sessionManager: sessionManager, identityReader: adapter,
+            identificationClient: LocalVehicleIdentificationClient(), store: store
+        )
+
+        await coordinator.beginConnection()
+        coordinator.draft.modelYear = "2020"
+        sessionManager.disconnect()
+        await coordinator.decodeVehicle()
+
+        #expect(coordinator.phase == .needsAdapter)
+        #expect(coordinator.errorMessage?.contains("Reconnect the adapter") == true)
         #expect(store.vehicle == nil)
     }
 

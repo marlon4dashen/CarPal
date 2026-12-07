@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from carpal_backend.contracts import DiagnosticCodeState, ReadinessIgnitionType
-from carpal_backend.diagnostics import parse_readiness, parse_trouble_codes
+from carpal_backend.contracts import DiagnosticCodeState, Mode06ResultStatus, ReadinessIgnitionType
+from carpal_backend.diagnostics import parse_mode06, parse_readiness, parse_trouble_codes
 from carpal_backend.errors import DiagnosticDataUnavailableError, DiagnosticResponseError
 
 
@@ -64,3 +64,20 @@ def test_parses_spark_readiness_and_monitor_completion() -> None:
 def test_readiness_no_data_is_reported_as_unavailable() -> None:
     with pytest.raises(DiagnosticDataUnavailableError):
         parse_readiness("NO DATA")
+
+
+def test_mode06_scales_catalogued_profile_test_and_evaluates_limits() -> None:
+    result = parse_mode06("46 01 01 0B 00 18 00 0A 00 32", profile_id="simulator-mode06")
+
+    assert result.catalog_version == "1.0.0"
+    assert result.results[0].name == "Simulator catalyst monitor test"
+    assert result.results[0].value == 24
+    assert result.results[0].status is Mode06ResultStatus.PASS
+
+
+def test_mode06_does_not_guess_unknown_test_semantics() -> None:
+    result = parse_mode06("46 A2 0B 7F 00 18 00 0A 00 32")
+
+    assert result.results[0].monitor_id == "A2"
+    assert result.results[0].value is None
+    assert result.results[0].status is Mode06ResultStatus.UNINTERPRETED

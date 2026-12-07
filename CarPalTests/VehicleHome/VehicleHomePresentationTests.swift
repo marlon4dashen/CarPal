@@ -62,24 +62,24 @@ struct VehicleHomePresentationTests {
     }
 
     @Test
-    func missingAssessmentPromptsFirstScanWithoutScore() {
+    func missingAssessmentPromptsQuickScan() {
         let presentation = VehicleHomeAssessmentPresentation(assessment: nil)
 
         #expect(presentation.kind == .noAssessment)
-        #expect(presentation.score == nil)
-        #expect(presentation.completeness == "Not available")
+        #expect(presentation.confidence == nil)
+        #expect(!presentation.isQuickAssessment)
         #expect(presentation.scanTime == "Not scanned")
-        #expect(presentation.nextAction == "Run your first vehicle scan")
+        #expect(presentation.nextAction == "Run a Quick Scan")
     }
 
     @Test
-    func scoredAssessmentKeepsScoreStatusAndActionTogether() {
+    func quickAssessmentShowsStatusConfidenceAndActionTogether() {
         let assessment = AssessmentPreview(
             status: .serviceSoon,
-            score: 63,
-            completeness: 0.82,
             scannedAt: Date(timeIntervalSince1970: 1_700_000_000),
-            nextAction: "Book an inspection this week"
+            nextAction: "Book an inspection this week",
+            quickStatus: "Service soon",
+            confidence: "Moderate"
         )
 
         let presentation = VehicleHomeAssessmentPresentation(
@@ -87,30 +87,29 @@ struct VehicleHomePresentationTests {
             now: Date(timeIntervalSince1970: 1_700_003_600)
         )
 
-        #expect(presentation.kind == .scored)
+        #expect(presentation.kind == .assessed)
         #expect(presentation.status == "Service soon")
-        #expect(presentation.score == 63)
-        #expect(presentation.completeness == "82%")
+        #expect(presentation.confidence == "Moderate")
+        #expect(presentation.isQuickAssessment)
         #expect(presentation.nextAction == "Book an inspection this week")
         #expect(presentation.tone == .caution)
     }
 
     @Test
-    func unableToAssessNeverDisplaysAnAccidentalScore() {
+    func insufficientQuickAssessmentShowsLowConfidence() {
         let assessment = AssessmentPreview(
             status: .unableToAssess,
-            score: 99,
-            completeness: 0.48,
             scannedAt: Date(timeIntervalSince1970: 1_700_000_000),
-            nextAction: "Scan again with the engine running"
+            nextAction: "Scan again with the engine running",
+            quickStatus: "Unable to assess",
+            confidence: "Low"
         )
 
         let presentation = VehicleHomeAssessmentPresentation(assessment: assessment)
 
         #expect(presentation.kind == .unableToAssess)
         #expect(presentation.status == "Unable to assess")
-        #expect(presentation.score == nil)
-        #expect(presentation.completeness == "48%")
+        #expect(presentation.confidence == "Low")
         #expect(presentation.tone == .caution)
     }
 
@@ -127,10 +126,10 @@ struct VehicleHomePresentationTests {
     func statusTone(status: AssessmentStatus, expectedTone: VehicleHomeTone) {
         let assessment = AssessmentPreview(
             status: status,
-            score: 75,
-            completeness: 1,
             scannedAt: .now,
-            nextAction: "Follow the recommended action"
+            nextAction: "Follow the recommended action",
+            quickStatus: nil,
+            confidence: nil
         )
 
         #expect(

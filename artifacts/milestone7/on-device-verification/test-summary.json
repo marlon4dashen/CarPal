@@ -1,0 +1,47 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName": "iPhone 17 Pro",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 102,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "CarPal · Built with macOS 26.5.2",
+  "expectedFailures": 0,
+  "failedTests": 0,
+  "finishTime": 1796595152.375,
+  "passedTests": 87,
+  "result": "Passed",
+  "skippedTests": 0,
+  "startTime": 1796595138.184,
+  "statistics": [
+    {
+      "subtitle": "19 test runs",
+      "title": "4 tests ran with dynamic parameters"
+    }
+  ],
+  "testFailures": [],
+  "title": "Test - CarPal",
+  "topInsights": [
+    {
+      "category": "Longest Test Runs",
+      "impact": "60% of duration",
+      "text": "3 longest test runs with outlier durations exceeding 0.17s (three standard deviations)"
+    }
+  ],
+  "totalTestCount": 87
+}

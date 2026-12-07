@@ -26,18 +26,18 @@ enum AssessmentStatus: String, Equatable, Sendable {
 
 struct AssessmentPreview: Equatable, Sendable {
     let status: AssessmentStatus
-    let score: Int?
-    let completeness: Double
     let scannedAt: Date
     let nextAction: String
+    let quickStatus: String?
+    let confidence: String?
 }
 
 extension AssessmentPreview {
     static let sample = AssessmentPreview(
         status: .good,
-        score: 86,
-        completeness: 0.91,
         scannedAt: .now.addingTimeInterval(-7_200),
-        nextAction: "No immediate action required"
+        nextAction: "No immediate action required",
+        quickStatus: "No issue detected",
+        confidence: "Moderate"
     )
 }

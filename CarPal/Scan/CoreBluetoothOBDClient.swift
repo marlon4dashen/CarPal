@@ -11,7 +11,7 @@ enum OBDTransportError: Error, CustomStringConvertible {
     case notificationsUnavailable
     case commandTimedOut(String)
     case invalidResponse(String)
-    case adapterRejectedCommand(String)
+    case adapterRejectedCommand(command: String, response: String)
 
     var description: String {
         switch self {
@@ -22,7 +22,8 @@ enum OBDTransportError: Error, CustomStringConvertible {
         case .notificationsUnavailable: "Could not subscribe to adapter responses"
         case let .commandTimedOut(command): "ELM327 command timed out: \(command)"
         case let .invalidResponse(response): "Invalid ELM327 response: \(response)"
-        case let .adapterRejectedCommand(response): "ELM327 rejected command: \(response)"
+        case let .adapterRejectedCommand(command, response):
+            "ELM327 command \(command) was rejected: \(response)"
         }
     }
 }
@@ -70,6 +71,7 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
             )
         }
         disconnect()
+        Self.logger.info("Starting BLE adapter discovery")
         connectionState = .searching
         let central = prepareCentral()
         try await waitUntilPoweredOn(central)
@@ -92,6 +94,9 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
         }
 
         connectionState = .searching
+        Self.logger.info(
+            "Connecting to adapter name=\(adapter.name, privacy: .public) id=\(adapter.id.uuidString, privacy: .private(mask: .hash))"
+        )
         try await withCheckedThrowingContinuation { continuation in
             let token = UUID()
             connectionContinuation = continuation
@@ -102,6 +107,7 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
     }
 
     func disconnect() {
+        Self.logger.info("Disconnecting OBD transport")
         central?.stopScan()
         if let peripheral {
             central?.cancelPeripheralConnection(peripheral)
@@ -158,6 +164,9 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
             ? .withoutResponse
             : .withResponse
         let data = Data("\(command)\r".utf8)
+        Self.logger.info(
+            "ELM send command=\(command, privacy: .public) timeout_seconds=\(request.timeout.components.seconds, privacy: .public)"
+        )
 
         let response = try await withCheckedThrowingContinuation { continuation in
             commandContinuation = continuation
@@ -170,11 +179,17 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
         }
 
         let cleaned = clean(response, echo: command)
-#if DEBUG
-        Self.logger.debug("ELM command \(command, privacy: .public) returned \(cleaned.utf8.count) bytes")
-#endif
+        Self.logger.info(
+            "ELM receive command=\(command, privacy: .public) bytes=\(cleaned.utf8.count, privacy: .public) classification=\(self.classification(of: cleaned), privacy: .public)"
+        )
         if isRejected(cleaned) || (!request.allowsNoData && isNoData(cleaned)) {
-            throw OBDTransportError.adapterRejectedCommand(cleaned)
+            Self.logger.error(
+                "ELM rejected command=\(command, privacy: .public) classification=\(self.classification(of: cleaned), privacy: .public)"
+            )
+            throw OBDTransportError.adapterRejectedCommand(
+                command: command,
+                response: rejectionSummary(cleaned)
+            )
         }
         if !request.acceptsAnyResponse && cleaned.isEmpty {
             throw OBDTransportError.invalidResponse(response)
@@ -198,6 +213,28 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
     private func isRejected(_ response: String) -> Bool {
         ["UNABLE TO CONNECT", "STOPPED", "ERROR", "?"].contains {
             response.localizedCaseInsensitiveContains($0)
+        }
+    }
+
+    private func classification(of response: String) -> String {
+        if response.localizedCaseInsensitiveContains("STOPPED") { return "stopped" }
+        if response.localizedCaseInsensitiveContains("UNABLE TO CONNECT") {
+            return "unable_to_connect"
+        }
+        if isNoData(response) { return "no_data" }
+        if response.localizedCaseInsensitiveContains("ERROR") { return "adapter_error" }
+        if response.contains("?") { return "unknown_command" }
+        return response.isEmpty ? "empty" : "data"
+    }
+
+    private func rejectionSummary(_ response: String) -> String {
+        switch classification(of: response) {
+        case "stopped": "STOPPED"
+        case "unable_to_connect": "UNABLE TO CONNECT"
+        case "no_data": "NO DATA"
+        case "adapter_error": "ERROR"
+        case "unknown_command": "?"
+        default: "invalid response"
         }
     }
 
@@ -322,6 +359,7 @@ extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
         let normalized = name.lowercased().replacingOccurrences(of: " ", with: "")
         guard normalized.contains("veepeak") || normalized.contains("obdcheck") else { return }
 
+        Self.logger.info("Discovered supported adapter name=\(name, privacy: .public)")
         central.stopScan()
         self.peripheral = peripheral
         peripheral.delegate = self
@@ -331,6 +369,7 @@ extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        Self.logger.info("BLE adapter connected; discovering serial services")
         discoveredCharacteristics = []
         peripheral.discoverServices(nil)
     }
@@ -385,6 +424,7 @@ extension CoreBluetoothOBDClient: CBPeripheralDelegate {
         if let error {
             failConnection(OBDTransportError.connectionFailed(error.localizedDescription))
         } else if characteristic.isNotifying {
+            Self.logger.info("OBD serial channel ready")
             finishConnection()
         } else {
             failConnection(OBDTransportError.notificationsUnavailable)

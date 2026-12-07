@@ -2,17 +2,20 @@ import SwiftUI
 
 struct VehicleRegistrationView: View {
     @State private var coordinator: VehicleRegistrationCoordinator
+    @State private var confirmsVINLookup = false
     private let selectionPolicy = VehicleRegistrationSelectionPolicy()
+    private let allowsOnlineLookup: Bool
 
     init(
         store: VehicleProfileStore,
         integration: VehicleIntegration,
-        backendClient: any VehicleIdentificationClient
+        identificationClient: LocalVehicleIdentificationClient
     ) {
+        allowsOnlineLookup = identificationClient.allowsOnlineLookup
         _coordinator = State(initialValue: VehicleRegistrationCoordinator(
             sessionManager: integration.sessionManager,
             identityReader: integration.identityReader,
-            backendClient: backendClient,
+            identificationClient: identificationClient,
             store: store
         ))
     }
@@ -37,6 +40,13 @@ struct VehicleRegistrationView: View {
         }
         .navigationTitle("Register vehicle")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Look up VIN with NHTSA?", isPresented: $confirmsVINLookup, titleVisibility: .visible) {
+            Button("Send VIN and model year") {
+                Task { await coordinator.decodeVehicle(usesOnlineLookup: true) }
+            }
+        } message: {
+            Text("CarPal will send your VIN and model year directly to NHTSA over the internet.")
+        }
     }
 
     private var header: some View {
@@ -146,7 +156,7 @@ struct VehicleRegistrationView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Label("Confirm model year", systemImage: "calendar")
                     .font(.carPalSection)
-                sourceRow(label: "VIN", value: coordinator.draft.vin, source: vinSource)
+                sourceRow(label: "VIN", value: coordinator.draft.vin, source: coordinator.vinSource)
                 Picker("Model year", selection: $coordinator.draft.modelYear) {
                     Text("Select year").tag("")
                     ForEach(modelYears, id: \.self) { year in
@@ -157,14 +167,16 @@ struct VehicleRegistrationView: View {
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 .padding(.horizontal, 12)
                 .background(.white.opacity(0.74), in: RoundedRectangle(cornerRadius: 13))
-                Text("Model year is required by the VIN decoder and remains user-confirmed.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Button("Decode vehicle") {
+                Button("Continue offline") {
                     Task { await coordinator.decodeVehicle() }
                 }
                 .buttonStyle(CarPalPrimaryButtonStyle())
                 .disabled(!coordinator.draft.canDecode)
+                if allowsOnlineLookup {
+                    Button("Look up VIN with NHTSA") { confirmsVINLookup = true }
+                    .buttonStyle(CarPalQuietButtonStyle())
+                    .disabled(!coordinator.draft.canDecode)
+                }
             }
         }
     }
@@ -175,7 +187,7 @@ struct VehicleRegistrationView: View {
         VStack(spacing: 18) {
             if !coordinator.decodeWarnings.isEmpty {
                 CarPalCard {
-                    Label("Decoder notes", systemImage: "exclamationmark.triangle")
+                    Label("VIN lookup notes", systemImage: "exclamationmark.triangle")
                         .font(.carPalSection)
                     ForEach(coordinator.decodeWarnings, id: \.self) { warning in
                         Text(warning)
@@ -190,18 +202,48 @@ struct VehicleRegistrationView: View {
                 VStack(alignment: .leading, spacing: 15) {
                     Text("Confirm your vehicle")
                         .font(.carPalSection)
-                    Text("Review the decoded identity, then choose only from compatible vehicle options. Use Change VIN or model year to correct identity data.")
+                    Text(coordinator.needsCatalogSelection
+                         ? "Choose your Lexus model from the bundled catalog and confirm the details."
+                         : "Review the VIN lookup details and choose the matching options.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
 
+                    if coordinator.needsCatalogSelection {
+                        if coordinator.catalogVariants.isEmpty {
+                            Text("The bundled catalog has no Lexus NX or RX models for this year.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            selectionField(
+                                "Lexus model", selection: Binding(
+                                    get: { coordinator.draft.model },
+                                    set: { coordinator.selectCatalogVariant($0) }
+                                ),
+                                options: coordinator.catalogVariants,
+                                emptyLabel: "Select model"
+                            )
+                        }
+                    } else {
+                        readOnlyRegistrationField("Make", value: coordinator.draft.make, source: source(\.make))
+                        readOnlyRegistrationField("Model", value: coordinator.draft.model, source: source(\.model))
+                    }
                     registrationField("Nickname", text: $coordinator.draft.nickname)
-                    readOnlyRegistrationField("Make", value: coordinator.draft.make, source: source(\.make))
-                    readOnlyRegistrationField("Model", value: coordinator.draft.model, source: source(\.model))
                     readOnlyRegistrationField("Model year", value: coordinator.draft.modelYear, source: source(\.modelYear))
-                    readOnlyRegistrationField("Engine", value: coordinator.draft.engineModel, source: source(\.engineModel))
-                    readOnlyRegistrationField("Fuel type", value: coordinator.draft.fuelType, source: source(\.fuelTypePrimary))
-                    readOnlyRegistrationField("Drive type", value: coordinator.draft.driveType, source: source(\.driveType))
-                    readOnlyRegistrationField("Transmission", value: coordinator.draft.transmissionStyle, source: source(\.transmissionStyle))
+                    if coordinator.needsCatalogSelection {
+                        registrationField(
+                            "Engine code (optional)", text: $coordinator.draft.engineModel,
+                            capitalization: .characters
+                        )
+                        readOnlyRegistrationField(
+                            "Fuel type", value: coordinator.draft.fuelType,
+                            source: coordinator.draft.fuelType.isEmpty ? nil : .vehicleCatalog
+                        )
+                    } else {
+                        readOnlyRegistrationField("Engine", value: coordinator.draft.engineModel, source: source(\.engineModel))
+                        readOnlyRegistrationField("Fuel type", value: coordinator.draft.fuelType, source: source(\.fuelTypePrimary))
+                        readOnlyRegistrationField("Drive type", value: coordinator.draft.driveType, source: source(\.driveType))
+                        readOnlyRegistrationField("Transmission", value: coordinator.draft.transmissionStyle, source: source(\.transmissionStyle))
+                    }
                     selectionField(
                         trimIsCatalogMatched ? "Trim" : "Trim (unavailable)",
                         selection: $coordinator.draft.trim,
@@ -227,7 +269,9 @@ struct VehicleRegistrationView: View {
                 }
             }
 
-            eligibilityCard
+            if !coordinator.needsCatalogSelection {
+                eligibilityCard
+            }
 
             Button("Confirm and save vehicle") {
                 Task { await coordinator.saveConfirmedVehicle() }
@@ -235,7 +279,9 @@ struct VehicleRegistrationView: View {
             .buttonStyle(CarPalPrimaryButtonStyle())
             .disabled(!coordinator.canSaveConfirmedVehicle)
 
-            Button("Change VIN or model year") { coordinator.changeVINOrYear() }
+            Button(coordinator.vinSource == .obd ? "Change model year" : "Change VIN or model year") {
+                coordinator.changeVINOrYear()
+            }
                 .buttonStyle(CarPalQuietButtonStyle())
         }
     }
@@ -387,7 +433,7 @@ struct VehicleRegistrationView: View {
         switch coordinator.phase {
         case .connecting: "Preparing adapter"
         case .readingIdentity: "Reading vehicle identity"
-        case .decoding: "Decoding VIN"
+        case .decoding: "Preparing vehicle details"
         case .saving: "Saving confirmed profile"
         default: "Working"
         }
@@ -397,14 +443,10 @@ struct VehicleRegistrationView: View {
         switch coordinator.phase {
         case .connecting: "Discovering Veepeak, connecting, and initializing ELM..."
         case .readingIdentity: "Requesting VIN and available ECU information through Mode 09..."
-        case .decoding: "Asking the CarPal backend to normalize the vehicle identity..."
+        case .decoding: "Preparing the vehicle confirmation form..."
         case .saving: "Resolving final diagnostic eligibility before local save..."
         default: "Please keep the adapter connected."
         }
-    }
-
-    private var vinSource: APIAttributeSource {
-        coordinator.obdIdentity?.vin == nil ? .user : .obd
     }
 
     private var modelYears: [Int] {
@@ -426,7 +468,10 @@ struct VehicleRegistrationView: View {
     private func source(
         _ keyPath: KeyPath<APIVehicleCandidate, APIVehicleAttribute<String>>
     ) -> APIAttributeSource? {
-        coordinator.candidate?[keyPath: keyPath].source
+        guard let attribute = coordinator.candidate?[keyPath: keyPath], attribute.value != nil else {
+            return nil
+        }
+        return attribute.source
     }
 
     private func source(
@@ -442,6 +487,7 @@ private extension APIAttributeSource {
         case .obd: "Vehicle"
         case .vinDecoder: "VIN decoded"
         case .oemDatabase: "OEM data"
+        case .vehicleCatalog: "Vehicle catalog"
         case .user: "User confirmed"
         }
     }

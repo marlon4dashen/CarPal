@@ -4,6 +4,7 @@ enum APIAttributeSource: String, Codable, Sendable {
     case obd = "OBD"
     case vinDecoder = "VIN_DECODER"
     case oemDatabase = "OEM_DATABASE"
+    case vehicleCatalog = "VEHICLE_CATALOG"
     case user = "USER"
 }
 
@@ -20,10 +21,42 @@ enum APIOperatingCondition: String, Codable, Sendable {
     case driving
 }
 
-struct APIVehicleAttribute<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
+nonisolated struct APIVehicleAttribute<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
     let value: Value?
     let source: APIAttributeSource
     let requiresConfirmation: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case value
+        case source
+        case requiresConfirmation
+    }
+
+    init(value: Value?, source: APIAttributeSource, requiresConfirmation: Bool) {
+        self.value = value
+        self.source = source
+        self.requiresConfirmation = requiresConfirmation
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        value = try container.decodeIfPresent(Value.self, forKey: .value)
+        source = try container.decode(APIAttributeSource.self, forKey: .source)
+        requiresConfirmation = try container.decode(Bool.self, forKey: .requiresConfirmation)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if let value {
+            try container.encode(value, forKey: .value)
+        } else {
+            // Preserve the distinction between an explicitly unknown value and a
+            // malformed attribute whose required `value` member is absent.
+            try container.encodeNil(forKey: .value)
+        }
+        try container.encode(source, forKey: .source)
+        try container.encode(requiresConfirmation, forKey: .requiresConfirmation)
+    }
 }
 
 struct APIOBDIdentity: Codable, Equatable, Sendable {
@@ -90,19 +123,25 @@ struct APIVehicleDecodeRequest: Codable, Equatable, Sendable {
     let modelYear: Int
     let obdIdentity: APIOBDIdentity
     let adapter: APIAdapterMetadata
+    let vinSource: APIAttributeSource?
+    let usesOnlineLookup: Bool?
 
     init(
         vin: String,
         modelYear: Int,
         obdIdentity: APIOBDIdentity,
         adapter: APIAdapterMetadata,
-        schemaVersion: String = "1"
+        schemaVersion: String = "1",
+        vinSource: APIAttributeSource? = nil,
+        usesOnlineLookup: Bool? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.vin = vin
         self.modelYear = modelYear
         self.obdIdentity = obdIdentity
         self.adapter = adapter
+        self.vinSource = vinSource
+        self.usesOnlineLookup = usesOnlineLookup
     }
 }
 
@@ -173,18 +212,8 @@ enum APIObservationValue: Codable, Equatable, Sendable {
     }
 }
 
-struct APIErrorResponse: Codable, Equatable, Sendable {
-    struct Body: Codable, Equatable, Sendable {
-        let code: String
-        let message: String
-        let retryable: Bool
-    }
-
-    let error: Body
-}
-
 extension JSONDecoder {
-    static func carPalAPI() -> JSONDecoder {
+    nonisolated static func carPalAPI() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         decoder.dateDecodingStrategy = .iso8601
@@ -193,7 +222,7 @@ extension JSONDecoder {
 }
 
 extension JSONEncoder {
-    static func carPalAPI() -> JSONEncoder {
+    nonisolated static func carPalAPI() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         encoder.dateEncodingStrategy = .iso8601

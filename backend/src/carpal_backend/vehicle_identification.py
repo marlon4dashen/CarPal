@@ -139,12 +139,28 @@ def _model_attribute(values: dict[str, Any]) -> VehicleAttribute[str]:
     series = _clean(values.get("Series"))
     # vPIC can put a badge-level model such as "NX 300" in Series while Model is "NX".
     has_specific_series = series and model and _normalized(series).startswith(_normalized(model))
-    value = series if has_specific_series else model
+    value = series if has_specific_series else _canonical_badge_model(model, values)
     return VehicleAttribute(
         value=value,
         source=AttributeSource.VIN_DECODER,
         requires_confirmation=value is None,
     )
+
+
+def _canonical_badge_model(model: str | None, values: dict[str, Any]) -> str | None:
+    """Recover badge models when vPIC returns only the vehicle family in Model."""
+    if _normalized(model or "") != "NX":
+        return model
+
+    engine = _normalized(_clean(values.get("EngineModel")) or "")
+    model_year = _parse_int(values.get("ModelYear"))
+    if model_year is None or model_year < 2018:
+        return model
+    if engine == "8ARFTS":
+        return "NX 300"
+    if engine == "2ARFXE":
+        return "NX 300h"
+    return model
 
 
 def _float_attribute(

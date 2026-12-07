@@ -10,7 +10,7 @@ struct APITroubleCodeParseRequest: Codable, Equatable, Sendable {
     let schemaVersion: String
     let responses: APIRawTroubleCodeResponses
 
-    init(responses: APIRawTroubleCodeResponses, schemaVersion: String = "1") {
+    nonisolated init(responses: APIRawTroubleCodeResponses, schemaVersion: String = "1") {
         self.schemaVersion = schemaVersion
         self.responses = responses
     }
@@ -96,6 +96,146 @@ struct APIReadinessParseResponse: Codable, Equatable, Sendable {
             ignitionType: domainIgnitionType,
             monitors: monitors.map {
                 ReadinessMonitor(id: $0.id, name: $0.name, isComplete: $0.isComplete)
+            }
+        )
+    }
+}
+
+struct APILiveDataManifestRequest: Codable, Equatable, Sendable {
+    let schemaVersion: String
+    let purpose: String
+    let supportedPIDs: [String]
+    let supportedTransforms: [LiveDataTransformKind]
+    let profileID: String?
+    let profileVersion: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case purpose
+        case supportedPIDs = "supportedPids"
+        case supportedTransforms
+        case profileID = "profileId"
+        case profileVersion
+    }
+
+    init(
+        supportedPIDs: [String],
+        supportedTransforms: [LiveDataTransformKind] = [.unsigned8, .unsigned16BE],
+        profileID: String? = nil,
+        profileVersion: String? = nil,
+        schemaVersion: String = "1"
+    ) {
+        self.schemaVersion = schemaVersion
+        purpose = "standalone_live_data"
+        self.supportedPIDs = supportedPIDs
+        self.supportedTransforms = supportedTransforms
+        self.profileID = profileID
+        self.profileVersion = profileVersion
+    }
+}
+
+struct APILiveDataManifestResponse: Codable, Equatable, Sendable {
+    let schemaVersion: String
+    let manifestID: String
+    let catalogVersion: String
+    let profileID: String?
+    let profileVersion: String?
+    let signals: [LiveDataSignal]
+    let limitations: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case manifestID = "manifestId"
+        case catalogVersion
+        case profileID = "profileId"
+        case profileVersion
+        case signals
+        case limitations
+    }
+
+    nonisolated var manifest: LiveDataManifest {
+        LiveDataManifest(
+            id: manifestID,
+            catalogVersion: catalogVersion,
+            signals: signals,
+            limitations: limitations
+        )
+    }
+}
+
+struct APIMode06ParseRequest: Codable, Equatable, Sendable {
+    let schemaVersion: String
+    let response: String
+    let profileID: String?
+    let profileVersion: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case response
+        case profileID = "profileId"
+        case profileVersion
+    }
+
+    init(
+        response: String,
+        profileID: String? = nil,
+        profileVersion: String? = nil,
+        schemaVersion: String = "1"
+    ) {
+        self.schemaVersion = schemaVersion
+        self.response = response
+        self.profileID = profileID
+        self.profileVersion = profileVersion
+    }
+}
+
+struct APIMode06TestResult: Codable, Equatable, Sendable {
+    let monitorID: String
+    let testID: String
+    let unitAndScalingID: String
+    let name: String?
+    let value: Double?
+    let minimum: Double?
+    let maximum: Double?
+    let unit: String?
+    let status: Mode06ResultStatus
+    let limitation: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case monitorID = "monitorId"
+        case testID = "testId"
+        case unitAndScalingID = "unitAndScalingId"
+        case name
+        case value
+        case minimum
+        case maximum
+        case unit
+        case status
+        case limitation
+    }
+}
+
+struct APIMode06ParseResponse: Codable, Equatable, Sendable {
+    let schemaVersion: String
+    let catalogVersion: String
+    let results: [APIMode06TestResult]
+
+    nonisolated var report: Mode06Report {
+        Mode06Report(
+            catalogVersion: catalogVersion,
+            results: results.map {
+                Mode06TestResult(
+                    monitorID: $0.monitorID,
+                    testID: $0.testID,
+                    unitAndScalingID: $0.unitAndScalingID,
+                    name: $0.name,
+                    value: $0.value,
+                    minimum: $0.minimum,
+                    maximum: $0.maximum,
+                    unit: $0.unit,
+                    status: $0.status,
+                    limitation: $0.limitation
+                )
             }
         )
     }

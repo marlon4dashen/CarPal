@@ -16,6 +16,7 @@ final class ScanHistoryEntity {
     var unavailableData: Data
     var technicalSummary: String
     var blockingReason: String?
+    var quickAssessmentData: Data?
 
     init(result: ScanResult) throws {
         id = result.id
@@ -31,6 +32,7 @@ final class ScanHistoryEntity {
         unavailableData = try JSONEncoder().encode(result.unavailableData)
         technicalSummary = result.technicalSummary
         blockingReason = result.blockingReason
+        quickAssessmentData = try result.quickAssessment.map { try JSONEncoder().encode($0) }
     }
 
     var result: ScanResult? {
@@ -39,6 +41,15 @@ final class ScanHistoryEntity {
               let findings = try? JSONDecoder().decode([AssessmentFinding].self, from: findingsData),
               let unavailable = try? JSONDecoder().decode([String].self, from: unavailableData) else {
             return nil
+        }
+        let quickAssessment: QuickAssessmentDetails?
+        if let quickAssessmentData {
+            guard let decoded = try? JSONDecoder().decode(QuickAssessmentDetails.self, from: quickAssessmentData) else {
+                return nil
+            }
+            quickAssessment = decoded
+        } else {
+            quickAssessment = nil
         }
 
         return ScanResult(
@@ -54,7 +65,8 @@ final class ScanHistoryEntity {
             findings: findings,
             unavailableData: unavailable,
             technicalSummary: technicalSummary,
-            blockingReason: blockingReason
+            blockingReason: blockingReason,
+            quickAssessment: quickAssessment
         )
     }
 }

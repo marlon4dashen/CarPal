@@ -66,7 +66,7 @@
       <CommandLineArguments>
          <CommandLineArgument
             argument = "-seedPreviewVehicle"
-            isEnabled = "YES">
+            isEnabled = "NO">
          </CommandLineArgument>
          <CommandLineArgument
             argument = "-useMockAdapter"

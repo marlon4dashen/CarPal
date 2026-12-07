@@ -1,5 +1,8 @@
 # CarPal Product Discoveries & MVP Update
 
+This discovery note records the original tool and registration proposals.
+The [Project Brief](../PROJECT_BRIEF.md) defines the current on-device MVP.
+
 ## Purpose
 
 Capture two product discoveries that should influence CarPal's MVP design and implementation:

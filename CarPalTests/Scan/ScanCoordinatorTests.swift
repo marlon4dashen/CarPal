@@ -3,64 +3,76 @@ import Testing
 @testable import CarPal
 
 @MainActor
-struct ScanCoordinatorTests {
+struct QuickScanCoordinatorTests {
     @Test
-    func scriptedScanCompletesAllSevenStagesInOrder() async {
-        let mock = ScriptedMockAdapter(scenario: .serviceSoon, delay: .zero)
-        let coordinator = ScanCoordinator(
-            sessionManager: AdapterSessionManager(client: mock, initializer: mock),
-            diagnostics: mock
-        )
+    func quickScanRequiresAReadyAdapter() async {
+        let adapter = ScriptedMockAdapter(scenario: .healthy, delay: .zero)
+        let sessionManager = AdapterSessionManager(client: adapter, initializer: adapter)
+        let reader = QuickReaderStub(outcome: .success(QuickScanEvidence()))
+        let coordinator = makeCoordinator(sessionManager: sessionManager, reader: reader)
 
-        await coordinator.begin(vehicleID: UUID())
-
-        #expect(coordinator.failure == nil)
-        #expect(coordinator.result?.status == .serviceSoon)
-        #expect(coordinator.progress == 1)
-        #expect(coordinator.stages.map(\.stage) == ScanStage.allCases)
-        #expect(coordinator.stages.allSatisfy {
-            switch $0.state {
-            case .completed, .limited: true
-            default: false
-            }
-        })
+        #expect(await coordinator.run() == nil)
+        #expect(coordinator.outcome == .interrupted(.connectionLost))
+        #expect(await reader.readCount == 0)
     }
 
     @Test
-    func connectionFailureStopsAtConnectingWithTypedContext() async {
-        let mock = ScriptedMockAdapter(scenario: .connectionFailure, delay: .zero)
-        let coordinator = ScanCoordinator(
-            sessionManager: AdapterSessionManager(client: mock, initializer: mock),
-            diagnostics: mock
-        )
+    func quickScanPublishesCompletedInsufficientEvidenceForHistory() async throws {
+        let adapter = ScriptedMockAdapter(scenario: .healthy, delay: .zero)
+        let sessionManager = AdapterSessionManager(client: adapter, initializer: adapter)
+        _ = try await sessionManager.prepareConnection()
+        let reader = QuickReaderStub(outcome: .success(QuickScanEvidence()))
+        let coordinator = makeCoordinator(sessionManager: sessionManager, reader: reader)
 
-        await coordinator.begin(vehicleID: UUID())
+        let result = try #require(await coordinator.run())
+        #expect(result.status == .unableToAssess)
+        #expect(result.quickAssessment != nil)
+        #expect(result.score == nil)
+        #expect(coordinator.outcome == .complete)
+        #expect(await coordinator.run() == nil)
+        #expect(await reader.readCount == 1)
+    }
 
-        #expect(coordinator.result == nil)
-        #expect(coordinator.failure?.stage == .connecting)
-        #expect(coordinator.failure?.code == .connectionFailed)
-        #expect(coordinator.failure?.allowsRetry == true)
-        #expect(coordinator.stages[0].state == .completed(detail: "Found Veepeak OBDCheck BLE"))
-        if case .failed = coordinator.stages[1].state {
-            #expect(Bool(true))
-        } else {
-            Issue.record("Connecting stage should contain the failure")
+    @Test
+    func quickScanPublishesNoResultOnMotionOrMismatchedVIN() async throws {
+        for reason in [QuickScanInterruption.vehicleMoving, .differentVehicle] {
+            let adapter = ScriptedMockAdapter(scenario: .healthy, delay: .zero)
+            let sessionManager = AdapterSessionManager(client: adapter, initializer: adapter)
+            _ = try await sessionManager.prepareConnection()
+            let reader = QuickReaderStub(outcome: .failure(reason))
+            let coordinator = makeCoordinator(sessionManager: sessionManager, reader: reader)
+
+            #expect(await coordinator.run() == nil)
+            #expect(coordinator.outcome == .interrupted(reason))
         }
-        #expect(coordinator.stages.dropFirst(2).allSatisfy { $0.state == .waiting })
     }
 
-    @Test
-    func incompleteDataCompletesTransportAndReturnsUnableToAssess() async {
-        let mock = ScriptedMockAdapter(scenario: .incompleteData, delay: .zero)
-        let coordinator = ScanCoordinator(
-            sessionManager: AdapterSessionManager(client: mock, initializer: mock),
-            diagnostics: mock
+    private func makeCoordinator(
+        sessionManager: AdapterSessionManager, reader: any QuickScanReading
+    ) -> QuickScanCoordinator {
+        QuickScanCoordinator(
+            sessionManager: sessionManager,
+            reader: reader,
+            vehicleID: UUID(),
+            context: .init(savedVIN: nil, profileID: nil, profileVersion: nil)
         )
+    }
+}
 
-        await coordinator.begin(vehicleID: UUID())
+private actor QuickReaderStub: QuickScanReading {
+    let outcome: Result<QuickScanEvidence, QuickScanInterruption>
+    private(set) var readCount = 0
 
-        #expect(coordinator.failure == nil)
-        #expect(coordinator.result?.status == .unableToAssess)
-        #expect(coordinator.result?.score == nil)
+    init(outcome: Result<QuickScanEvidence, QuickScanInterruption>) {
+        self.outcome = outcome
+    }
+
+    func readQuickScan(
+        context: QuickScanVehicleContext,
+        progress: @escaping @Sendable (QuickScanStage) async -> Void
+    ) async throws -> QuickScanEvidence {
+        readCount += 1
+        await progress(.checkingTroubleCodes)
+        return try outcome.get()
     }
 }

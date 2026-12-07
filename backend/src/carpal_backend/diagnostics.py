@@ -4,6 +4,9 @@ import re
 
 from carpal_backend.contracts import (
     DiagnosticCodeState,
+    Mode06ParseResponse,
+    Mode06ResultStatus,
+    Mode06TestResult,
     ParsedDiagnosticCode,
     ReadinessIgnitionType,
     ReadinessMonitorResult,
@@ -12,6 +15,7 @@ from carpal_backend.contracts import (
 )
 from carpal_backend.dtc_catalog import DTCCatalog, packaged_dtc_catalog
 from carpal_backend.errors import DiagnosticDataUnavailableError, DiagnosticResponseError
+from carpal_backend.mode06_catalog import Mode06Catalog, packaged_mode06_catalog
 
 _TOKEN_SPLITTER = re.compile(r"[\s:]+")
 
@@ -124,6 +128,72 @@ def parse_readiness(response: str) -> ReadinessParseResponse:
         ignition_type=ignition_type,
         monitors=monitors,
     )
+
+
+def parse_mode06(
+    response: str,
+    profile_id: str | None = None,
+    catalog: Mode06Catalog | None = None,
+) -> Mode06ParseResponse:
+    """Parse CAN-style Mode 06 MID/TID records without guessing ECU semantics.
+
+    A positive CAN Mode 06 line begins with 0x46 followed by a nine-byte record:
+    monitor ID, test ID, unit/scaling ID, two-byte test value, two-byte minimum,
+    and two-byte maximum. Raw limits can only be scaled and named when the active diagnostic
+    profile has a matching versioned catalog entry. Unknown records retain their
+    IDs but are deliberately marked uninterpreted, because Mode 06 identifiers
+    and scaling can be manufacturer-specific.
+    """
+    if _is_no_data(response):
+        raise DiagnosticDataUnavailableError
+    records = _mode_pid_payloads(response, response_mode=0x46)
+    if not records:
+        raise DiagnosticResponseError
+
+    active_catalog = catalog or packaged_mode06_catalog()
+    results: list[Mode06TestResult] = []
+    for record in records:
+        if len(record) < 9:
+            raise DiagnosticResponseError
+        monitor_id, test_id, unit_and_scaling_id = (f"{value:02X}" for value in record[:3])
+        definition = active_catalog.find(profile_id, monitor_id, test_id, unit_and_scaling_id)
+        if definition is None:
+            results.append(
+                Mode06TestResult(
+                    monitor_id=monitor_id,
+                    test_id=test_id,
+                    unit_and_scaling_id=unit_and_scaling_id,
+                    status=Mode06ResultStatus.UNINTERPRETED,
+                    limitation="No matching test definition exists for the active vehicle profile.",
+                )
+            )
+            continue
+        raw_value = record[3] * 256 + record[4]
+        raw_minimum = record[5] * 256 + record[6]
+        raw_maximum = record[7] * 256 + record[8]
+        scale = definition.scale
+        offset = definition.offset
+        value = raw_value * scale + offset
+        minimum = raw_minimum * scale + offset
+        maximum = raw_maximum * scale + offset
+        results.append(
+            Mode06TestResult(
+                monitor_id=monitor_id,
+                test_id=test_id,
+                unit_and_scaling_id=unit_and_scaling_id,
+                name=definition.name,
+                value=value,
+                minimum=minimum,
+                maximum=maximum,
+                unit=definition.unit,
+                status=(
+                    Mode06ResultStatus.PASS
+                    if minimum <= value <= maximum
+                    else Mode06ResultStatus.FAIL
+                ),
+            )
+        )
+    return Mode06ParseResponse(catalog_version=active_catalog.version, results=results)
 
 
 def _parse_dtc_response(response: str, response_mode: int) -> list[str]:

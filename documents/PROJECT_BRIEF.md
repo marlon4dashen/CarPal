@@ -1,5 +1,8 @@
 # CarPal - MVP Project Brief
 
+This brief defines the current product scope. Documents in `documents/DD/`
+record the earlier requirements and product discovery.
+
 ## Overview
 
 CarPal is an iPhone application that helps ordinary car owners understand basic vehicle health information without requiring mechanical knowledge.
@@ -24,7 +27,10 @@ multi-trip baselines remain future scope. In this brief, **continuous
 monitoring** means continuous collection during an active, user-initiated
 Health Scan only.
 
-The prototype should prioritize truthfulness, reliability, and clarity over breadth or polish.
+The iPhone performs registration, diagnostic interpretation, and assessment
+locally. Ordinary app use requires only the supported OBD adapter. Online NHTSA
+vPIC VIN lookup is optional. The prototype should prioritize truthfulness,
+reliability, and clarity over breadth or polish.
 
 ---
 
@@ -82,11 +88,9 @@ The MVP ships one enabled Health Scan diagnostic profile: **2020 Lexus NX
 workflow will be tested, but this does not imply that all diagnostic thresholds
 are OEM-validated.
 
-This scope restriction must be data-driven rather than implemented as a vehicle
-identity check in Swift or backend orchestration code. Health Scan eligibility
-and behavior must be resolved through a versioned vehicle diagnostic profile
-registry. The 2020 NX 300 is the registry's only enabled Health Scan profile for
-the MVP.
+Health Scan eligibility and behavior must be data-driven. A versioned vehicle
+diagnostic profile registry bundled with the app controls both. The 2020 NX 300
+is the registry's only enabled Health Scan profile for the MVP.
 
 Other catalogued NX/RX vehicles may receive a Quick Assessment when standard
 OBD capabilities are compatible. They do not receive the full category-based
@@ -111,18 +115,22 @@ The developer is the first user and first tester.
 
 # 4. Core MVP Scope
 
-## Part 1: Automatic Vehicle Identification and Profile
+## Part 1: OBD-first Vehicle Identification and Profile
 
-CarPal should identify the connected vehicle before requiring manual identity
-entry. The onboarding hierarchy is:
+Registration requires a ready session with the supported OBD adapter.
 
-1. Connect the supported OBD adapter and request standardized vehicle
-   information, especially VIN and available ECU/calibration identifiers.
-2. Decode the VIN through a backend vehicle-data provider.
-3. Build a candidate profile and ask the user to confirm or correct it.
-4. If OBD VIN is unavailable, scan the VIN with the phone camera.
-5. If camera scanning is unavailable, allow manual VIN entry.
-6. Use catalog-backed make/model/year entry as the final fallback.
+1. Read the VIN and available ECU or calibration identifiers over standard OBD.
+2. If the ECU does not return a usable VIN, offer manual VIN entry while the
+   adapter remains ready. Camera-based VIN recovery can use the same gate when
+   implemented.
+3. Ask the user to confirm model year, then default to offline make and model
+   selection using the bundled catalog. Preserve unknown attributes for review.
+4. Offer an optional online lookup. Before sending the VIN and confirmed model
+   year directly to NHTSA vPIC over HTTPS, ask for explicit confirmation.
+   Unavailable or partial lookup results leave offline registration usable.
+5. Show the resulting candidate and save it locally after user confirmation.
+   Resolve scan eligibility locally from the confirmed identity and discovered
+   capabilities.
 
 The candidate profile may include:
 
@@ -136,8 +144,10 @@ The candidate profile may include:
 * Trim/package and OEM exterior colour when known or confirmed by the user
 * Licence plate and current mileage when entered by the user
 
-Every profile attribute must retain its source and confirmation state independently.
-Supported sources include `OBD`, `VIN_DECODER`, `OEM_DATABASE`, and `USER`.
+Each candidate attribute carries its own source and confirmation state.
+Supported sources include `OBD`, `VIN_DECODER`, `OEM_DATABASE`, `VEHICLE_CATALOG`,
+and `USER`. After confirmation, the local profile keeps source information for
+VIN, make, model, year, engine, fuel type, and drive type.
 CarPal must not imply that VIN decoding uniquely identifies trim, packages,
 colour, or every engine/drivetrain configuration when it does not.
 
@@ -292,8 +302,7 @@ that identical sensor values represent healthy behavior across engines,
 powertrains, operating states, environments, or ECU calibrations. CarPal must
 not embed universal thresholds directly in PID implementations.
 
-The backend should keep observations, diagnostic rules, and findings as separate
-concepts:
+The app separates observations, diagnostic rules, and findings:
 
 * **Evidence** records what the ECU or sensor reported, with units, time,
   operating context, and provenance.
@@ -333,9 +342,8 @@ status beyond `Attention` without corroborating evidence.
 
 ### Vehicle diagnostic profile registry
 
-The backend must resolve scan support through versioned configuration rather
-than hardcoded make, model, or year branches. A `VehicleDiagnosticProfile`
-should describe:
+The app resolves scan support using its bundled, versioned registry. A
+`VehicleDiagnosticProfile` should describe:
 
 * A stable profile ID, version, lifecycle state, and review status
 * Identity matching criteria, including make, model, model year, engine,
@@ -361,11 +369,10 @@ collection, finding, or assessment architecture.
 
 ## Session and storage policy
 
-Health Scan requires temporary session state but not long-term raw telemetry.
-Raw samples may be buffered on-device and processed by the backend during an
-active session. They should be discarded after the backend has produced the
-required rolling windows, derived features, and final assessment unless a
-short-lived retry buffer is required for connection recovery.
+Health Scan uses bounded, temporary state in app memory. Fold raw samples
+into rolling windows and derived features as the scan runs, then discard them.
+Clear remaining raw samples at finalization or cancellation. SwiftData holds
+the confirmed vehicle profile and final assessment summaries.
 
 The MVP may persist:
 
@@ -384,12 +391,10 @@ explicitly export redacted sessions as versioned fixtures. Export must be
 opt-in, exclude direct identifiers, record schema and rule versions, expire
 automatically, and never activate silently in production.
 
-Health Scan requires backend availability before starting. During a transient
-network interruption, the phone may buffer at most two minutes or `5 MB` of
-sequenced observations in memory, whichever comes first. If connectivity does
-not recover within that bound, the scan ends as `Unable to assess`, the buffer
-is discarded, and the failure is reported as a network problem rather than a
-vehicle finding.
+Health Scan starts when its locally resolved profile and adapter session are
+ready. Treat adapter interruptions as evidence gaps. If bounded recovery fails
+or minimum coverage is missing, end with `Unable to assess` and identify the
+transport or evidence limitation.
 
 Rules for missing data:
 
@@ -411,9 +416,7 @@ The health assessment should combine:
 * Persistence and cross-signal correlation
 * Vehicle and powertrain context
 * Data quality and diagnostic coverage
-* AI-generated explanation of validated findings
-
-AI must not be the primary decision-maker for safety-sensitive conclusions.
+* Deterministic plain-language explanation of validated findings
 
 Deterministic logic should handle:
 
@@ -427,20 +430,12 @@ Deterministic logic should handle:
 * Confidence calculation
 * Recommended action categories
 
-AI should only help with:
-
-* Translating technical findings into plain language
-* Summarizing multiple validated observations
-* Explaining why a finding matters
-* Describing urgency
-* Communicating uncertainty
-
 The app must never guarantee that a vehicle is safe and must never claim to replace a professional mechanic.
 
 ## Findings as the assessment primitive
 
 Raw PIDs must not independently subtract points when they describe the same
-underlying condition. The backend should combine related evidence into one
+underlying condition. The assessment engine combines related evidence into one
 diagnostic finding containing:
 
 * Category
@@ -553,30 +548,14 @@ Recommended next actions may include:
 
 ---
 
-# 8. AI Contract
+# 8. Explanation Contract
 
-AI behavior in the MVP should be constrained.
-
-AI input should be structured and validated before submission. It should contain:
-
-* Vehicle context needed for interpretation
-* Deterministic findings
-* DTC interpretations
-* Category and overall status outcome
-* Confidence and data-completeness context
-* Disallowed claims or safety boundaries
-
-AI output should also be structured and limited to:
-
-* Plain-language summary
-* Why the main findings matter
-* Urgency explanation
-* Recommended next action phrasing
-* Uncertainty or limitation wording
-
-If AI fails, times out, or returns invalid output, the app must still show a deterministic fallback explanation and next action based on validated findings.
-
-AI should never generate unsupported repairs, guarantee safety, or overrule deterministic assessment gates.
+Generate explanations on-device from validated findings, evidence authority,
+assessment status, and confidence. Version the wording and policy alongside
+the rules. Explain the main findings, their urgency, the recommended next
+action, and the limits of the observed evidence. Constrained templates keep
+the explanation available offline and preserve the assessment's findings and
+urgency. Generative explanations are outside the MVP.
 
 ---
 
@@ -587,8 +566,8 @@ A successful MVP should allow the user to complete this workflow:
 1. Open the app.
 2. Connect the Veepeak adapter while stationary.
 3. Let CarPal read the VIN and ECU identity where available.
-4. Confirm or correct the decoded vehicle profile, using camera/manual VIN and
-   catalog entry only when required.
+4. Confirm model year and vehicle details using offline catalog selection or
+   the optional VIN lookup. Use manual VIN recovery if the ECU omits the VIN.
 5. Open Vehicle Home and choose a read-only diagnostic tool, Quick Scan, or an
    eligible Health Scan.
 6. Use standalone tools to inspect DTCs, live data, freeze frame, readiness, or
@@ -600,7 +579,7 @@ A successful MVP should allow the user to complete this workflow:
 9. Review all five category statuses, confidence, evidence authority,
    unassessed areas, findings, and next actions.
 10. Save the final assessment summary to the vehicle profile or receive
-    `Unable to assess` with a clear transport, network, or evidence reason.
+    `Unable to assess` with a clear transport or evidence reason.
 
 Live Data may show short-lived selected time series. Mode `$06` may show
 distance to ECU-defined limits when semantics are known, but must not describe
@@ -614,10 +593,13 @@ Detailed screen flows, error cases, and interaction copy should move into `USER_
 
 The MVP is successful when all of the following are true:
 
-* CarPal attempts OBD VIN identification first and provides camera, manual VIN,
-  and catalog-backed fallbacks.
-* The user can confirm or correct a candidate profile, and each attribute keeps
-  its source and confirmation state.
+* CarPal attempts OBD VIN identification first and supports manual VIN recovery
+  and catalog-backed confirmation after adapter readiness.
+* Registration, read-only tools, and scans work offline. Optional VIN lookup
+  sends only the VIN and model year with explicit user confirmation.
+* The user can confirm or correct a candidate profile. The app shows field
+  provenance during confirmation and preserves provenance for the saved identity
+  and powertrain fields used by the resolver.
 * The app can repeatedly connect to the Veepeak OBDCheck BLE on the target setup.
 * A user can access read-only DTC, live-data, freeze-frame, readiness, and known
   Mode `$06` tools without entering an intelligent scan workflow.
@@ -629,8 +611,8 @@ The MVP is successful when all of the following are true:
   the supported adapter.
 * Health Scan classifies multiple operating conditions and creates rolling
   diagnostic windows from continuous data.
-* The backend produces explainable findings from correlated evidence rather
-  than independent PID penalties.
+* The on-device assessment engine correlates evidence into explainable
+  findings and deduplicates related PID observations.
 * Scan results are stored and associated with the vehicle profile.
 * Diagnostic trouble codes are detected and interpreted when present.
 * A valid Health Scan shows all five category statuses and a separate Confidence
@@ -681,7 +663,8 @@ The MVP will not attempt to:
 * Store registration or licence documents
 * Retrieve complete repair or accident histories
 * Integrate with CarPlay
-* Train a proprietary AI model
+* Run a CarPal backend or a cloud assessment service
+* Add generative AI explanations or train a proprietary model
 * Build a mechanic marketplace
 * Render interactive 3D vehicles or provide 360-degree vehicle rotation
 * Generate vehicle artwork at runtime
@@ -704,9 +687,10 @@ When information is incomplete, the product should say so clearly.
 
 Every assessment must be grounded in retrieved vehicle data or explicit vehicle context.
 
-## AI with guardrails
+## Deterministic explanations
 
-Use deterministic logic for validated checks and AI for explanation only.
+Use validated findings, confidence, and coverage to produce useful language
+about urgency and next actions.
 
 ## Start narrow
 
@@ -724,134 +708,52 @@ Collect and transmit only the information needed to deliver the requested functi
 
 # 13. Initial Technical Direction
 
-The MVP should use a service-backed architecture with the iPhone acting as the
-vehicle-edge collector. The implementation must not place the monitoring,
-diagnostic assessment and explanation systems entirely in Swift.
-
-The hardware boundary remains on-device because the backend cannot communicate
-directly with the BLE adapter. The diagnostic-policy boundary belongs on the
-backend so rules, thresholds, findings, status policy, and explanation can be tested,
-versioned, and changed independently of an App Store release.
+Use SwiftUI, CoreBluetooth, and SwiftData for the single iPhone app. Separate
+features from BLE transport, diagnostic capabilities, and the assessment
+engine. Keep profile criteria, knowledge catalogs, and assessment policy
+versioned. The `backend/` prototype is a development reference.
 
 ```mermaid
 flowchart LR
-    A[Veepeak BLE adapter] --> B[iOS BLE and ELM transport]
-    B --> M[VIN and ECU identity]
-    M --> N[Backend VIN decode]
-    N --> O[Candidate vehicle confirmation]
-    O --> P[Diagnostic profile registry and resolver]
-    P -->|eligibility and collection plan| C[Adaptive poll scheduler]
-    B --> C
-    C --> D[Sequenced sample buffer]
-    D -->|short-lived stream| E[Backend session API]
-    E --> F[Validation and canonical session state]
-    F --> G[Operating context and rolling windows]
-    G --> H[Derived features and findings]
-    H --> I[Category status and confidence assessment]
-    I --> J[Constrained explanation]
-    J --> K[Final assessment summary]
-    K --> L[iOS presentation and local history]
+    ADAPTER[Veepeak BLE adapter] --> TRANSPORT[iOS BLE and ELM transport]
+    TRANSPORT --> CAPS[Shared diagnostic capabilities]
+    CAPS --> ID[VIN and ECU identity]
+    ID --> CONFIRM[Local vehicle confirmation]
+    CATALOG[Bundled vehicle catalog] --> CONFIRM
+    VPIC[Optional direct vPIC lookup] --> CONFIRM
+    CONFIRM --> PROFILES[Bundled diagnostic profile registry]
+    CAPS --> TOOLS[Read-only tools]
+    CAPS --> SESSION[Quick bundle or active Health session]
+    PROFILES --> SESSION
+    SESSION --> ASSESS[Context, evidence, and deterministic findings]
+    ASSESS --> RESULT[Versioned assessment and explanation]
+    RESULT --> HISTORY[Local SwiftData history]
 ```
 
-## Mobile
+## Vehicle integration and catalog versions
 
-* Swift
-* SwiftUI
-* Core Bluetooth
-* ELM command queue, capability discovery, and adaptive PID poll scheduling
-* Monotonic timestamps, sequence numbers, and a bounded retry buffer
-* Session controls, live progress, and connection-quality presentation
-* Rendering backend-resolved scan eligibility, profile limitations, and
-  collection plans without vehicle-specific branches
-* SwiftData for vehicle profiles and final assessment history
-* Curated static asset lookup for vehicle visuals
-* URLSession using acknowledged HTTPS micro-batches
-* iOS-first delivery
+* One shared scheduler serializes ELM commands and manages exclusive operation
+  leases for tools and scans.
+* Bounded response parsers produce typed observations independent of ELM text.
+* Bundled, versioned catalogs describe DTCs, permitted live PID decoders,
+  profile-specific Mode `$06` interpretation, and diagnostic profiles.
+* Eligibility resolves against confirmed identity and discovered adapter and
+  vehicle capabilities. The app rechecks eligibility before Health Scan.
+* Source-attributed vehicle fields are saved in SwiftData. Only an explicitly
+  requested lookup sends VIN and model year to NHTSA vPIC.
 
-The mobile app should not own diagnostic thresholds, finding correlation,
-category/overall status policy, or AI prompts. It may retain minimal transport
-validation and deterministic fallback language so a network failure is not
-misrepresented as a vehicle fault.
+## Session lifecycle
 
-## Vehicle integration
-
-* Veepeak OBDCheck BLE adapter
-* Standard OBD-II modes and parameter identifiers
-* Capability-aware polling that respects adapter throughput
-* A versioned canonical observation envelope independent of ELM response text
-
-## Backend
-
-The backend should be responsible for:
-
-* Creating, resuming, and finalizing Quick Scan and Health Scan sessions
-* Decoding VINs through a replaceable vehicle-data provider and returning
-  attribute-level source and confirmation state
-* Owning the versioned vehicle diagnostic profile registry and resolving scan
-  eligibility, collection plans, rule sets, and limitations from normalized
-  vehicle identity
-* Validating, ordering, deduplicating, and acknowledging observation batches
-* Maintaining short-lived session state
-* Classifying operating conditions
-* Producing rolling diagnostic windows and derived features
-* Correlating evidence into deterministic findings
-* Applying versioned DTC knowledge, Mode `$06` interpretation, diagnostic rules,
-  category/overall status policy, and confidence calculation
-* Generating constrained plain-language explanations from deterministic findings
-* Returning an immutable final assessment summary with policy and schema versions
-
-The backend should not own BLE discovery, ELM command timing, the local saved
-vehicle record, or long-term raw telemetry. The mobile app must not hardcode the
-2020 NX 300 as an eligibility condition; it consumes the resolver response and
-executes the returned collection plan within device and adapter capabilities.
-
-## Session transport and lifecycle
-
-The proposed MVP lifecycle is:
-
-1. The app submits normalized vehicle identity, adapter metadata, and discovered
-   capabilities to resolve scan eligibility and a versioned collection plan.
-2. The app creates a session using the selected scan type and resolved vehicle
-   diagnostic profile ID/version.
-3. Quick Scan submits one diagnostic bundle. Health Scan sends small sequenced
-   observation batches throughout the active session.
-4. The backend acknowledges sequence ranges and returns coverage, confidence,
-   recognized operating states, and current findings for progress UI.
-5. The app retries unacknowledged batches from a bounded memory buffer after a
-   transient connection failure.
-6. The app requests finalization. The backend closes remaining windows, applies
-   deterministic rules and statuses, generates or falls back from AI explanation,
-   and returns the versioned final summary.
-7. The phone stores the final summary. Raw server-side session data expires.
-
-The protocol must be idempotent so retransmitted batches do not duplicate
-samples or findings. Device timestamps should be monotonic within a session;
-the server should reject impossible ordering and values rather than silently
-repairing them.
-
-Initial backend technologies:
-
-* Python
-* FastAPI
-* Pydantic contracts for versioned request, event, and result schemas
-* Async session processing
-* Redis with a short TTL for resumable in-flight Health Scan state
-* Version-controlled rule and assessment configuration
-* No long-term raw telemetry database in the MVP
-
-Final assessment history remains local-first. A relational database is not
-required until server-side accounts, cross-device history, or retained reports
-become a product requirement.
-
-## AI
-
-* OpenAI Responses API
-* Structured input
-* Structured output
-* Deterministic findings and statuses completed before generation
-* Server-side prompt and policy versioning
-* Deterministic output validation before display
-* Deterministic fallback if generation fails
+1. Resolve diagnostic eligibility and the collection plan locally.
+2. Acquire the adapter lease and initialize an on-device scan session.
+3. Build a canonical Quick Scan bundle or feed sequenced Health Scan
+   observations into a bounded in-memory processor.
+4. Validate order, data quality, and completeness. Classify operating states
+   and derive rolling features during a Health Scan.
+5. Finalize findings, status, confidence, limitations, and deterministic
+   explanations. Preserve schema, profile, and policy versions in the summary.
+6. Save the immutable final summary in SwiftData and release the raw samples
+   and adapter lease.
 
 ---
 
@@ -869,10 +771,10 @@ The MVP should help answer these questions, but they should not expand scope dur
   across the supported Lexus model years?
 * Which scan contexts should block assessment and force `Unable to assess`?
 * How should confidence and completeness be communicated most clearly?
-* What raw observations may leave the phone, and what server TTL and redaction
-  policy are required?
-* Which VIN-decoding provider gives adequate Canadian Lexus coverage, licensing,
-  privacy terms, and engine/powertrain specificity?
+* What in-memory observation window is sufficient for the pilot coverage and
+  persistence rules?
+* How often does optional vPIC lookup offer enough detail for Canadian Lexus
+  vehicles, and how clear is the offline confirmation path when it falls short?
 * What minimum category coverage and maximum Health Scan duration should the
   pilot use?
 * What legal, privacy, or automotive-safety review is required before broader release?
@@ -885,7 +787,9 @@ The MVP should help answer these questions, but they should not expand scope dur
 
 For the initial implementation, CarPal is:
 
-> An iPhone OBD diagnostic platform with a backend that identifies the connected vehicle, exposes familiar read-only scanner tools, and orchestrates Quick Scan and a pilot continuous Health Scan into explainable findings, category statuses, confidence, and recommended next actions.
+> An offline-first iPhone OBD diagnostic app that identifies one connected
+> vehicle, provides read-only diagnostic tools, and runs Quick Scan and a pilot
+> continuous Health Scan with explainable findings and recommended next actions.
 
 Anything outside this definition should be treated as future scope unless it is necessary to complete the core MVP workflow.
 

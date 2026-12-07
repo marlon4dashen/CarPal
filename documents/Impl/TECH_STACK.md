@@ -1,104 +1,62 @@
 # CarPal MVP Tech Stack
 
-## Summary
-
-CarPal uses a native iOS client with a focused diagnostic backend. The phone
-owns hardware communication and local user state. The backend owns external
-vehicle-data integrations, diagnostic-profile resolution, and the assessment
-policy that must evolve independently of App Store releases.
-
-The MVP remains database-free and local-first. Moving diagnostic interpretation
-to the backend does not move Bluetooth control or raw telemetry history to the
-cloud.
-
 ## iOS App
 
-* Language: Swift 6
-* UI: SwiftUI
-* Bluetooth: CoreBluetooth
-* Persistence: SwiftData
-* Networking: URLSession with versioned Codable contracts
-* Concurrency: Swift structured concurrency and actors
-* Charts: Swift Charts
-* Tests: Swift Testing and XCTest for UI tests
-
-The iPhone owns adapter discovery, BLE/ELM transport, serialized OBD commands,
-capability services, scan sequencing, local vehicle profiles, and final summary
-history. For standalone DTC and readiness tools, it sends bounded raw ELM
-responses to versioned backend parsing endpoints and displays normalized results.
-
-## Backend
-
-* Language: Python 3.12+
-* API: FastAPI
-* Contracts and validation: Pydantic 2
-* HTTP client: HTTPX
-* Server: Uvicorn
-* Tests: pytest with HTTPX transports and deterministic provider fixtures
-* Quality: Ruff and strict mypy
-* Database: none for the MVP foundation
-
-The backend owns standard diagnostic parsing, the versioned DTC knowledge
-catalog, vPIC integration, provider normalization, provenance and confirmation
-metadata, diagnostic-profile resolution, and eventually deterministic Quick and
-Health Assessment rules. External services sit behind provider ports so tests
-and local development do not depend on live network access.
+* Swift 6 and SwiftUI for the app on iOS 17 and later.
+* CoreBluetooth for Veepeak BLE discovery and ELM traffic.
+* Swift structured concurrency and actors for adapter serialization and scan
+  lifecycles.
+* Codable and bundled, versioned JSON for vehicle profiles, DTC knowledge,
+  live PID manifests, and Mode 06 definitions.
+* Swift Charts for bounded live graphs.
+* SwiftData for the confirmed vehicle and final assessment history.
+* Swift Testing and XCTest for unit, integration, and UI verification.
+* URLSession for the optional, explicitly confirmed NHTSA vPIC lookup.
 
 ## System Boundary
 
 ```mermaid
 flowchart LR
     ECU[Vehicle ECUs] --> BLE[Veepeak BLE]
-    BLE --> IOS[iOS OBD Capabilities]
-    IOS --> LOCAL[SwiftData Profile and Summaries]
-    IOS --> API[FastAPI]
-    API --> VPIC[vPIC Provider]
-    API --> REG[Versioned Profile Registry]
-    API --> RULES[Rules and Findings Engine]
+    BLE --> CAPS[Local OBD Capabilities]
+    CAPS --> TOOLS[Diagnostic Tools]
+    CAPS --> SCANS[Quick and Health Scans]
+    CAPS --> ID[Local Vehicle Identification]
+    VPIC[Optional direct vPIC lookup] --> ID
+    REG[Bundled Catalogs and Profile Registry] --> CAPS
+    REG --> ID
+    REG --> SCANS
+    ID --> STORE[SwiftData Profile and Summaries]
+    SCANS --> STORE
 ```
 
-The backend never controls Bluetooth or ELM timing. The app never calls vPIC,
-selects a Health Scan profile from make/model strings, or embeds diagnostic
-threshold policy in PID parsing.
+The app resolves scan eligibility and parses diagnostic evidence on-device.
+The shared scheduler controls ELM timing. Bundled profiles and rules control
+applicability, diagnostic thresholds, findings, and status policy. The Python
+prototype under `backend/` is retained for development comparison.
 
-## Initial API Surface
+## Data and Assessment
 
-Milestone 4 provides:
+Quick Scan assembles a typed diagnostic snapshot. Health Scan processes
+ordered observations and rolling windows in bounded app memory. Persist
+source-attributed vehicle identity and final summaries only. Record profile,
+catalog, and policy versions for traceability.
 
-* `GET /health`
-* `POST /v1/vehicle-identification/decode`
-* `POST /v1/diagnostic-profiles/resolve`
-* `POST /v1/diagnostics/trouble-codes/parse`
-* `POST /v1/diagnostics/readiness/parse`
+Deterministic rules produce findings, status, confidence, limitations, and
+next actions. Rule metadata records applicability and evidence authority.
+ECU evidence and interpretable ECU limits take precedence over generic
+heuristics. On-device templates turn validated findings into plain language.
 
-Later milestones add remaining read-only tools, Quick Assessment, and Health
-Scan session APIs. All contracts are schema-versioned. VIN is used only for the
-active provider request and is excluded from application logs and error bodies.
+Optional VIN lookup sends VIN and the user-confirmed model year directly to
+[NHTSA vPIC](https://vpic.nhtsa.dot.gov/api/Home/Index) over HTTPS, after user
+confirmation. App logs and diagnostic history exclude raw lookup payloads.
 
-## Diagnostic and AI Policy
+## Verification
 
-Deterministic rules create findings, category status, overall status,
-confidence, limitations, and next actions. Rule metadata records applicability
-and evidence authority. ECU-provided diagnostics and limits take precedence
-over generic heuristics.
-
-AI is deferred until deterministic assessment output exists. It may explain
-validated findings but cannot create findings or increase their severity.
-
-## Deferred Infrastructure
-
-The MVP does not require authentication, PostgreSQL, cloud scan history, or
-cross-device synchronization. Redis is introduced only when Health Scan needs
-short-lived server session state; it is not part of the Milestone 4 identity
-service.
-
-## Validation Criteria
-
-The stack is validated when:
-
-* The app repeatedly communicates with the supported Veepeak adapter.
-* A fixture-driven Swift client and backend contract remain compatible.
-* A VIN and confirmed year produce a source-attributed candidate.
-* Only an unambiguous enabled backend profile authorizes Health Scan.
-* Provider failures return typed retry behavior without exposing VIN.
-* Backend tests run without internet access.
+* Register from OBD and the bundled catalog offline on a fresh simulator install.
+* Exercise all five tools from shared OBD capabilities and bundled data.
+* Verify known and unknown Mode 06 results, exact and ambiguous profile
+  matches, versioned catalog loading, and clean cancellation.
+* Use a fixture to test provider success, partial results, and failure.
+* Repeat hardware tests on the Veepeak OBDCheck BLE and 2020 Lexus NX 300,
+  collecting evidence on supported signals, timing, and session stability.

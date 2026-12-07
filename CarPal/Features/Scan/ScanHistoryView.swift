@@ -22,6 +22,7 @@ struct ScanHistoryView: View {
                                 historyRow(result)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier("quickScan.historyRow")
                         }
                     }
                     .padding(CarPalSpacing.medium)
@@ -44,7 +45,7 @@ struct ScanHistoryView: View {
                     .clipShape(Circle())
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(result.status.rawValue)
+                    Text(result.displayStatus)
                         .font(.carPalBody.weight(.bold))
                     Text(result.scannedAt.formatted(date: .abbreviated, time: .shortened))
                         .font(.subheadline)
@@ -52,16 +53,12 @@ struct ScanHistoryView: View {
                     Text(result.findings.first?.title ?? result.blockingReason ?? result.summary)
                         .font(.subheadline)
                         .lineLimit(2)
-                    Text(result.completeness, format: .percent.precision(.fractionLength(0)))
+                    Text(result.quickAssessment == nil ? "Earlier scan" : "Quick Assessment")
                         .font(.carPalEyebrow)
                         .foregroundStyle(CarPalColor.secondaryInk)
                 }
 
                 Spacer()
-                if let score = result.score {
-                    Text(score, format: .number)
-                        .font(.carPalMetric)
-                }
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(CarPalColor.secondaryInk)

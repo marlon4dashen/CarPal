@@ -1,6 +1,8 @@
 import Foundation
 
 struct ELM327Parser: Sendable {
+    nonisolated init() {}
+
     nonisolated func responseBytes(_ response: String) -> [UInt8] {
         response.components(separatedBy: .newlines).flatMap(bytes(in:))
     }
@@ -65,7 +67,7 @@ struct ELM327Parser: Sendable {
         modePayloads(responseMode: mode + 0x40, pid: pid, in: response)
     }
 
-    nonisolated private func modePayloads(responseMode: UInt8, pid: UInt8? = nil, in response: String) -> [[UInt8]] {
+    nonisolated func modePayloads(responseMode: UInt8, pid: UInt8? = nil, in response: String) -> [[UInt8]] {
         response.components(separatedBy: .newlines).compactMap { line in
             let bytes = bytes(in: line)
             guard let marker = bytes.indices.first(where: { index in

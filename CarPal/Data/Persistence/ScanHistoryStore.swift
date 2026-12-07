@@ -7,6 +7,7 @@ import SwiftData
 final class ScanHistoryStore {
     enum StoreError: Error {
         case invalidStoredResult
+        case conflictingStoredResult
     }
 
     private let modelContext: ModelContext
@@ -30,9 +31,22 @@ final class ScanHistoryStore {
 
     @discardableResult
     func save(_ result: ScanResult) throws -> ScanResult {
-        let entity = try ScanHistoryEntity(result: result)
-        modelContext.insert(entity)
-        try modelContext.save()
+        let id = result.id
+        var descriptor = FetchDescriptor<ScanHistoryEntity>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        if let existing = try modelContext.fetch(descriptor).first {
+            guard let stored = existing.result else { throw StoreError.invalidStoredResult }
+            guard stored == result else { throw StoreError.conflictingStoredResult }
+        } else {
+            let entity = try ScanHistoryEntity(result: result)
+            modelContext.insert(entity)
+            do {
+                try modelContext.save()
+            } catch {
+                modelContext.delete(entity)
+                throw error
+            }
+        }
         results.removeAll { $0.id == result.id }
         results.append(result)
         results.sort { $0.scannedAt > $1.scannedAt }

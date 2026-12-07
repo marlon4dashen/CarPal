@@ -15,6 +15,7 @@ final class VehicleProfileEntity {
     var colour: String
     var fuelType: String
     var vin: String = ""
+    var vinSource: String?
     var engineModel: String = ""
     var driveType: String = ""
     var transmissionStyle: String = ""
@@ -60,6 +61,7 @@ final class VehicleProfileEntity {
     ) {
         self.init(id: id, draft: registration.draft, createdAt: createdAt)
         vin = registration.vin
+        vinSource = registration.vinSource.rawValue
         engineModel = registration.engineModel
         driveType = registration.driveType
         transmissionStyle = registration.transmissionStyle
@@ -91,4 +93,9 @@ final class VehicleProfileEntity {
         )
     }
 
+    var scanUnavailabilityReason: String? {
+        // Profiles saved before the local resolver did not record VIN provenance.
+        guard vinSource != nil, quickScanSupport == APISupportLevel.unsupported.rawValue else { return nil }
+        return diagnosticLimitations.first ?? "This saved vehicle is outside CarPal’s supported scan setup."
+    }
 }

@@ -1,0 +1,16 @@
+{
+  "schema_version": "1",
+  "catalog_version": "1.0.0",
+  "entries": [
+    {
+      "monitor_id": "01",
+      "test_id": "01",
+      "unit_and_scaling_id": "0B",
+      "name": "Simulator catalyst monitor test",
+      "unit": "count",
+      "scale": 1,
+      "offset": 0,
+      "profile_ids": ["simulator-mode06"]
+    }
+  ]
+}

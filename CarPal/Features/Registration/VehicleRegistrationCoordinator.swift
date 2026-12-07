@@ -18,7 +18,7 @@ final class VehicleRegistrationCoordinator {
 
     private let sessionManager: AdapterSessionManager
     private let identityReader: any VehicleIdentityReading
-    private let backendClient: any VehicleIdentificationClient
+    private let identificationClient: any VehicleIdentificationClient
     private let store: VehicleProfileStore
     private let selectionPolicy = VehicleRegistrationSelectionPolicy()
 
@@ -33,12 +33,12 @@ final class VehicleRegistrationCoordinator {
     init(
         sessionManager: AdapterSessionManager,
         identityReader: any VehicleIdentityReading,
-        backendClient: any VehicleIdentificationClient,
+        identificationClient: any VehicleIdentificationClient,
         store: VehicleProfileStore
     ) {
         self.sessionManager = sessionManager
         self.identityReader = identityReader
-        self.backendClient = backendClient
+        self.identificationClient = identificationClient
         self.store = store
     }
 
@@ -46,12 +46,33 @@ final class VehicleRegistrationCoordinator {
         sessionManager.connectionState
     }
 
-    var canSaveConfirmedVehicle: Bool {
+    var vinSource: APIAttributeSource {
+        obdIdentity?.vin?.uppercased() == draft.vin.uppercased() ? .obd : .user
+    }
+
+    var needsCatalogSelection: Bool {
         guard let candidate else { return false }
-        return draft.canSave
-            && draft.matchesLockedIdentity(candidate)
-            && draft.matchesLockedPowertrain(candidate)
-            && selectionPolicy.validates(draft)
+        return candidate.make.value == nil || candidate.model.value == nil
+    }
+
+    var catalogVariants: [String] {
+        selectionPolicy.catalogVariants(year: draft.modelYear)
+    }
+
+    var canSaveConfirmedVehicle: Bool {
+        guard let candidate, draft.canSave,
+              draft.vin == candidate.vin.value,
+              draft.modelYear == candidate.modelYear.value.map(String.init),
+              selectionPolicy.validates(draft) else { return false }
+        if needsCatalogSelection {
+            return selectionPolicy.validatesCatalogIdentity(draft)
+        }
+        return draft.matchesLockedVehicle(candidate) && draft.matchesLockedPowertrain(candidate)
+    }
+
+    func selectCatalogVariant(_ variant: String) {
+        guard phase == .confirming, needsCatalogSelection else { return }
+        selectionPolicy.selectCatalogVariant(variant, in: &draft)
     }
 
     func beginConnection() async {
@@ -82,10 +103,9 @@ final class VehicleRegistrationCoordinator {
     }
 
     func acceptRecoveredVIN() {
-        guard phase == .needsVINRecovery,
-              sessionManager.connectionState.isReadyForScan,
-              Self.isValidVIN(draft.vin) else {
-            errorMessage = "Enter a valid 17-character VIN while the adapter remains ready."
+        guard phase == .needsVINRecovery, requireReadyAdapter() else { return }
+        guard Self.isValidVIN(draft.vin) else {
+            errorMessage = "Enter a valid 17-character VIN."
             return
         }
         draft.vin = draft.vin.uppercased()
@@ -93,10 +113,9 @@ final class VehicleRegistrationCoordinator {
         phase = .needsModelYear
     }
 
-    func decodeVehicle() async {
-        guard phase == .needsModelYear,
-              sessionManager.connectionState.isReadyForScan,
-              let identity = obdIdentity,
+    func decodeVehicle(usesOnlineLookup: Bool = false) async {
+        guard phase == .needsModelYear, requireReadyAdapter() else { return }
+        guard let identity = obdIdentity,
               let year = Int(draft.modelYear),
               draft.canDecode else {
             errorMessage = "Confirm a valid model year before decoding the vehicle."
@@ -106,29 +125,36 @@ final class VehicleRegistrationCoordinator {
         errorMessage = nil
         phase = .decoding
         do {
-            let response = try await backendClient.decodeVehicle(
+            let response = try await identificationClient.decodeVehicle(
                 APIVehicleDecodeRequest(
                     vin: draft.vin,
                     modelYear: year,
                     obdIdentity: identity.apiIdentity,
-                    adapter: identity.adapterMetadata
+                    adapter: identity.adapterMetadata,
+                    vinSource: vinSource,
+                    usesOnlineLookup: usesOnlineLookup
                 )
             )
+            guard sessionManager.connectionState.isReadyForScan else {
+                throw RegistrationError.vehicleSessionNotReady
+            }
             candidate = response.candidate
             eligibility = response.eligibility
             decodeWarnings = response.decodeWarnings
             draft = VehicleRegistrationDraft(candidate: response.candidate)
+            if needsCatalogSelection {
+                selectionPolicy.selectCatalogVariant("", in: &draft)
+            }
             phase = .confirming
         } catch {
             errorMessage = Self.message(for: error)
-            phase = .needsModelYear
+            phase = sessionManager.connectionState.isReadyForScan ? .needsModelYear : .needsAdapter
         }
     }
 
     func saveConfirmedVehicle() async {
-        guard phase == .confirming,
-              sessionManager.connectionState.isReadyForScan,
-              let identity = obdIdentity,
+        guard phase == .confirming, requireReadyAdapter() else { return }
+        guard let identity = obdIdentity,
               let originalCandidate = candidate,
               canSaveConfirmedVehicle else {
             errorMessage = "Choose valid vehicle details from the available options before saving."
@@ -138,14 +164,17 @@ final class VehicleRegistrationCoordinator {
         errorMessage = nil
         phase = .saving
         do {
-            let confirmedCandidate = originalCandidate.applying(draft)
-            let resolved = try await backendClient.resolveDiagnosticProfile(
+            let confirmedCandidate = originalCandidate.applying(draft, usesCatalog: needsCatalogSelection)
+            let resolved = try await identificationClient.resolveDiagnosticProfile(
                 APIDiagnosticProfileResolveRequest(
                     identity: confirmedCandidate,
                     obdIdentity: identity.apiIdentity,
                     adapter: identity.adapterMetadata
                 )
             )
+            guard sessionManager.connectionState.isReadyForScan else {
+                throw RegistrationError.vehicleSessionNotReady
+            }
             eligibility = resolved.eligibility
             try store.create(
                 from: ConfirmedVehicleRegistration(
@@ -160,13 +189,14 @@ final class VehicleRegistrationCoordinator {
                     engineSource: confirmedCandidate.engineModel.source,
                     fuelTypeSource: confirmedCandidate.fuelTypePrimary.source,
                     driveTypeSource: confirmedCandidate.driveType.source,
-                    diagnosticEligibility: resolved.eligibility
+                    diagnosticEligibility: resolved.eligibility,
+                    vinSource: vinSource
                 )
             )
             phase = .registered
         } catch {
             errorMessage = Self.message(for: error)
-            phase = .confirming
+            phase = sessionManager.connectionState.isReadyForScan ? .confirming : .needsAdapter
         }
     }
 
@@ -175,7 +205,16 @@ final class VehicleRegistrationCoordinator {
         candidate = nil
         eligibility = nil
         decodeWarnings = []
-        phase = .needsModelYear
+        phase = vinSource == .user ? .needsVINRecovery : .needsModelYear
+    }
+
+    private func requireReadyAdapter() -> Bool {
+        guard sessionManager.connectionState.isReadyForScan else {
+            phase = .needsAdapter
+            errorMessage = RegistrationError.vehicleSessionNotReady.errorDescription
+            return false
+        }
+        return true
     }
 
     private static func isValidVIN(_ vin: String) -> Bool {
@@ -189,9 +228,6 @@ final class VehicleRegistrationCoordinator {
     }
 
     private static func message(for error: Error) -> String {
-        if case let BackendClientError.api(_, message, _) = error {
-            return message
-        }
         if let error = error as? OBDTransportError {
             return error.description
         }
@@ -201,8 +237,12 @@ final class VehicleRegistrationCoordinator {
         return "CarPal could not complete registration. Check the connection and try again."
     }
 
-    private enum RegistrationError: Error {
+    private enum RegistrationError: LocalizedError {
         case vehicleSessionNotReady
+
+        var errorDescription: String? {
+            "The vehicle session is no longer ready. Reconnect the adapter to continue registration."
+        }
     }
 }
 
@@ -241,10 +281,8 @@ private extension VehicleRegistrationDraft {
         )
     }
 
-    func matchesLockedIdentity(_ candidate: APIVehicleCandidate) -> Bool {
-        vin == (candidate.vin.value ?? "")
-            && modelYear == candidate.modelYear.value.map(String.init)
-            && make == (candidate.make.value ?? "")
+    func matchesLockedVehicle(_ candidate: APIVehicleCandidate) -> Bool {
+        make == (candidate.make.value ?? "")
             && model == (candidate.model.value ?? "")
             && engineModel == (candidate.engineModel.value ?? "")
     }
@@ -257,7 +295,7 @@ private extension VehicleRegistrationDraft {
 }
 
 private extension APIVehicleCandidate {
-    func applying(_ draft: VehicleRegistrationDraft) -> APIVehicleCandidate {
+    func applying(_ draft: VehicleRegistrationDraft, usesCatalog: Bool) -> APIVehicleCandidate {
         APIVehicleCandidate(
             vin: vin.replacing(with: draft.vin),
             modelYear: modelYear.replacing(with: Int(draft.modelYear)),
@@ -270,7 +308,13 @@ private extension APIVehicleCandidate {
             engineConfiguration: engineConfiguration,
             displacementL: displacementL,
             engineCylinders: engineCylinders,
-            fuelTypePrimary: fuelTypePrimary.replacing(with: draft.fuelType),
+            fuelTypePrimary: usesCatalog
+                ? APIVehicleAttribute(
+                    value: draft.fuelType.isEmpty ? nil : draft.fuelType,
+                    source: .vehicleCatalog,
+                    requiresConfirmation: draft.fuelType.isEmpty
+                )
+                : fuelTypePrimary.replacing(with: draft.fuelType),
             fuelTypeSecondary: fuelTypeSecondary,
             driveType: driveType.replacing(with: draft.driveType),
             transmissionStyle: transmissionStyle.replacing(with: draft.transmissionStyle),

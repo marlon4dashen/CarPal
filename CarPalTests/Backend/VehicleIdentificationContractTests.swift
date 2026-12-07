@@ -68,6 +68,31 @@ struct VehicleIdentificationContractTests {
         #expect(object["supported_modes"] as? [Int] == [1, 9])
     }
 
+    @Test
+    func profileResolvePreservesExplicitNullVehicleAttributeValues() throws {
+        let decoded = try JSONDecoder.carPalAPI().decode(
+            APIVehicleDecodeResponse.self,
+            from: Data(Self.decodeFixture.utf8)
+        )
+        let request = APIDiagnosticProfileResolveRequest(
+            identity: decoded.candidate,
+            obdIdentity: APIOBDIdentity(
+                calibrationIDs: [], ecuNames: [], supportedModes: [1, 9]
+            ),
+            adapter: APIAdapterMetadata(
+                model: "veepeak-obdcheck-ble", protocol: nil, market: "CA"
+            )
+        )
+
+        let data = try JSONEncoder.carPalAPI().encode(request)
+        let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let identity = try #require(root["identity"] as? [String: Any])
+        let secondaryFuel = try #require(identity["fuel_type_secondary"] as? [String: Any])
+
+        #expect(secondaryFuel.keys.contains("value"))
+        #expect(secondaryFuel["value"] is NSNull)
+    }
+
     private static let attributeNull = """
         {"value":null,"source":"VIN_DECODER","requires_confirmation":true}
         """

@@ -2,56 +2,34 @@
 
 ## 1. Purpose
 
-This document turns `documents/PROJECT_BRIEF.md` into a build-ready architecture
-and delivery plan. It supersedes the earlier local-only scan architecture.
+This document implements the offline-first MVP described in
+`documents/PROJECT_BRIEF.md`. One iPhone app communicates with the supported
+Veepeak OBDCheck BLE adapter, registers one vehicle, exposes read-only
+diagnostic tools, and runs Quick Scan and Health Scan. All diagnostic
+processing runs in Swift. The Python prototype under `backend/` is kept as a
+development reference.
 
-The MVP must prove that CarPal can repeatedly:
-
-1. Require a real supported OBD adapter connection before first registration.
-2. Read VIN and available ECU identity from the vehicle.
-3. Enrich that identity through a backend VIN-decoding provider.
-4. Let the user confirm or complete one locally saved vehicle profile.
-5. Expose familiar read-only diagnostic tools over a shared OBD capability layer.
-6. Build Quick Scan and Health Scan by orchestrating those same capabilities.
-7. Produce cautious, evidence-linked findings without hardcoding the pilot
-   vehicle into mobile or backend workflow code.
-
-The MVP ships one enabled Health Scan diagnostic profile for the 2020 Lexus NX
-300, one supported Veepeak OBDCheck BLE adapter, one iPhone app, and one locally
-saved vehicle. The restriction is represented by versioned backend profile data,
-not an `if` statement tied to make, model, or year.
+The MVP bundles one enabled Health Scan diagnostic profile for the 2020 Lexus
+NX 300. Versioned profile data governs eligibility and plan selection.
 
 ## 2. Architecture Decisions
 
-The following decisions are fixed for the MVP:
-
-* Registration is OBD-first. A supported adapter must be discovered, connected,
-  initialized, and able to establish a vehicle session before a vehicle can be
-  saved.
-* The app reads VIN through standard OBD vehicle-information commands. Camera or
-  manual VIN entry may recover a failed VIN read, but neither bypasses the
-  adapter-connection requirement.
-* The user supplies or confirms model year before backend decoding because vPIC
-  recommends including model year in VIN decode requests.
-* The backend, not the iPhone, calls vPIC and normalizes provider-specific data.
-* A missing VIN-decoder value means unknown. It must not be converted into a
-  guessed value or interpreted as equipment being absent.
-* Vehicle attributes retain value, source, and confirmation state. Numerical
-  identity confidence is omitted until it can be supported by measured data.
-* The saved vehicle profile remains local-first in SwiftData.
-* The main landing page keeps the existing vehicle card and presents two
-  workspaces: `Scans` and `Diagnostic Tools`.
-* Standalone tools are implemented before intelligent scans. Quick Scan and
-  Health Scan consume their capability services instead of duplicating OBD
-  command collection.
-* The phone owns Bluetooth, ELM command execution, sample sequencing, local
-  persistence, and UI state.
-* The backend owns standard diagnostic response parsing, versioned knowledge
-  catalogs, VIN-provider integration, diagnostic profile resolution, rule
-  application, findings, assessment policy, and explanation policy.
-* Production does not retain raw Health Scan telemetry after the active session.
-* Clear Codes, active tests, broad enhanced manufacturer diagnostics, and
-  user-facing raw-session export remain outside this MVP.
+* Registration requires a ready OBD adapter session. Read the Mode 09 VIN and
+  available ECU identity, then ask the user to confirm model year. A failed
+  VIN read allows manual recovery after adapter readiness.
+* Registration defaults to offline catalog selection and user confirmation.
+  An optional direct NHTSA vPIC lookup enriches the candidate after an
+  explicit confirmation of the VIN and year sent to NHTSA.
+* Store attribute provenance and confirmation state. Missing values remain
+  unknown. An ambiguous identity cannot enable the pilot profile.
+* Keep the existing Vehicle Home card and the `Scans` and `Diagnostic Tools`
+  workspaces. Tools and scans share one set of diagnostic capability services.
+* Keep UI, BLE/session management, parsing, versioned data, and assessment
+  policy in separate Swift modules or types.
+* Save the confirmed profile and final assessments in SwiftData. Keep
+  active-session raw observations in bounded memory and clear them on exit.
+* Clear Codes, active tests, broad manufacturer diagnostics, user-facing raw
+  export, hosted processing, and generative explanations are outside the MVP.
 
 ## 3. Existing Baseline
 
@@ -77,7 +55,7 @@ flows through `AdapterSessionManager`, ELM commands are serialized through
 `OBDCommandScheduler`, and standard support/core-data composition lives in
 `StandardOBDDiagnosticService` instead of `CoreBluetoothOBDClient`. The legacy
 assessment engine remains in use only to preserve the current scan experience
-until Milestone 8 replaces it with backend Quick Assessment.
+until Milestone 8 replaces it with on-device Quick Assessment.
 
 ---
 
@@ -99,9 +77,9 @@ flowchart LR
     SCHED --> M6[Mode 06 Capability]
 
     ID --> REG[Registration Coordinator]
-    REG --> API[CarPal Backend API]
-    API --> VPIC[vPIC Provider Adapter]
-    API --> REGISTRY[Diagnostic Profile Registry]
+    REG --> CATALOG[Bundled Vehicle Catalog]
+    REG -->|Optional VIN lookup| VPIC[NHTSA vPIC]
+    REG --> REGISTRY[Bundled Diagnostic Profile Registry]
     REG --> PROFILE[Local Vehicle Profile]
 
     DTC --> TOOLS[Diagnostic Tools UI]
@@ -121,36 +99,31 @@ flowchart LR
     READY --> HEALTH
     M6 --> HEALTH
 
-    QUICK --> API
-    HEALTH -->|sequenced micro-batches| API
-    API --> RULES[Rules and Findings Engine]
-    RULES --> EXPLAIN[Constrained Explanation]
+    QUICK --> RULES[Local Rules and Findings Engine]
+    HEALTH -->|bounded observations| RULES
+    RULES --> EXPLAIN[Deterministic Explanation]
     EXPLAIN --> RESULT[Versioned Assessment]
     RESULT --> PROFILE
 ```
 
 ## 5. Dependency Rules
 
-The architecture follows these dependency directions:
-
-* UI depends on feature coordinators and domain contracts, not raw ELM text.
-* Diagnostic tools and scan workflows depend on capability protocols.
-* Capability implementations depend on one shared serialized command scheduler.
-* Capability services collect bounded raw ELM responses and send them through
-  versioned backend parsing contracts before data reaches a screen or workflow.
-* Quick Scan and Health Scan may compose capabilities but must not reimplement
-  their commands or parsing.
-* The mobile app consumes backend profile decisions; it does not decide Health
-  Scan eligibility from vehicle strings.
-* Backend domain services depend on provider interfaces, not directly on vPIC or
-  an AI provider.
-* AI can explain deterministic findings but cannot create, remove, or increase
-  their severity.
+* Views depend on feature coordinators and typed domain contracts.
+* Tools and scan workflows compose the same diagnostic capabilities.
+* Capabilities use a shared serialized command scheduler and feed bounded
+  responses into local parsers.
+* The profile resolver evaluates versioned bundled data and returns typed
+  eligibility. Workflows consume that result.
+* Optional VIN lookup uses a replaceable provider interface and is confined to
+  registration. Provider errors never block the offline registration path.
+* The explanation layer consumes validated results and preserves their findings
+  and urgency.
 
 ## 6. Shared Contracts
 
-All client/server contracts require a schema version. Important identifiers also
-carry policy, rule-set, and diagnostic-profile versions where applicable.
+Version Codable contracts for bundled data and persisted assessment summaries.
+Include policy, rule-set, catalog, and diagnostic-profile versions where
+applicable. The local services exchange typed values in process.
 
 ```swift
 struct VehicleAttribute<Value: Codable & Sendable>: Codable, Sendable {
@@ -185,34 +158,20 @@ defaults because they require different recovery and user messaging.
 
 ---
 
-# Frontend Design
+# iOS Design
 
-## 7. Frontend Responsibilities
+## 7. App Responsibilities
 
-The iOS app owns:
-
-* Bluetooth permission and adapter discovery
-* Stable adapter connection and connection-quality state
-* ELM initialization and standard OBD command execution
-* VIN, ECU identity, capabilities, and observations collected from the vehicle
-* Serialized access to the adapter
-* Registration state and local profile confirmation
-* Local vehicle and final-assessment persistence
-* Diagnostic tool interaction and short-lived graph buffers
-* Quick Scan bundle collection
-* Health Scan sampling, sequence numbers, bounded retry buffering, and progress
-* Rendering backend eligibility, findings, statuses, confidence, and limitations
-* Deterministic network-failure language that cannot be mistaken for a vehicle
-  diagnosis
-
-The iOS app does not own:
-
-* vPIC field interpretation
-* Diagnostic profile selection
-* Vehicle-specific thresholds
-* Finding correlation or category/overall status policy
-* AI prompts or free-form diagnostic conclusions
-* Long-term raw telemetry storage
+* Manage Bluetooth discovery, adapter connection quality, ELM initialization,
+  standard OBD commands, and serialized adapter access.
+* Read VIN, ECU identity, capabilities, and observations. Confirm and persist
+  the vehicle profile locally.
+* Parse and enrich diagnostic results from bundled versioned catalogs.
+* Run Quick Scan collection and Health Scan sampling over shared capabilities.
+* Validate bounded observations, derive findings, assign status and confidence,
+  and render evidence, limitations, and next actions.
+* Store final summaries locally. Keep raw graphs and active scan state in
+  bounded memory.
 
 ## 8. App Navigation
 
@@ -238,7 +197,7 @@ The two workspaces are a segmented control or equivalent content switch below
 the persistent vehicle card, not two copies of Vehicle Home. Vehicle Profile,
 history, and settings are secondary routes from the toolbar or relevant result.
 
-## 9. Frontend Modules
+## 9. App Modules
 
 ```mermaid
 flowchart TD
@@ -250,7 +209,8 @@ flowchart TD
 
     REGVM --> SESSION[Adapter Session Manager]
     REGVM --> IDENTITY[Vehicle Identity Service]
-    REGVM --> CLIENT[Backend Client]
+    REGVM --> IDENTITYDATA[Local Identity and Profile Services]
+    IDENTITYDATA -->|Optional| VPIC[VIN Lookup Provider]
     REGVM --> VSTORE[Vehicle Profile Store]
 
     SCANS --> QUICK[Quick Scan Coordinator]
@@ -264,9 +224,9 @@ flowchart TD
     QUEUE --> ELM[ELM Command Client]
     ELM --> BLE[CoreBluetooth Adapter Client]
 
-    QUICK --> CLIENT
-    HEALTH --> CLIENT
-    CLIENT --> API[CarPal Backend]
+    CAPS --> KNOWLEDGE[Local Parsers and Bundled Catalogs]
+    QUICK --> ASSESS[Local Assessment Engine]
+    HEALTH --> ASSESS
 
     QUICK --> HSTORE[Assessment History Store]
     HEALTH --> HSTORE
@@ -274,7 +234,6 @@ flowchart TD
     HSTORE --> SWIFT
 
     MOCK[Scripted Adapter and Fixtures] -. implements .-> ELM
-    MOCKAPI[Mock Backend] -. implements .-> CLIENT
 ```
 
 ### Module responsibilities
@@ -293,8 +252,10 @@ flowchart TD
 | `ReadinessService` | Reads MIL state, DTC count, and monitor support/completion |
 | `Mode06Service` | Reads self-test results while preserving raw identity and limits |
 | `QuickScanCoordinator` | Collects one canonical diagnostic bundle from capability services |
-| `HealthScanCoordinator` | Runs the profile-provided collection plan and streams observations |
-| `BackendClient` | Implements versioned identification, profile, tool-enrichment, and scan APIs |
+| `HealthScanCoordinator` | Runs the profile-provided collection plan and processes local observations |
+| Local identity and profile services | Preserve field provenance, normalize optional VIN lookup, and resolve eligibility from bundled data |
+| Local diagnostic parsers | Normalize and enrich standard OBD responses with bundled versioned catalogs |
+| Local assessment engine | Validate evidence and produce deterministic findings, status, and explanations |
 | `VehicleProfileStore` | Persists one confirmed local profile and attribute provenance |
 | `AssessmentHistoryStore` | Persists immutable final summaries, not raw telemetry |
 
@@ -317,85 +278,41 @@ The connection widget reflects `AdapterSessionManager` state only. It never
 infers connection from a previous scan result. `Scan` actions remain disabled
 until the user checks the connection and the session reaches `vehicleReady`.
 
-## 11. Auto-Registration Flow
-
-### Registration states
+## 11. OBD-first Registration Flow
 
 ```mermaid
 stateDiagram-v2
     [*] --> NeedsAdapter
-    NeedsAdapter --> Searching: Check connection
-    Searching --> AdapterDetected
-    AdapterDetected --> Connecting
-    Connecting --> Initializing
-    Initializing --> ReadingIdentity
-    ReadingIdentity --> NeedsModelYear
-    NeedsModelYear --> DecodingVIN: Submit year
-    DecodingVIN --> ConfirmingProfile
-    ConfirmingProfile --> Saving
-    Saving --> Registered
-
-    Searching --> ConnectionFailure
-    Connecting --> ConnectionFailure
-    Initializing --> ConnectionFailure
-    ReadingIdentity --> VINRecovery: VIN unavailable
-    VINRecovery --> NeedsModelYear: Camera/manual VIN accepted
-    DecodingVIN --> DecodeFailure
-    DecodeFailure --> NeedsModelYear: Retry or correct input
-    ConfirmingProfile --> NeedsModelYear: Change VIN/year
-```
-
-Registration requires a live adapter session even when VIN needs camera/manual
-recovery. A stale previously discovered peripheral is not enough.
-
-### Registration sequence
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as Registration UI
-    participant RC as Registration Coordinator
-    participant AS as Adapter Session
-    participant OBD as Identity Service
-    participant API as Backend
-    participant VPIC as vPIC Adapter
-    participant PR as Profile Resolver
-    participant STORE as SwiftData
-
-    User->>UI: Check connection
-    UI->>RC: beginConnection()
-    RC->>AS: discover, connect, initialize
-    AS-->>RC: vehicleReady
-    RC->>OBD: read VIN and ECU identity
-    OBD-->>RC: VIN plus available metadata
-    RC-->>UI: request model year
-    User->>UI: confirm model year
-    UI->>API: decode(VIN, year, OBD metadata)
-    API->>VPIC: DecodeVinValuesExtended
-    VPIC-->>API: values, errors, warnings
-    API->>PR: normalize and resolve eligibility
-    PR-->>API: candidate and profile match
-    API-->>UI: sourced attributes and limitations
-    User->>UI: confirm/edit missing fields
-    UI->>API: resolve confirmed identity if changed
-    API-->>UI: final eligibility
-    UI->>STORE: save local vehicle profile
-    STORE-->>UI: registration complete
+    NeedsAdapter --> Connecting
+    Connecting --> ReadingIdentity: Vehicle session ready
+    Connecting --> NeedsAdapter: Connection failed
+    ReadingIdentity --> NeedsModelYear: OBD VIN available
+    ReadingIdentity --> VINRecovery: OBD VIN unavailable
+    VINRecovery --> NeedsModelYear: Manual VIN accepted
+    NeedsModelYear --> ConfirmingProfile: Continue offline
+    NeedsModelYear --> OptionalLookup: Confirm VIN and model year sharing
+    OptionalLookup --> ConfirmingProfile: Partial or complete candidate
+    OptionalLookup --> NeedsModelYear: Unavailable, retry or continue offline
+    ConfirmingProfile --> NeedsModelYear: Change VIN or year
+    ConfirmingProfile --> Saving: Confirm vehicle
+    Saving --> Registered: Resolve local eligibility and save
 ```
 
 ### Confirmation behavior
 
-The confirmation form should prefill decoded values and visibly distinguish:
+Offline registration starts with the VIN and user-confirmed year. The bundled
+Lexus catalog provides year-compatible NX and RX variants. The user confirms
+make, model, and applicable trim or colour. Optional equipment fields remain
+unknown when evidence is missing.
 
-* Confirmed values
-* Values requiring user confirmation
-* Missing optional values
-* Decode warnings or ambiguous mappings
+Optional lookup should distinguish confirmed fields, unknown values, and
+inconsistent results. Preserve whether the VIN came from OBD or the user.
+Treat changes to provider-sourced fields as user input. Changing identity
+invalidates earlier diagnostic eligibility and any dependent catalog choices.
 
-The user may edit make, model, year, engine, fuel type, drive type, trim, custom
-name, and colour. Changing identity fields re-runs profile resolution before
-save. Colour and custom name remain user-sourced and do not affect diagnostic
-eligibility.
+Recheck adapter readiness before saving. Resolve final eligibility from
+confirmed identity and OBD capabilities and persist the vehicle in SwiftData.
+Colour, mileage, and nickname do not affect eligibility.
 
 ## 12. Diagnostic Capability Layer
 
@@ -436,7 +353,7 @@ responses, and disconnected sessions are typed operational failures.
 ## 13. Standalone Diagnostic Tools
 
 Tools are delivered before intelligent scans because they validate the shared
-transport, backend parser, knowledge-catalog, and canonical-data layers independently.
+transport, local parsing, versioned catalogs, and typed observations independently.
 
 Recommended order:
 
@@ -445,10 +362,12 @@ Recommended order:
 3. Live Data list and graphing
 4. Known Mode 06 results
 
-Every tool should work with the scripted adapter in Simulator and the real
-adapter on-device. Raw standard values may be available without backend
-enrichment. Plain-language code knowledge or interpreted Mode 06 output must use
-versioned backend data and clearly degrade when unavailable.
+Every tool should work with a scripted adapter in Simulator and the real
+adapter on-device. Decode freeze frame locally. Build the live-data manifest
+from discovered vehicle PIDs and the bundled catalog, then sample with finite
+decoder transforms and bounded graph buffers. Use bundled knowledge to enrich
+DTCs and interpret applicable Mode 06 records. Preserve valid unrecognized
+Mode 06 records as uninterpreted evidence.
 
 ## 14. Quick Scan Composition
 
@@ -464,32 +383,28 @@ flowchart LR
     FF --> M6[Read known Mode 06 evidence]
     M6 --> SNAP[Capture live-data snapshot]
     SNAP --> BUNDLE[Canonical diagnostic bundle]
-    BUNDLE --> BACKEND[Backend findings and Quick Assessment]
-    BACKEND --> STORE[Save immutable summary]
+    BUNDLE --> ASSESS[Local findings and Quick Assessment]
+    ASSESS --> STORE[Save immutable summary]
 ```
 
 The coordinator calls the same services used by standalone tools. It adds
-ordering, progress, cancellation, bundle validation, and backend submission.
+ordering, progress, cancellation, bundle validation, and local assessment.
 Quick Scan does not display Health Scan category cards or a numerical score.
 
 ## 15. Health Scan Composition
 
-Health Scan is enabled only when the backend resolves an enabled diagnostic
-profile. For the MVP that is the 2020 Lexus NX 300 profile.
-
-The backend returns a versioned collection plan containing required/optional
-signals, priorities, context coverage, duration limits, rule-set version, and
-known limitations. The iPhone validates the plan against discovered capability
-and adapter throughput, but does not reinterpret its diagnostic policy.
+Resolve an enabled diagnostic profile and its collection plan locally before
+opening the scan. The 2020 Lexus NX 300 is the MVP pilot. The plan defines
+required and optional signals, priorities, context coverage, duration limits,
+rule-set version, and limitations. Validate the plan against discovered
+capabilities and adapter throughput.
 
 ```mermaid
 flowchart LR
-    ELIG[Resolve profile and eligibility] --> PLAN[Receive collection plan]
-    PLAN --> LEASE[Acquire adapter lease]
-    LEASE --> SAMPLE[Adaptive live sampling]
-    SAMPLE --> BATCH[Sequence and micro-batch]
-    BATCH --> SESSION[Backend session state]
-    SESSION --> CONTEXT[Operating context and windows]
+    ELIG[Resolve profile and collection plan] --> LEASE[Acquire adapter lease]
+    LEASE --> SAMPLE[Adaptive sampling]
+    SAMPLE --> SESSION[Bounded in-memory session]
+    SESSION --> CONTEXT[Operating context and rolling windows]
     CONTEXT --> FINDINGS[Rules and findings]
     FINDINGS --> COVERAGE{Coverage or time limit?}
     COVERAGE -->|continue| SAMPLE
@@ -497,10 +412,10 @@ flowchart LR
     RESULT --> STORE[Save immutable summary]
 ```
 
-The phone may buffer at most two minutes or 5 MB of unacknowledged observations,
-whichever comes first. If the network does not recover, Health Scan ends as
-`Unable to assess`, buffered telemetry is discarded, and the error is described
-as a network failure.
+Validate observation order, sample quality, and context. Fold samples into
+windows as they arrive. Clear raw data when the scan ends. On adapter loss,
+record the interrupted interval and attempt bounded recovery. Produce
+`Unable to assess` if the available evidence cannot support the assessment.
 
 ## 16. Local Persistence
 
@@ -517,218 +432,107 @@ must be refreshed before Health Scan and cannot authorize a scan by itself.
 
 ---
 
-# Backend Design
+# On-device Diagnostic Design
 
-## 17. Backend Responsibilities
+## 17. Local Services and Versioning
 
-The backend owns:
+* The registration coordinator uses local identity normalization and profile
+  resolution. An optional injected provider handles NHTSA lookups.
+* The standard diagnostic capability service reads bounded ELM responses under
+  the shared scheduler. Local parsers decode trouble-code groups, readiness,
+  freeze-frame values, and Mode 06 records.
+* The live-data service intersects reported PIDs with the bundled catalog,
+  profile restrictions, and supported decoder transforms. It samples only
+  signals in the resulting versioned manifest.
+* Quick Scan validates a typed snapshot bundle. Health Scan classifies and
+  accumulates typed observations in a bounded, in-memory session.
+* The assessment engine preserves evidence, catalog and policy versions. An
+  on-device explanation layer uses deterministic language for its outputs.
 
-* Versioned request and response schemas
-* VIN decode provider abstraction and vPIC integration
-* Provider-field normalization, warnings, provenance, and confirmation state
-* Vehicle diagnostic profile registry and resolver
-* Standard DTC/readiness parsing, versioned DTC knowledge, and known Mode 06
-  interpretation data
-* Quick Scan bundle validation and deterministic findings
-* Health Scan session creation, deduplication, rolling windows, and finalization
-* Operating-condition classification
-* Diagnostic rules, evidence authority, category/overall status policy, and
-  confidence calculation
-* Constrained explanation generation and deterministic fallback
-* Redacted operational metrics and policy-version audit fields
+## 18. Bundled Catalogs
 
-The backend does not own Bluetooth, ELM timing, the user's local saved profile,
-or long-term raw telemetry.
+Package and validate the DTC knowledge, supported live-PID metadata, Mode 06
+definitions, and diagnostic profile registry with the Swift app. Separate
+stable IDs and schema versions from catalog or policy versions. Preserve known
+fallback text for unknown DTCs. Profile-specific Mode 06 interpretations require
+matching monitor, test, and unit/scaling identifiers. Unknown records retain
+their identifiers and uninterpreted state.
 
-## 18. Backend Modules
+Catalog and rule revisions ship with app updates. Preserve the versions used
+by saved assessments so an update does not reinterpret previous findings.
 
-```mermaid
-flowchart TD
-    ROUTES[FastAPI Routes] --> CONTRACTS[Pydantic Contracts]
-    CONTRACTS --> IDENT[Vehicle Identification Service]
-    CONTRACTS --> ELIG[Diagnostic Profile Resolver]
-    CONTRACTS --> TOOLS[Diagnostic Knowledge Service]
-    CONTRACTS --> QUICK[Quick Assessment Service]
-    CONTRACTS --> HEALTH[Health Session Service]
+The Python prototype in `backend/` records the earlier contract and parser
+behavior. It is available for parity comparisons during development. Xcode
+builds and app runs use the Swift implementation and bundled resources.
 
-    IDENT --> VINPORT[VIN Decoder Provider Port]
-    VINPORT --> VPIC[vPIC Provider Adapter]
-    IDENT --> NORMAL[Vehicle Attribute Normalizer]
-    NORMAL --> ELIG
+## 19. Optional vPIC Lookup
 
-    ELIG --> PROFILES[Versioned Profile Registry]
-    TOOLS --> KNOWLEDGE[Versioned DTC and Mode 06 Data]
-    QUICK --> ENGINE[Rules and Findings Engine]
-    HEALTH --> WINDOWS[Context and Rolling Windows]
-    WINDOWS --> ENGINE
-    ENGINE --> POLICY[Assessment Policy]
-    POLICY --> AI[Explanation Adapter]
-
-    HEALTH --> REDIS[Redis TTL Session State]
-    ROUTES --> OBS[Redacted Logs and Metrics]
-```
-
-## 19. vPIC Provider Integration
-
-The MVP provider adapter calls:
+Default registration uses the bundled catalog and confirmed OBD identity.
+When the user explicitly requests online enrichment, confirm that the VIN and
+model year will be sent directly from the phone to NHTSA vPIC over HTTPS.
 
 ```text
 GET https://vpic.nhtsa.dot.gov/api/vehicles/
     DecodeVinValuesExtended/{vin}?format=json&modelyear={year}
 ```
 
-The adapter should map useful fields when present, including:
-
-* VIN and model year
-* Make, model, series, vehicle type, and body class
-* Engine model/configuration, displacement, and cylinder count
-* Primary and secondary fuel type
-* Drive type and transmission style
-* Manufacturer and plant country
-* vPIC error code and error text
-
-Provider values are untrusted external input. The adapter must trim placeholders,
-preserve unknowns, validate model year and VIN consistency, and return warnings
-without silently repairing identity.
-
-vPIC is optimized for vehicles intended for U.S. sale or import. Canadian-market
-coverage can be incomplete. The provider is therefore replaceable, and the
-registration UI must allow confirmation/correction. Rate control and occasional
-maintenance are expected; use bounded timeouts, limited retries with jitter, and
-short-lived response caching keyed by a server-secret HMAC of the VIN where
-useful.
-
-VIN is sensitive vehicle identity. Never place it in application logs, analytics,
-crash breadcrumbs, or AI prompts. The backend should retain it only for the
-active request unless a later privacy-reviewed feature explicitly requires more.
+Normalize available fields and verify model year and VIN consistency. Treat
+placeholders, incomplete coverage, and mismatched identity as uncertainty.
+Provider failures and partial data leave offline registration available.
+Use bounded request timeouts and keep the provider replaceable for fixtures.
+Keep requests and responses containing VIN out of logs.
 
 ## 20. Diagnostic Profile Registry
 
-The registry is version-controlled backend data:
+Keep stable profile ID, lifecycle, version, normalized match criteria,
+applicable capabilities, limitations, and collection and rule-set identifiers
+in the bundled registry. The sole enabled MVP Health Scan profile is
+`lexus-nx300-2020-na`. Match against confirmed make, model, year, available
+powertrain evidence, adapter, and OBD capabilities. Missing required identity
+or several matching profiles prevent Health Scan eligibility. The offline
+registration form accepts an optional engine code so known powertrain details
+can be confirmed without a VIN lookup. Persisted eligibility is for display
+until the app resolves the current session again. Profile-specific standalone
+tools require a current bundled profile version and a matching connected VIN.
 
-```yaml
-id: lexus-nx300-2020-na
-version: 1.0.0
-state: enabled
-match:
-  make: LEXUS
-  model: NX 300
-  years: [2020]
-  market: [CA, US]
-health_scan:
-  enabled: true
-  collection_plan: nx300-2020-v1
-  rule_set: nx300-2020-rules-v1
-limitations:
-  - Standard OBD-accessible systems only
-```
+Adding a pilot vehicle requires updated bundled profile and rule data,
+fixtures, expert review, and physical validation.
 
-This is illustrative, not the final profile content. Matching should use
-normalized identity and available engine, powertrain, market, and calibration
-data. An ambiguous match cannot enable Health Scan.
+## 21. Local Assessment Contracts
 
-Adding another supported vehicle should require profile data, rule data,
-fixtures, expert review, and real-vehicle validation. Core API routes,
-orchestrators, and assessment code should remain unchanged.
-
-## 21. API Contracts
-
-### `POST /v1/vehicle-identification/decode`
-
-Request:
-
-```json
-{
-  "schema_version": "1",
-  "vin": "REDACTED_IN_LOGS",
-  "model_year": 2020,
-  "obd_identity": {
-    "calibration_ids": [],
-    "ecu_names": []
-  },
-  "adapter": {
-    "model": "veepeak-obdcheck-ble",
-    "protocol": "ISO 15765-4 CAN"
-  }
-}
-```
-
-Response:
-
-```json
-{
-  "schema_version": "1",
-  "candidate": {
-    "make": {"value": "Lexus", "source": "VIN_DECODER", "requires_confirmation": false},
-    "model": {"value": "NX 300", "source": "VIN_DECODER", "requires_confirmation": false},
-    "model_year": {"value": 2020, "source": "USER", "requires_confirmation": false},
-    "fuel_type": {"value": "Gasoline", "source": "VIN_DECODER", "requires_confirmation": false},
-    "drive_type": {"value": null, "source": "VIN_DECODER", "requires_confirmation": true}
-  },
-  "decode_warnings": ["Drive type was not encoded or available"],
-  "eligibility": {
-    "profile_id": "lexus-nx300-2020-na",
-    "profile_version": "1.0.0",
-    "quick_scan": "supported",
-    "health_scan": "supported",
-    "limitations": []
-  }
-}
-```
-
-### `POST /v1/diagnostic-profiles/resolve`
-
-Re-resolves eligibility after the user changes diagnostic identity fields or
-when newly discovered ECU capability/calibration data becomes available.
-
-### `POST /v1/diagnostic-tools/dtcs/interpret`
-
-Accepts normalized DTC states and vehicle context. Returns versioned code
-descriptions, evidence authority, limitations, and plain-language guidance. It
-must not claim a failed component from a code alone.
-
-### `POST /v1/quick-scans`
-
-Accepts one canonical diagnostic bundle and returns a flat Quick Assessment with
-detected operating context, findings, confidence, limitations, and next action.
-
-### Health Scan endpoints
-
-```text
-POST /v1/health-scans
-POST /v1/health-scans/{session_id}/observations
-POST /v1/health-scans/{session_id}/finalize
-```
-
-Observation submission is idempotent by session and sequence range. The server
-acknowledges accepted ranges so the phone can discard them from its retry buffer.
-
-## 22. Backend Failure Policy
-
-| Failure | Backend behavior | App behavior |
+| Operation | Input | Result |
 | --- | --- | --- |
-| vPIC timeout/unavailable | Return typed dependency failure | Preserve VIN/year and offer retry; do not register guessed identity |
-| vPIC partial decode | Return candidate with unknown fields and warnings | Ask user to confirm or fill missing values |
-| No diagnostic profile match | Return explicit limited/unsupported eligibility | Allow tools or Quick Assessment as supported; disable Health Scan |
-| Invalid observation schema | Reject with stable code and field details | Stop/retry appropriate stage; never label as vehicle fault |
-| Duplicate Health batch | Return existing acknowledgement | Discard acknowledged local batch |
-| Health session expired | Reject finalization with typed expiry | End as `Unable to assess` |
-| Rule engine failure | Do not generate AI explanation | Return typed assessment failure |
-| AI timeout/invalid output | Return deterministic explanation fallback | Display validated deterministic result |
+| Resolve eligibility | Confirmed identity, discovered capabilities, and adapter metadata | Versioned profile match, supported workflows, and limitations |
+| Parse standalone evidence | Bounded ELM responses and relevant catalog or profile | Typed evidence, metadata, and unsupported or malformed results |
+| Assess Quick Scan | One canonical diagnostic bundle | Flat assessment with context, evidence, findings, confidence, and next action |
+| Run Health Scan | Ordered observations and versioned collection plan | Progress, coverage, and a final evidence-linked assessment |
 
-## 23. Security and Observability
+Internal schema versions stay with bundled data and persisted summaries.
+Sequence numbers and monotonic timestamps distinguish stale, duplicate, and
+out-of-order observations during an active Health Scan.
 
-* Use HTTPS for all backend communication.
-* Keep provider and AI credentials server-side.
-* Redact VIN, raw adapter payloads, and session observations from logs.
-* Record schema version, profile version, rule-set version, command latency,
-  timeout counts, batch acknowledgement latency, and failure codes.
-* Apply request-size limits and strict Pydantic validation.
-* Use generated opaque session IDs rather than VIN-derived identifiers.
-* Set short Redis TTLs and remove active-session telemetry after finalization or
-  expiry.
-* Do not add a server-side vehicle-profile database for the single-user MVP;
-  confirmed profiles remain in SwiftData.
+## 22. Failure Policy
+
+| Failure | App behavior |
+| --- | --- |
+| Optional VIN lookup unavailable | Retain VIN and year and offer offline confirmation or retry |
+| VIN lookup incomplete | Preserve sourced values and ask the user to confirm unknown fields |
+| Diagnostic profile unavailable or ambiguous | Explain the limitation and withhold the pilot assessment |
+| Unsupported OBD capability | Show unavailable evidence, lower assessment coverage where applicable |
+| Malformed OBD response | Identify a response error and allow retry |
+| Adapter disconnect | Record the observation gap and attempt bounded recovery |
+| Insufficient evidence | Return `Unable to assess` with the limiting reason |
+| Invalid local data | Surface a typed failure and withhold unsupported interpretations |
+
+## 23. Privacy and Observability
+
+* Keep raw diagnostic payloads, VIN, and session observations out of app logs.
+* Restrict external communication to user-confirmed VIN lookup over HTTPS.
+  Send VIN and model year only.
+* Track catalog and rule versions, diagnostic timing, and classified failures
+  locally for validation.
+* Keep live buffers in memory. Store the confirmed vehicle and final, bounded
+  assessment summaries in SwiftData.
 
 ---
 
@@ -740,9 +544,9 @@ acknowledges accepted ranges so the phone can discard them from its retry buffer
 * Connection state comes from the transport layer, never from optimistic UI.
 * Unknown values remain visibly unknown and editable.
 * Source and confirmation state support trust without overwhelming the default view.
-* Tools answer a specific technical question; scans answer "How is my car doing?"
+* Tools answer specific technical questions. Scans explain the vehicle’s observed condition.
 * Missing capability is not presented as a vehicle defect.
-* Every backend or transport failure names the failed operation and recovery.
+* Every lookup, local processing, or transport failure names the failed operation and recovery.
 * Health language is limited to OBD-accessible systems.
 
 ## 25. Registration Experience
@@ -764,15 +568,15 @@ Status progression:
 
 ### Screen B: Read vehicle identity
 
-Shows VIN retrieval as a real operation, not a fake progress timer. Once VIN is
-read, asks the user for model year before decode. If VIN is unavailable, offers
-camera/manual VIN recovery while keeping the live adapter session requirement.
+Shows actual VIN retrieval progress and asks the user for model year. If VIN
+is unavailable, offer manual recovery while the adapter session is ready.
+Let the user continue offline or explicitly confirm an NHTSA lookup.
 
 ### Screen C: Confirm vehicle
 
-Displays the decoded candidate with missing or uncertain values highlighted.
-Custom name and colour are requested here because vPIC does not provide the
-owner's nickname and generally cannot identify exterior colour reliably.
+Display the offline or lookup candidate with missing and uncertain values
+highlighted. Let the user confirm model and applicable catalog choices.
+Nickname and exterior colour are user-confirmed.
 
 The final action is `Register vehicle`. It saves only after required fields are
 valid and profile eligibility has been resolved.
@@ -790,8 +594,7 @@ Below it:
 * Quick Scan card with stationary requirement and expected duration
 * Health Scan card with eligibility, expected duration, and pilot limitations
 * Latest assessment summary and history route
-* Disabled state explaining whether connection, backend, or profile eligibility
-  is missing
+* Disabled state explaining missing adapter connectivity or profile eligibility
 
 ### Diagnostic Tools workspace
 
@@ -878,73 +681,57 @@ Keep the working BLE/ELM transport, parsers, mock path, persistence, design
 system, and vehicle card. Refactor them behind the new contracts as later slices
 land.
 
-### Milestone 4: Contracts and backend foundation
+### Milestone 4: Identity and diagnostic contracts
 
-Status: implemented. The backend is database-free in this milestone; Health
-Scan session state and rules remain scheduled for later milestones.
+The Python prototype established vehicle identity, provenance, eligibility,
+knowledge catalogs, a vPIC adapter, and seeded fixtures. These contracts and
+behavior were starting points for the Swift migration in Milestone 7.
 
-* Create the backend project structure with FastAPI and Pydantic.
-* Define canonical vehicle identity, provenance, eligibility, observation, and
-  error contracts.
-* Implement the VIN provider port and vPIC adapter with fixtures.
-* Implement the versioned diagnostic profile registry with only the 2020 Lexus
-  NX 300 Health Scan profile enabled.
-* Add `/vehicle-identification/decode` and `/diagnostic-profiles/resolve`.
-* Add VIN redaction, provider timeout/retry policy, and contract tests.
-* Add generated or fixture-driven Swift API models and a mock backend client.
+### Milestone 5: OBD-gated registration
 
-Exit criterion: a known VIN fixture plus model year returns a normalized,
-source-attributed candidate and deterministic eligibility without hardcoded
-vehicle branches.
+The initial slice established the registration gate, Mode 09 VIN and ECU
+identity retrieval, user-confirmed model year, and a locally saved profile.
+The Milestone 7 migration keeps this flow and adds offline confirmation and
+optional direct vPIC lookup. Physical validation remains open for additional
+ECU response formats.
 
-### Milestone 5: OBD-gated auto-registration
-
-Status: implemented. Physical validation of Mode 09 identity retrieval across
-additional ECU response formats remains ongoing.
-
-* Replace first-launch manual setup with the registration gate.
-* Extract `AdapterSessionManager` from scan-specific coordination.
-* Implement Mode 09 VIN and available ECU identity retrieval.
-* Implement model-year prompt and backend decode request.
-* Build confirmation/edit behavior with unknown values and provenance.
-* Persist the confirmed profile locally and route to Vehicle Home.
-* Retain manual/camera VIN only as VIN-read recovery after adapter readiness.
-
-Exit criterion: a fresh install cannot register before a real or explicitly
-mocked adapter reaches `vehicleReady`; registration completes from OBD VIN,
-backend decode, confirmation, and local save.
+Exit criterion where registration is concerned: a fresh install requires a
+real or explicitly scripted adapter to reach `vehicleReady`. The user can
+confirm the vehicle and reach Vehicle Home without internet access.
 
 ### Milestone 6: Shared diagnostics and two-workspace home
 
-Status: implemented across the app, backend, and scripted adapter. The phone
-collects raw responses while the backend parses DTC/readiness data and enriches
-DTCs from a versioned JSON catalog. Physical hardware validation remains ongoing.
+The initial slice introduced the `Scans` and `Diagnostic Tools` workspaces,
+the serialized scheduler and operation leases, and standalone DTC and readiness
+screens. Milestone 7 moved their interpretation and knowledge into Swift.
 
-* Add the `Scans` and `Diagnostic Tools` workspace switch below the vehicle card.
-* Implement the serialized scheduler and exclusive operation leases.
-* Extract capability discovery from the legacy scan coordinator.
-* Implement DTC and readiness services, screens, mocks, and hardware tests.
-* Add connection-aware availability and typed failure UI.
+Exit criterion: DTC and readiness tools retrieve and display data independently
+through the shared capability services.
 
-Exit criterion: DTC and readiness tools independently retrieve and display real
-data without invoking Quick Scan.
+### Milestone 7: Remaining read-only tools and on-device migration
 
-### Milestone 7: Remaining read-only tools
+* Retrieve and present freeze-frame data and the associated DTC locally.
+* Build a live-data manifest from discovered supported PIDs and bundled
+  versioned catalog entries. Keep graph samples bounded and local.
+* Interpret known Mode 06 records with the bundled profile-scoped catalog.
+  Preserve unknown records as uninterpreted.
+* Resolve diagnostic eligibility locally. Verify offline registration and
+  all five tools from Simulator with no CarPal service running.
+* Verify scheduler serialization, rapid tool switching, and cancellation.
+  Repeat on physical Veepeak/NX hardware as part of hardware validation.
 
-* Implement freeze-frame retrieval and presentation.
-* Implement supported-PID browsing and bounded live-data graphing.
-* Implement known Mode 06 parsing and cautious presentation.
-* Add optional backend DTC/Mode 06 knowledge enrichment.
-* Verify command scheduling while switching tools and cancelling operations.
-
-Exit criterion: each standalone tool uses the shared capability service later
-consumed by scan workflows.
+Exit criterion: standalone tools and registration run without a CarPal service.
+Each tool uses the shared capability service that later scan workflows compose.
+Simulator evidence is separate from physical adapter validation.
 
 ### Milestone 8: Quick Scan orchestration
 
+See the [Milestone 8 implementation and acceptance plan](Milestone8_Quick_Assessment.md)
+for the evidence policy, persistence contract, and simulator scenarios.
+
 * Replace the legacy fixed-data scan with composition over capability services.
 * Build and validate the canonical Quick Scan bundle.
-* Implement backend evidence correlation and flat Quick Assessment policy.
+* Implement local evidence correlation and flat Quick Assessment policy.
 * Store immutable final summaries locally.
 * Remove superseded on-device scoring and unreachable scan code.
 
@@ -954,8 +741,8 @@ tools and returns an evidence-linked assessment without numerical scoring.
 ### Milestone 9: Health Scan pilot
 
 * Finalize the NX 300 collection plan and rule-set fixtures.
-* Implement backend Health session APIs and Redis TTL state.
-* Implement adaptive client polling, sequencing, micro-batches, and bounded retry.
+* Implement a bounded in-memory Health session with local finalization.
+* Implement adaptive polling, observation ordering, and bounded adapter recovery.
 * Implement operating-condition classification and rolling windows.
 * Produce category statuses, overall status, confidence, and limitations.
 * Validate completion by coverage or maximum duration.
@@ -966,49 +753,49 @@ policy versions.
 
 ### Milestone 10: Explanation and MVP validation
 
-* Add constrained AI explanation over deterministic findings.
-* Validate output and implement deterministic fallback.
-* Run simulator fixtures for good, bad, DTC, incomplete, and network-loss cases.
+* Add and validate deterministic explanation over evidence-linked findings.
+* Run simulator fixtures for healthy, DTC, incomplete, cancelled, and
+  interrupted adapter sessions.
 * Run repeated real adapter/vehicle sessions.
 * Complete accessibility, privacy, and non-technical decision-clarity reviews.
 * Remove obsolete code, tests, catalog assumptions, and assets.
 
 ## 30. Testing Strategy
 
-### Frontend unit tests
+### Unit and integration checks
 
-* Registration state transitions and connection gate
-* Mode 09 multi-frame VIN parsing and invalid VIN handling
-* Attribute provenance and confirmation rules
-* API contract decoding and unknown-field preservation
-* Adapter session state and command scheduler serialization
-* Capability support, unsupported responses, parsing, units, and quality
-* Quick Scan composition without duplicate command logic
-* Health sequencing, acknowledgements, retry limits, and cancellation
-* Profile eligibility rendering without make/model branches
-* SwiftData migration from or removal of legacy manual profiles
+* Cover adapter readiness gates, Mode 09 multi-frame VIN parsing, manual VIN
+  provenance, and vehicle confirmation. Verify that a declined lookup creates
+  no provider request.
+* Stub optional lookup for success, missing fields, mismatched VIN or year,
+  and timeout. Verify continued offline registration after failure.
+* Verify local profile matching for exact, ambiguous, limited, and unsupported
+  identities. Verify that the correct JSON resources ship inside the app.
+* Check DTC groups and knowledge lookups, readiness states, freeze-frame
+  readings, PID transform and graph limits, and known and unknown Mode 06
+  cases. Exercise the shared capability service with raw scripted responses.
+* Verify scheduler serialization, live sampling cancellation, unsupported
+  capabilities, malformed evidence, and transport failures.
+* Cover Quick Scan canonical evidence and Health Scan sequencing, rolling
+  windows, bounded memory, cancellation, finalization, and local persistence
+  when the corresponding milestone lands.
 
-### Frontend integration and UI tests
+### Simulator acceptance
 
-* Fresh launch through mocked adapter, VIN decode, confirmation, and Home
-* Adapter not found, disconnect, VIN unavailable, vPIC timeout, and partial decode
-* Two-workspace navigation while preserving the vehicle card
-* Every standalone diagnostic tool with supported and unsupported fixtures
-* Quick Scan success, partial evidence, and `Unable to assess`
-* Health Scan progress, network recovery, timeout, and final summary
-* Dynamic Type, VoiceOver, contrast, reduced motion, and sensitive-data redaction
-
-### Backend tests
-
-* vPIC fixture mapping, placeholders, missing values, errors, and timeouts
-* VIN/model-year validation and log redaction
-* Diagnostic profile exact, ambiguous, limited, and unsupported matches
-* Schema compatibility and stable error codes
-* DTC and Mode 06 knowledge version selection
-* Quick bundle validation, evidence correlation, and status policy
-* Health batch ordering, deduplication, TTL expiry, rolling windows, and finalize
-* AI output rejection when it changes deterministic findings or urgency
-* Raw telemetry deletion after finalization and expiry
+1. Launch a fresh simulator app with the scripted adapter and no CarPal process
+   listening. Perform the default offline registration from Mode 09 VIN
+   through year, catalog confirmation, and local save. Relaunch and verify
+   the persisted vehicle.
+2. Launch the scripted fixtures for Trouble Codes, Readiness, Freeze Frame,
+   Live Data, and ECU Self-Tests. Verify that each tool displays its independent
+   result. Inspect local parser and capability tests if a UI fixture supplies
+   prebuilt evidence.
+3. Switch between tools and cancel live data. Confirm one command at a time
+   and that live polling stops.
+4. Exercise optional lookup separately with a deterministic session fixture.
+   Verify that its network failure does not block the catalog path.
+5. Capture suite results and representative simulator screenshots. Record live
+   adapter outcomes separately.
 
 ### Hardware validation
 
@@ -1021,38 +808,33 @@ Run repeated tests with the Veepeak OBDCheck BLE and 2020 Lexus NX 300:
 * DTC, readiness, freeze frame, live data, and Mode 06 support behavior
 * Tool cancellation and switching without command overlap
 * Quick Scan repeatability
-* Health Scan throughput, context coverage, and network interruptions
+* Health Scan throughput, context coverage, and adapter interruptions
 
 Record command latency, timeout rate, unsupported responses, session completion,
 coverage, and whether user recovery guidance resolves each failure.
 
 ## 31. MVP Completion Criteria
 
-The redesigned MVP is complete when:
-
-* A user cannot register a vehicle without a ready supported adapter session.
-* The app retrieves VIN from OBD or uses a VIN recovery path after adapter
-  readiness, then asks for model year and decodes through the backend.
-* Partial vPIC data remains editable and source-attributed.
-* The confirmed vehicle is saved locally and displayed on the existing Home card.
-* Home exposes distinct `Scans` and `Diagnostic Tools` workspaces.
-* DTCs, live data, freeze frame, readiness, and known Mode 06 are independently
-  usable through shared capability services.
-* Quick Scan composes those services rather than duplicating OBD behavior.
-* Health Scan eligibility comes from the profile registry, whose only enabled
-  MVP Health profile is the 2020 Lexus NX 300.
-* Health Scan streams bounded session data and produces evidence-linked category
-  statuses, overall status, confidence, limitations, and next action.
-* Numerical health scoring is absent.
-* Network, provider, transport, unsupported-capability, and insufficient-evidence
-  failures are distinguishable from vehicle findings.
-* VIN and raw telemetry are excluded from logs and AI prompts.
-* Mock and real-hardware paths are repeatable, and obsolete architecture has been
-  removed rather than left unreachable.
+* A user can register after a ready adapter session and an OBD VIN read or a
+  manual VIN recovery. Offline catalog confirmation is sufficient to finish.
+* Optional VIN lookup requires explicit confirmation. Partial data remains
+  source-attributed and usable through offline confirmation.
+* The confirmed vehicle is saved locally and shown on Vehicle Home.
+* The five read-only tools are independently usable through shared capabilities
+  with no CarPal server.
+* Quick Scan composes those capabilities and shows a flat, evidence-linked
+  assessment without numerical health scoring.
+* The bundled profile registry enables Health Scan only for the 2020 Lexus
+  NX 300 pilot. Health Scan processes bounded observations locally and returns
+  category and overall statuses, confidence, limitations, and next action.
+* Operational failures and insufficient evidence are distinguishable from
+  vehicle findings. VIN and raw telemetry stay out of logs.
+* Scripted and physical hardware paths are repeatable. Physical observations
+  and usability evidence support the MVP completion decision.
 
 ## 32. External Reference
 
-The backend VIN adapter is based on the official NHTSA vPIC Vehicle API:
+The optional direct VIN lookup uses the official NHTSA vPIC Vehicle API:
 
 * <https://vpic.nhtsa.dot.gov/api/Home/Index>
 

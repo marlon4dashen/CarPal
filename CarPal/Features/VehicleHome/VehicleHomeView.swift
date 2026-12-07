@@ -4,12 +4,16 @@ struct VehicleHomeView: View {
     let vehicle: VehicleDraft
     let adapterState: AdapterConnectionState
     let assessment: AssessmentPreview?
+    var scanUnavailabilityReason: String? = nil
     let onCheckAdapter: () -> Void
     let onScan: () -> Void
     let onEdit: () -> Void
     let onHistory: () -> Void
     let onTroubleCodes: () -> Void
     let onReadiness: () -> Void
+    let onFreezeFrame: () -> Void
+    let onLiveData: () -> Void
+    let onMode06: () -> Void
     let onSettings: () -> Void
 
     @State private var workspace: VehicleHomeWorkspace = .scans
@@ -99,13 +103,24 @@ struct VehicleHomeView: View {
                 systemImage: "checklist.checked",
                 action: onReadiness
             )
-
-            Text("Freeze frame, live data, and ECU self-tests arrive in Milestone 7.")
-                .font(.caption)
-                .foregroundStyle(CarPalColor.secondaryInk)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, CarPalSpacing.xSmall)
-                .padding(.top, CarPalSpacing.xSmall)
+            diagnosticToolButton(
+                title: "Freeze Frame",
+                detail: "View conditions captured when a fault was stored",
+                systemImage: "camera.metering.matrix",
+                action: onFreezeFrame
+            )
+            diagnosticToolButton(
+                title: "Live Data",
+                detail: "Browse supported PIDs and graph a live signal",
+                systemImage: "waveform.path.ecg",
+                action: onLiveData
+            )
+            diagnosticToolButton(
+                title: "ECU Self-Tests",
+                detail: "Read safely interpreted Mode 06 monitor results",
+                systemImage: "cpu.fill",
+                action: onMode06
+            )
         }
     }
 
@@ -231,78 +246,60 @@ struct VehicleHomeView: View {
         CarPalCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: CarPalSpacing.xSmall) {
-                    Text("LATEST VEHICLE HEALTH")
+                    Text(assessmentTitle)
                         .font(.carPalEyebrow)
                         .foregroundStyle(CarPalColor.secondaryInk)
-
                     Text(latestAssessment.status)
                         .font(.carPalSection)
                         .foregroundStyle(color(for: latestAssessment.tone))
                 }
-
                 Spacer(minLength: CarPalSpacing.medium)
-
-                scoreView
+                Image(systemName: latestAssessment.kind == .unableToAssess
+                      ? "questionmark.diamond.fill" : "waveform.path.ecg")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(color(for: latestAssessment.tone))
+                    .accessibilityHidden(true)
             }
 
-            Divider()
-                .padding(.vertical, CarPalSpacing.small)
-
-            HStack(spacing: CarPalSpacing.medium) {
-                CarPalMetric(
-                    label: "Data complete",
-                    value: latestAssessment.completeness,
-                    systemImage: "chart.bar.fill"
-                )
-                CarPalMetric(
-                    label: "Last scan",
-                    value: latestAssessment.scanTime,
-                    systemImage: "clock.fill"
-                )
+            if latestAssessment.kind != .noAssessment {
+                Divider().padding(.vertical, CarPalSpacing.small)
+                HStack(spacing: CarPalSpacing.medium) {
+                    if let confidence = latestAssessment.confidence {
+                        CarPalMetric(label: "Confidence", value: confidence, systemImage: "checkmark.shield")
+                    }
+                    CarPalMetric(label: "Last scan", value: latestAssessment.scanTime, systemImage: "clock.fill")
+                }
             }
 
-            VStack(alignment: .leading, spacing: CarPalSpacing.xSmall) {
-                Text("NEXT ACTION")
-                    .font(.carPalEyebrow)
-                    .foregroundStyle(CarPalColor.secondaryInk)
-
-                Label(latestAssessment.nextAction, systemImage: nextActionIcon)
-                    .font(.carPalBody.weight(.bold))
-                    .foregroundStyle(CarPalColor.ink)
-            }
-            .padding(.top, CarPalSpacing.medium)
+            Label(latestAssessment.nextAction, systemImage: nextActionIcon)
+                .font(.carPalBody.weight(.medium))
+                .padding(.top, CarPalSpacing.medium)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(assessmentAccessibilityLabel)
     }
 
-    @ViewBuilder
-    private var scoreView: some View {
-        if let score = latestAssessment.score {
-            VStack(spacing: 0) {
-                Text(score, format: .number)
-                    .font(.system(size: 38, weight: .heavy, design: .rounded))
-                Text("OUT OF 100")
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .foregroundStyle(CarPalColor.secondaryInk)
-            }
-            .accessibilityLabel("Health score \(score) out of 100")
-        } else {
-            Image(systemName: latestAssessment.kind == .unableToAssess ? "questionmark.diamond.fill" : "waveform.path.ecg")
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(color(for: latestAssessment.tone))
-                .accessibilityHidden(true)
+    private var assessmentTitle: String {
+        if latestAssessment.kind == .noAssessment || latestAssessment.isQuickAssessment {
+            return "QUICK ASSESSMENT"
         }
+        return "EARLIER SCAN"
     }
 
     private var actions: some View {
         VStack(spacing: CarPalSpacing.small) {
             Button(action: onScan) {
-                Label(scanButtonTitle, systemImage: "waveform.path.ecg.rectangle")
+                Label("Quick Scan", systemImage: "waveform.path.ecg.rectangle")
             }
             .buttonStyle(CarPalPrimaryButtonStyle())
-            .disabled(!adapterState.isReadyForScan)
+            .disabled(!adapterState.isReadyForScan || scanUnavailabilityReason != nil)
             .accessibilityHint(scanAccessibilityHint)
+            .accessibilityIdentifier("quickScan.open")
+
+            if let scanUnavailabilityReason {
+                Text(scanUnavailabilityReason)
+                    .font(.carPalBody)
+                    .foregroundStyle(CarPalColor.secondaryInk)
+            }
 
             Button(action: onHistory) {
                 Label("View scan history", systemImage: "clock.arrow.circlepath")
@@ -331,13 +328,10 @@ struct VehicleHomeView: View {
         return value.formatted(.number.grouping(.automatic)) + " km"
     }
 
-    private var scanButtonTitle: String {
-        latestAssessment.kind == .noAssessment ? "Start first scan" : "Scan vehicle"
-    }
-
     private var scanAccessibilityHint: String {
-        adapterState.isReadyForScan
-            ? "Starts the guided vehicle scan"
+        if let scanUnavailabilityReason { return scanUnavailabilityReason }
+        return adapterState.isReadyForScan
+            ? "Opens the stationary Quick Scan"
             : "Check and connect the adapter before scanning"
     }
 
@@ -345,21 +339,11 @@ struct VehicleHomeView: View {
         switch latestAssessment.kind {
         case .noAssessment:
             "play.circle.fill"
-        case .scored:
+        case .assessed:
             "arrow.right.circle.fill"
         case .unableToAssess:
             "arrow.clockwise.circle.fill"
         }
-    }
-
-    private var assessmentAccessibilityLabel: String {
-        let score = latestAssessment.score.map { " Score \($0) out of 100." } ?? ""
-        return """
-        Latest vehicle health: \(latestAssessment.status).\(score) \
-        Data completeness \(latestAssessment.completeness). \
-        Last scan \(latestAssessment.scanTime). \
-        Next action: \(latestAssessment.nextAction).
-        """
     }
 
     private func color(for tone: VehicleHomeTone) -> Color {
@@ -383,7 +367,7 @@ struct VehicleHomeView_Previews: PreviewProvider {
                 adapterState: .connected(name: "Veepeak OBDCheck BLE"),
                 assessment: .sample
             )
-            .previewDisplayName("Scored")
+            .previewDisplayName("Quick assessment")
 
             preview(
                 adapterState: .disconnected,
@@ -395,10 +379,10 @@ struct VehicleHomeView_Previews: PreviewProvider {
                 adapterState: .searching,
                 assessment: AssessmentPreview(
                     status: .unableToAssess,
-                    score: nil,
-                    completeness: 0.54,
                     scannedAt: .now.addingTimeInterval(-600),
-                    nextAction: "Scan again with the engine running"
+                    nextAction: "Scan again with the engine running",
+                    quickStatus: "Unable to assess",
+                    confidence: "Low"
                 )
             )
             .previewDisplayName("Unable to assess")
@@ -420,6 +404,9 @@ struct VehicleHomeView_Previews: PreviewProvider {
                 onHistory: {},
                 onTroubleCodes: {},
                 onReadiness: {},
+                onFreezeFrame: {},
+                onLiveData: {},
+                onMode06: {},
                 onSettings: {}
             )
         }

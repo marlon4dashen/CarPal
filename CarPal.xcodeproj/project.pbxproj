@@ -14,11 +14,19 @@
 			remoteGlobalIDString = 100000000000000000000040;
 			remoteInfo = CarPal;
 		};
+		100000000000000000000073 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 100000000000000000000080 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 100000000000000000000040;
+			remoteInfo = CarPal;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		100000000000000000000001 /* CarPal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CarPal.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000002 /* CarPalTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CarPalTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		100000000000000000000003 /* CarPalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CarPalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -45,6 +53,11 @@
 			path = CarPalTests;
 			sourceTree = "<group>";
 		};
+		100000000000000000000013 /* CarPalUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CarPalUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -62,6 +75,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		100000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -70,6 +90,7 @@
 			children = (
 				100000000000000000000010 /* CarPal */,
 				100000000000000000000011 /* CarPalTests */,
+				100000000000000000000013 /* CarPalUITests */,
 				100000000000000000000031 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -79,6 +100,7 @@
 			children = (
 				100000000000000000000001 /* CarPal.app */,
 				100000000000000000000002 /* CarPalTests.xctest */,
+				100000000000000000000003 /* CarPalUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -131,6 +153,29 @@
 			productReference = 100000000000000000000002 /* CarPalTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		100000000000000000000042 /* CarPalUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 100000000000000000000053 /* Build configuration list for PBXNativeTarget "CarPalUITests" */;
+			buildPhases = (
+				100000000000000000000064 /* Sources */,
+				100000000000000000000022 /* Frameworks */,
+				100000000000000000000065 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				100000000000000000000072 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				100000000000000000000013 /* CarPalUITests */,
+			);
+			name = CarPalUITests;
+			packageProductDependencies = (
+			);
+			productName = CarPalUITests;
+			productReference = 100000000000000000000003 /* CarPalUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -145,6 +190,10 @@
 						CreatedOnToolsVersion = 26.6;
 					};
 					100000000000000000000041 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 100000000000000000000040;
+					};
+					100000000000000000000042 = {
 						CreatedOnToolsVersion = 26.6;
 						TestTargetID = 100000000000000000000040;
 					};
@@ -166,6 +215,7 @@
 			targets = (
 				100000000000000000000040 /* CarPal */,
 				100000000000000000000041 /* CarPalTests */,
+				100000000000000000000042 /* CarPalUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -179,6 +229,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		100000000000000000000063 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		100000000000000000000065 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -202,6 +259,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		100000000000000000000064 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -209,6 +273,11 @@
 			isa = PBXTargetDependency;
 			target = 100000000000000000000040 /* CarPal */;
 			targetProxy = 100000000000000000000071 /* PBXContainerItemProxy */;
+		};
+		100000000000000000000072 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 100000000000000000000040 /* CarPal */;
+			targetProxy = 100000000000000000000073 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -265,7 +334,6 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CarPal/Info.plist;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "CarPal uses Bluetooth to connect to your Veepeak OBD-II adapter and read vehicle diagnostic data during a scan.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "CarPal connects to your development backend on the local network to identify and register the vehicle.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -294,7 +362,6 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CarPal/Info.plist;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "CarPal uses Bluetooth to connect to your Veepeak OBD-II adapter and read vehicle diagnostic data during a scan.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "CarPal connects to the CarPal backend to identify and register the vehicle.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -347,6 +414,34 @@
 			};
 			name = Release;
 		};
+		100000000000000000000096 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.carpal.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = CarPal;
+			};
+			name = Debug;
+		};
+		100000000000000000000097 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.carpal.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = CarPal;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -373,6 +468,15 @@
 			buildConfigurations = (
 				100000000000000000000090 /* Debug */,
 				100000000000000000000091 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		100000000000000000000053 /* Build configuration list for PBXNativeTarget "CarPalUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				100000000000000000000096 /* Debug */,
+				100000000000000000000097 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

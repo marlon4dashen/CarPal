@@ -52,15 +52,15 @@ struct AdapterStatusPresentation: Equatable, Sendable {
 
 enum AssessmentPresentationKind: Equatable, Sendable {
     case noAssessment
-    case scored
+    case assessed
     case unableToAssess
 }
 
 struct VehicleHomeAssessmentPresentation: Equatable, Sendable {
     let kind: AssessmentPresentationKind
     let status: String
-    let score: Int?
-    let completeness: String
+    let confidence: String?
+    let isQuickAssessment: Bool
     let scanTime: String
     let nextAction: String
     let tone: VehicleHomeTone
@@ -69,17 +69,16 @@ struct VehicleHomeAssessmentPresentation: Equatable, Sendable {
         guard let assessment else {
             kind = .noAssessment
             status = "No scan yet"
-            score = nil
-            completeness = "Not available"
+            confidence = nil
+            isQuickAssessment = false
             scanTime = "Not scanned"
-            nextAction = "Run your first vehicle scan"
+            nextAction = "Run a Quick Scan"
             tone = .neutral
             return
         }
 
-        completeness = assessment.completeness.formatted(
-            .percent.precision(.fractionLength(0))
-        )
+        confidence = assessment.confidence
+        isQuickAssessment = assessment.quickStatus != nil
         let relativeFormatter = RelativeDateTimeFormatter()
         relativeFormatter.dateTimeStyle = .named
         relativeFormatter.unitsStyle = .full
@@ -91,15 +90,13 @@ struct VehicleHomeAssessmentPresentation: Equatable, Sendable {
 
         if assessment.status == .unableToAssess {
             kind = .unableToAssess
-            status = assessment.status.rawValue
-            score = nil
+            status = assessment.quickStatus ?? assessment.status.rawValue
             tone = .caution
             return
         }
 
-        kind = .scored
-        status = assessment.status.rawValue
-        score = assessment.score
+        kind = .assessed
+        status = assessment.quickStatus ?? assessment.status.rawValue
         tone = Self.tone(for: assessment.status)
     }
 
