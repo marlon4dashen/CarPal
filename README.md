@@ -1,21 +1,26 @@
 # CarPal
 
-CarPal is an iPhone app that turns drives into plain-language vehicle health reports. Review the latest drive from the garage, follow the recorded route, and explore what the car reported through an interactive 3D model.
+CarPal is an iPhone app that turns drives into plain-language vehicle health reports. Review the latest drive in Trip History, follow the recorded route, and explore what the car reported through an interactive 3D model.
 
 <p align="center">
-  <img src="docs/screenshots/garage.png" width="30%" alt="Garage with the 3D NX 300 and trip history">
+  <img src="docs/screenshots/garage.png" width="30%" alt="Garage with the 3D NX 300 and monitoring readiness">
   <img src="docs/screenshots/trip-report.png" width="30%" alt="Simulated trip with an engine temperature warning and route">
   <img src="docs/screenshots/trip-inspection.png" width="30%" alt="Historical engine inspection on the 3D vehicle">
 </p>
 
 *Simulator screenshots show synthetic vehicle data.*
 
+<p align="center">
+  <img src="docs/screenshots/garage-actions.png" width="30%" alt="Garage action menu beside Settings">
+  <img src="docs/screenshots/trip-history.png" width="30%" alt="Latest report in Trip History">
+</p>
+
 ## What you can do
 
 - Rotate, tilt and zoom the Lexus NX 300. Enable interactive mode to inspect the engine, electrical system, emissions and tires.
-- Open **Trip History** or tap the latest drive in the garage. Review detected events, sensor charts, coverage and next steps. Component evidence belongs to the dated trip.
+- From Garage, tap **••• → Trip History**. The newest report appears first under **Latest trip**. Review detected events, sensor charts, coverage and next steps. Component evidence belongs to the dated trip.
 - Enable automatic trips, optional iPhone motion detection, route recording and report notifications in Settings. Tag trips as driver, passenger or transit. Pan and zoom saved routes.
-- Open **Advanced Tools** with the wrench for trouble codes, emissions readiness, freeze frames, live data and Mode 06 self-tests. These tools share the Bluetooth adapter with trip monitoring.
+- Open **••• → Advanced Tools** for trouble codes, emissions readiness, freeze frames, live data and Mode 06 self-tests. These tools share the Bluetooth adapter with trip monitoring.
 
 Trip reports replace Quick Scan and its history screen. Older saved scan records remain local and are excluded from trip assessments.
 

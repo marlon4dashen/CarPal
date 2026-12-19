@@ -40,17 +40,36 @@ struct TripHistory: View {
                         description: Text("Enable phone detection in Settings or drive with a verified adapter."))
                 }
                 ForEach(rows) { row in
+                    let latest = row.id == rows.first?.id
                     Button { open(row.id) } label: {
                         CarPalCard {
                             VStack(alignment: .leading, spacing: 8) {
+                                if latest {
+                                    HStack {
+                                        Text("Latest trip").font(.carPalEyebrow)
+                                        Spacer()
+                                        Text("\(row.eventCount) \(row.eventCount == 1 ? "event" : "events")").font(.caption)
+                                        Image(systemName: "chevron.right").font(.caption.bold())
+                                    }.foregroundStyle(CarPalColor.accent)
+                                }
+                                if row.vehicleID == TripMonitor.personalID {
+                                    Label("Phone trip", systemImage: "iphone").font(.caption)
+                                }
                                 Text(row.start.formatted()).font(.headline)
-                                Text(row.detail.contains("Incomplete") ? (row.trip?.detail ?? row.detail) : row.detail).font(.subheadline)
-                                Label("\(row.title) · \(row.eventCount) \(row.eventCount == 1 ? "event" : "events")",
-                                      systemImage: row.eventCount > 0 ? "exclamationmark.triangle" : "waveform.path.ecg")
-                                    .foregroundStyle(row.eventCount > 0 ? CarPalColor.warning : CarPalColor.ink)
+                                if latest, let trip = row.trip {
+                                    let brief = trip.brief
+                                    Label(brief.title, systemImage: brief.attention ? "exclamationmark.triangle.fill" : "waveform.path.ecg")
+                                        .foregroundStyle(brief.attention ? CarPalColor.warning : CarPalColor.accent)
+                                    Text(trip.detail).font(.subheadline)
+                                } else {
+                                    Text(row.detail.contains("Incomplete") ? (row.trip?.detail ?? row.detail) : row.detail).font(.subheadline)
+                                    Label("\(row.title) · \(row.eventCount) \(row.eventCount == 1 ? "event" : "events")",
+                                          systemImage: row.eventCount > 0 ? "exclamationmark.triangle" : "waveform.path.ecg")
+                                        .foregroundStyle(row.eventCount > 0 ? CarPalColor.warning : CarPalColor.ink)
+                                }
                             }
                         }
-                    }.buttonStyle(.plain).accessibilityIdentifier("trip.row")
+                    }.buttonStyle(.plain).accessibilityIdentifier(latest ? "trip.latest" : "trip.row")
                 }
             }.padding()
         }.background(CarPalCanvas()).navigationTitle("Trip History")

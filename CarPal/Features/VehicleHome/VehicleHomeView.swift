@@ -10,8 +10,6 @@ struct VehicleHomeView: View {
     let tireDemo: Bool
     let vehicleID: UUID
     let simulated: Bool
-    let tripStatus: String
-    let onReport: (UUID) -> Void
     let onCheckAdapter: () -> Void
     let onEdit: () -> Void
     var onTrips: () -> Void = {}
@@ -32,7 +30,7 @@ struct VehicleHomeView: View {
             VStack(spacing: 12) {
                 identity.padding(.horizontal, 22)
                 GarageTrips(vehicleID: vehicleID, simulated: simulated, vehicle: vehicle,
-                            tireDemo: tireDemo, status: tripStatus, readiness: readiness, onMonitoring: onMonitoring, settings: onSettings, open: onReport, history: onTrips)
+                            tireDemo: tireDemo, readiness: readiness, onMonitoring: onMonitoring, settings: onSettings)
             }
             .frame(maxWidth: 570)
             .padding(.vertical, 16)
@@ -45,9 +43,19 @@ struct VehicleHomeView: View {
         .toolbarBackground(CarPalColor.canvas, for: .navigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { toolsOpen = true } label: {
-                    Image(systemName: "wrench.adjustable.fill")
-                }.accessibilityLabel("Advanced Tools")
+                Menu {
+                    Button { toolsOpen = true } label: {
+                        Label("Advanced Tools", systemImage: "wrench.adjustable.fill")
+                    }
+                    Button(action: onTrips) {
+                        Label("Trip History", systemImage: "road.lanes")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuOrder(.fixed)
+                .accessibilityLabel("Actions")
+                .accessibilityIdentifier("garage.actions")
                 Button(action: onSettings) {
                     Image(systemName: "gearshape.fill")
                 }.accessibilityLabel("Settings")
@@ -192,24 +200,18 @@ private struct GarageTrips: View {
     @Query private var records: [TripRecord]
     let vehicle: VehicleDraft
     let tireDemo: Bool
-    let status: String
     let readiness: MonitoringReadiness
     let onMonitoring: () -> Void
     let settings: () -> Void
-    let open: (UUID) -> Void
-    let history: () -> Void
 
     init(vehicleID: UUID, simulated: Bool, vehicle: VehicleDraft, tireDemo: Bool,
-         status: String, readiness: MonitoringReadiness, onMonitoring: @escaping () -> Void, settings: @escaping () -> Void, open: @escaping (UUID) -> Void, history: @escaping () -> Void) {
+         readiness: MonitoringReadiness, onMonitoring: @escaping () -> Void, settings: @escaping () -> Void) {
         self.vehicle = vehicle
         self.simulated = simulated
         self.tireDemo = tireDemo
-        self.status = status
         self.readiness = readiness
         self.onMonitoring = onMonitoring
         self.settings = settings
-        self.open = open
-        self.history = history
         var query = FetchDescriptor<TripRecord>(predicate: #Predicate {
             $0.vehicleID == vehicleID && $0.simulated == simulated && $0.finished
         }, sortBy: [SortDescriptor(\TripRecord.start, order: .reverse)])
@@ -221,37 +223,6 @@ private struct GarageTrips: View {
         let trip = records.first?.trip
         NX300VehicleExploreView(vehicle: vehicle, tireDemo: tireDemo, trip: trip)
         MonitoringProgress(state: readiness, simulated: simulated, open: onMonitoring, settings: settings)
-            .padding(.horizontal, 20)
-        VStack(spacing: 12) {
-            Button(action: history) {
-                HStack {
-                    Label("Trip History", systemImage: "road.lanes").font(.headline)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }.accessibilityIdentifier("trips.open")
-            if let trip {
-                let brief = trip.brief
-                Divider()
-                Button { open(trip.id) } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text((trip.simulated ? "Simulation · " : "") + "Last drive · " + trip.start.formatted())
-                                .font(.caption).foregroundStyle(.secondary)
-                            Label(brief.title, systemImage: brief.attention ? "exclamationmark.triangle.fill" : "waveform.path.ecg")
-                                .font(.headline).foregroundStyle(brief.attention ? CarPalColor.warning : CarPalColor.accent)
-                            Text(trip.detail).font(.subheadline)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                    }.contentShape(Rectangle())
-                }.accessibilityIdentifier("trip.latest")
-            }
-            if !simulated {
-                Text(status).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }.buttonStyle(.plain).padding(16)
-            .background(CarPalColor.surface, in: RoundedRectangle(cornerRadius: 22))
             .padding(.horizontal, 20)
     }
 }

@@ -16,6 +16,8 @@
 
 ## CarPal design preference
 
+Follow the [factory UX review process](AGENTS.md) for every UI and UX decision.
+
 Keep the UI simple and visual. Prefer recognizable icons and images over explanatory text. Use restrained visual effects to draw attention to the exact component involved. Preserve accessible names, visible status cues and essential diagnostic context. View mode keeps the car free of markers and tap actions. One icon enables component interaction.
 
 ## Iteration delivery

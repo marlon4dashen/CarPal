@@ -88,8 +88,6 @@ private struct VehicleAppFlow: View {
                         tireDemo: tireDemo,
                         vehicleID: vehicle.id,
                         simulated: simulated,
-                        tripStatus: automatic ? monitor.status : "Automatic trips off",
-                        onReport: { path.append(.trip($0)) },
                         onCheckAdapter: checkAdapterConnection,
                         onEdit: { showsEditVehicle = true },
                         onTrips: { path.append(.trips) },

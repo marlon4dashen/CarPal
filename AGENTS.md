@@ -1,0 +1,8 @@
+# CarPal design review
+
+For every UI or UX decision, involve the CarPal factory UX Designer defined in
+[the project role](documents/Impl/roles/UX_Designer.md). Request a design review
+before implementation and review simulator evidence with that agent before
+shipping. Apply its recommendations and record any conflicts with user intent,
+accessibility, diagnostic accuracy or platform constraints. Follow the project
+design and delivery conventions in [CLAUDE.md](CLAUDE.md).
