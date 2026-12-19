@@ -74,7 +74,12 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
         Self.logger.info("Starting BLE adapter discovery")
         connectionState = .searching
         let central = prepareCentral()
-        try await waitUntilPoweredOn(central)
+        do {
+            try await waitUntilPoweredOn(central)
+        } catch {
+            connectionState = .disconnected
+            throw error
+        }
 
         return try await withCheckedThrowingContinuation { continuation in
             let token = UUID()
@@ -106,24 +111,46 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
         }
     }
 
+    private(set) var radioState: CBManagerState = .unknown
     private var verifiedAdapter: UUID?
+    private var restored: CBPeripheral?
+    var connectedID: UUID? { isSerialConnectionReady ? peripheral?.identifier : nil }
+
+    // Keep the connection request pending with iOS even when the phone leaves range.
+    func arm(_ id: UUID) {
+        verifiedAdapter = id
+        let central = prepareCentral()
+        if central.state == .poweredOn { reconnectKnownAdapter() }
+    }
+
     private var reconnecting = false
     var onReconnect: (() -> Void)?
 
-    func allowReconnect(_ enabled: Bool) {
-        verifiedAdapter = enabled ? peripheral?.identifier : nil
-        if !enabled && reconnecting { disconnect() }
+    func disarm() {
+        verifiedAdapter = nil
+        if reconnecting { disconnect() }
     }
 
     private func reconnectKnownAdapter() {
-        guard let central, central.state == .poweredOn, let verifiedAdapter,
-              peripheral == nil, discoveryContinuation == nil, powerContinuation == nil,
-              let known = central.retrievePeripherals(withIdentifiers: [verifiedAdapter]).first else { return }
+        guard let central, central.state == .poweredOn else { return }
+        let prior = restored
+        restored = nil
+        if let prior, prior.identifier != verifiedAdapter {
+            central.cancelPeripheralConnection(prior)
+        }
+        guard let verifiedAdapter, peripheral == nil,
+              discoveryContinuation == nil, powerContinuation == nil,
+              let known = prior?.identifier == verifiedAdapter ? prior :
+                  central.retrievePeripherals(withIdentifiers: [verifiedAdapter]).first else { return }
         peripheral = known
         known.delegate = self
         reconnecting = true
         connectionState = .searching
-        central.connect(known)
+        if known.state == .connected {
+            beginSerialSetup(known)
+        } else if known.state != .connecting {
+            central.connect(known)
+        }
     }
 
     func disconnect() {
@@ -152,7 +179,10 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
 
     private func prepareCentral() -> CBCentralManager {
         if let central { return central }
-        let manager = CBCentralManager(delegate: self, queue: .main)
+        let manager = CBCentralManager(delegate: self, queue: .main, options: [
+            CBCentralManagerOptionRestoreIdentifierKey: "CarPal.OBD.central",
+            CBCentralManagerOptionShowPowerAlertKey: false
+        ])
         central = manager
         return manager
     }
@@ -287,6 +317,22 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
         }
     }
 
+    private func beginSerialSetup(_ peripheral: CBPeripheral) {
+        // The out-of-range connection can wait indefinitely. Once connected,
+        // bound discovery so a silent GATT service cannot strand monitoring.
+        if reconnecting {
+            let token = UUID()
+            connectionToken = token
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(12))
+                guard let self, self.reconnecting, self.connectionToken == token else { return }
+                self.failConnection(OBDTransportError.serialChannelUnavailable)
+            }
+        }
+        discoveredCharacteristics = []
+        peripheral.discoverServices(nil)
+    }
+
     private func finishConnection() {
         defer {
             if reconnecting {
@@ -301,6 +347,7 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
     }
 
     private func failConnection(_ error: Error) {
+        reconnecting = false
         let continuation = connectionContinuation
         connectionContinuation = nil
         connectionToken = nil
@@ -347,16 +394,26 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
 }
 
 extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        // This central owns one adapter. Wait for poweredOn before touching GATT.
+        restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first
+    }
+
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        radioState = central.state
         switch central.state {
         case .poweredOn:
             if let continuation = powerContinuation {
                 powerContinuation = nil
                 continuation.resume()
-            } else { reconnectKnownAdapter() }
-        case .unknown, .resetting:
+            } else {
+                reconnectKnownAdapter()
+                if peripheral == nil { onReconnect?() }
+            }
+        case .unknown:
             break
         default:
+            reconnecting = false
             let error = OBDTransportError.bluetoothUnavailable(central.state)
             let power = powerContinuation
             let discovery = discoveryContinuation
@@ -373,6 +430,7 @@ extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
             power?.resume(throwing: error)
             discovery?.resume(throwing: error)
             connection?.resume(throwing: error)
+            onReconnect?()
         }
     }
 
@@ -399,16 +457,17 @@ extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         guard peripheral === self.peripheral else { return }
         Self.logger.info("BLE adapter connected; discovering serial services")
-        discoveredCharacteristics = []
-        peripheral.discoverServices(nil)
+        beginSerialSetup(peripheral)
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard peripheral === self.peripheral else { return }
         failConnection(OBDTransportError.connectionFailed(error?.localizedDescription ?? "Peripheral rejected connection"))
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         guard peripheral === self.peripheral else { return }
+        reconnecting = false
         if connectionContinuation != nil {
             failConnection(OBDTransportError.connectionFailed(error?.localizedDescription ?? "Peripheral disconnected"))
         } else {
@@ -422,6 +481,7 @@ extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
 
 extension CoreBluetoothOBDClient: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard peripheral === self.peripheral else { return }
         if let error {
             failConnection(OBDTransportError.connectionFailed(error.localizedDescription))
             return
@@ -436,6 +496,7 @@ extension CoreBluetoothOBDClient: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard peripheral === self.peripheral else { return }
         if let error {
             failConnection(OBDTransportError.connectionFailed(error.localizedDescription))
             return
@@ -451,6 +512,7 @@ extension CoreBluetoothOBDClient: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral === self.peripheral else { return }
         guard characteristic.uuid == notifyCharacteristic?.uuid else { return }
         if let error {
             failConnection(OBDTransportError.connectionFailed(error.localizedDescription))
@@ -463,6 +525,7 @@ extension CoreBluetoothOBDClient: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral === self.peripheral else { return }
         guard characteristic.uuid == notifyCharacteristic?.uuid, commandContinuation != nil else { return }
         if let error {
             failPendingCommand(with: error)

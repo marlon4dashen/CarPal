@@ -18,6 +18,16 @@ struct TripDiagnostics: Codable {
     var phoneDetection = false
     var routeEnabled = false
     var adapterGaps = 0
+    // Optional for reports created before background sweep counters were added.
+    var firstOBDSecond: Int?
+    var backgroundOBDSweeps: Int?
+    var foregroundOBDSweeps: Int?
+
+    mutating func recordSweep(at offset: TimeInterval, background: Bool) {
+        if firstOBDSecond == nil { firstOBDSecond = max(0, Int(offset)) }
+        if background { backgroundOBDSweeps = (backgroundOBDSweeps ?? 0) + 1 }
+        else { foregroundOBDSweeps = (foregroundOBDSweeps ?? 0) + 1 }
+    }
     var manualSessions = 0
     var firstFixSecond: Int?
     var lastFixSecond: Int?

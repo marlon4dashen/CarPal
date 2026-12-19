@@ -114,6 +114,8 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         let app = XCUIApplication()
         _ = launchGarage(app, scenario: "lowTirePressure")
         app.buttons["Settings"].tap()
+        XCTAssertTrue(app.switches["Automatic trips"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["Detect trips with iPhone"].exists)
         app.buttons["Light"].tap()
         attach("theme-settings")
         app.buttons["Done"].tap()

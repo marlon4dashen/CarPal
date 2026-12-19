@@ -104,4 +104,61 @@ struct PhoneTripTests {
         #expect(recovered.route?.count == 3)
         #expect(recovered.stats["vehicleSpeed"] == nil)
     }
+
+    @Test func rememberedAdapterIsVehicleScopedAndSurvivesRelaunch() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let adapter = UUID()
+        AdapterBinding(defaults: defaults).save(adapter, for: id)
+        let restored = AdapterBinding(defaults: try #require(UserDefaults(suiteName: suite)))
+        #expect(restored.adapter(for: id) == adapter)
+        #expect(restored.adapter(for: UUID()) == nil)
+        restored.clear()
+        #expect(restored.adapter(for: id) == nil)
+    }
+
+    @Test func bluetoothUnavailableAtStartAndMidDrive() throws {
+        var session = TripSession()
+        gps(&session, 0)
+        gps(&session, 5)
+        let tripID = try #require(session.active?.id)
+        #expect(session.active?.hasOBD == false)
+        for t in stride(from: 10.0, through: 360, by: 5) {
+            gps(&session, t)
+            if [30, 35, 355, 360].contains(t) {
+                let frame = TripFrame(time: base.addingTimeInterval(t), values: ["vehicleSpeed": 40])
+                #expect(session.receive(frame, vehicle: id, name: "Lexus", simulated: false, combustion: true) == nil)
+            } else {
+                #expect(session.gap(at: base.addingTimeInterval(t)) == nil)
+            }
+        }
+        let trip = try #require(session.active)
+        #expect(trip.id == tripID && trip.usesGPS && trip.route == nil)
+        #expect(trip.stats["vehicleSpeed"]?.count == 4)
+        #expect(trip.observedSeconds == 10)
+        #expect(session.close(reason: .phoneStop)?.id == tripID)
+        #expect(session.close(reason: .phoneStop) == nil)
+    }
+
+    @Test func backgroundCountersAndLegacyDecoding() throws {
+        var log = try JSONDecoder().decode(TripDiagnostics.self, from: JSONEncoder().encode(TripDiagnostics()))
+        #expect(log.firstOBDSecond == nil && log.backgroundOBDSweeps == nil)
+        log.recordSweep(at: 43.7, background: true)
+        log.recordSweep(at: 48.2, background: false)
+        log.recordSweep(at: 52, background: true)
+        #expect(log.firstOBDSecond == 43)
+        #expect(log.backgroundOBDSweeps == 2 && log.foregroundOBDSweeps == 1)
+    }
+
+    @Test func bluetoothCallbackWakesSingleMonitor() async {
+        let manager = VehicleIntegration.scripted().sessionManager
+        let start = ContinuousClock.now
+        let wake = Task { @MainActor in
+            manager.wakeMonitor()
+        }
+        await manager.waitForAdapter(upTo: .seconds(5))
+        await wake.value
+        #expect(start.duration(to: .now) < .seconds(4))
+    }
 }

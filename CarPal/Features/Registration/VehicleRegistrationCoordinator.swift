@@ -193,6 +193,10 @@ final class VehicleRegistrationCoordinator {
                     vinSource: vinSource
                 )
             )
+            if let vehicle = store.vehicle,
+               TripMonitor.identityProblem(identity.vin, expected: vehicle.vin.uppercased()) == nil {
+                sessionManager.rememberVerifiedAdapter(for: vehicle.id)
+            }
             phase = .registered
         } catch {
             errorMessage = Self.message(for: error)

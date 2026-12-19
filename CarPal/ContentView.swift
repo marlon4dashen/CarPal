@@ -79,6 +79,7 @@ private struct VehicleAppFlow: View {
                     VehicleHomeView(
                         vehicle: vehicle.draft,
                         adapterState: adapterState,
+                        bluetoothIssue: vehicleIntegration.sessionManager.bluetoothIssue,
                         tireDemo: tireDemo,
                         vehicleID: vehicle.id,
                         simulated: simulated,
@@ -110,7 +111,7 @@ private struct VehicleAppFlow: View {
                 destination(for: route)
             }
         }
-        .task(id: "\(store.vehicle?.id.uuidString ?? "")-\(store.vehicle?.vin ?? "")-\(store.vehicle?.fuelType ?? "")-\(automatic)-\(blocked)-\(vehicleIntegration.sessionManager.reconnectCount)") {
+        .task(id: "\(store.vehicle?.id.uuidString ?? "")-\(store.vehicle?.vin ?? "")-\(store.vehicle?.fuelType ?? "")-\(automatic)-\(blocked)-\(vehicleIntegration.sessionManager.pairingRevision)") {
             await monitor.run(vehicle: store.vehicle, integration: vehicleIntegration, container: context.container,
                               enabled: automatic && !simulated, blocked: blocked, simulated: simulated,
                               seedDemo: ProcessInfo.processInfo.arguments.contains("-simulateTrip"))
@@ -122,13 +123,22 @@ private struct VehicleAppFlow: View {
                 monitor.checkDeadline()
             }
         }
+        .onChange(of: store.vehicle?.id) { previous, current in
+            // Only a new physical registration opens setup. Launch and reconnection do not.
+            if previous == nil, current != nil, !simulated, !automatic { showsSettings = true }
+        }
         .onChange(of: blocked) { _, busy in if busy { monitor.pauseForDiagnostics() } }
         .onChange(of: adapterState) { _, state in
             if !state.isReadyForScan { monitor.pause() }
         }
         .onChange(of: phase, initial: true) { _, phase in
             monitor.foreground = phase == .active
-            if phase != .active { monitor.saveCheckpoint() } else { monitor.checkDeadline() }
+            if phase != .active {
+                monitor.saveCheckpoint()
+            } else {
+                monitor.checkDeadline()
+                vehicleIntegration.sessionManager.wakeMonitor()
+            }
         }
         .onChange(of: TripAlerts.shared.destination, initial: true) { _, id in
             guard let id else { return }
@@ -148,7 +158,8 @@ private struct VehicleAppFlow: View {
             }
         }
         .sheet(isPresented: $showsSettings) {
-            AppearanceSettings(monitor: monitor)
+            AppearanceSettings(monitor: monitor, manager: vehicleIntegration.sessionManager,
+                               vehicleID: store.vehicle?.id)
         }
         .task {
             await openDebugDiagnosticDestinationIfRequested()
@@ -191,7 +202,16 @@ private struct VehicleAppFlow: View {
         guard adapterState != .searching else { return }
         Task {
             do {
-                try await vehicleIntegration.sessionManager.prepareConnection()
+                let manager = vehicleIntegration.sessionManager
+                try await manager.prepareConnection()
+                if !automatic, let vehicle = store.vehicle {
+                    let generation = manager.connectionGeneration
+                    let identity = try await vehicleIntegration.identityReader.readVehicleIdentity()
+                    if generation == manager.connectionGeneration, store.vehicle?.id == vehicle.id,
+                       TripMonitor.identityProblem(identity.vin, expected: vehicle.vin.uppercased()) == nil {
+                        manager.rememberVerifiedAdapter(for: vehicle.id)
+                    }
+                }
             } catch is CancellationError {
                 // A diagnostic tool can take ownership of discovery without showing a stale failure.
             } catch {
@@ -249,7 +269,8 @@ private struct VehicleAppFlow: View {
         try historyStore.clear(vehicleID: vehicleID)
         try store.unregister()
         monitor.forget()
-        vehicleIntegration.sessionManager.disconnect()
+        if simulated { vehicleIntegration.sessionManager.disconnect() }
+        else { vehicleIntegration.sessionManager.forgetAdapter() }
         path.removeAll()
         showsEditVehicle = false
     }
@@ -371,6 +392,8 @@ private enum DebugLaunchConfiguration {
 
 private struct AppearanceSettings: View {
     let monitor: TripMonitor
+    let manager: AdapterSessionManager
+    let vehicleID: UUID?
     @AppStorage("phoneTrips") private var phoneTrips = false
     @AppStorage("tripRoutes") private var routes = false
     @AppStorage("automaticTrips") private var automatic = false
@@ -409,12 +432,36 @@ private struct AppearanceSettings: View {
                             .accessibilityAddTraits(theme == choice ? .isSelected : [])
                     }
                 }
+                Divider()
+                Label("Drive monitoring", systemImage: "road.lanes").font(.headline)
                 Toggle("Automatic trips", isOn: $automatic)
-                Text("Connect automatically and record readings locally while CarPal can run. Background coverage may be limited.")
+                Text("CarPal reconnects to your saved adapter and checks the VIN before recording. Background readings depend on iOS.")
                     .font(.caption).foregroundStyle(.secondary)
+                if let vehicleID, !DebugLaunchConfiguration.usesMockAdapter {
+                    if let issue = manager.bluetoothIssue {
+                        Label(issue + " · Vehicle readings paused", systemImage: "antenna.radiowaves.left.and.right.slash")
+                            .font(.subheadline).foregroundStyle(CarPalColor.warning)
+                    }
+                    if manager.hasBinding(for: vehicleID) {
+                        HStack {
+                            Label("Adapter saved", systemImage: "checkmark.circle")
+                            Spacer()
+                            Button("Change adapter") { manager.forgetAdapter() }
+                        }.font(.subheadline)
+                        Text("To change adapters, unplug the old one first. Your vehicle stays registered.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("With the car on, connect the adapter once in the garage to save it. Your registration stays in place.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Toggle("Detect trips with iPhone", isOn: $phoneTrips)
                     .disabled(!automatic || DebugLaunchConfiguration.usesMockAdapter)
                     .onChange(of: phoneTrips) { _, enabled in monitor.configurePhone(enabled && automatic) }
+                if automatic {
+                    Text("With iPhone detection, trips can start or continue without Bluetooth. Vehicle readings resume after reconnection.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if phoneTrips {
                     Text("Uses Motion & Fitness and background location to detect vehicle travel, including passenger rides. Coordinates stay off disk unless route recording is on. Background tracking uses battery.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -426,7 +473,6 @@ private struct AppearanceSettings: View {
                     .onChange(of: routes) { _, enabled in monitor.configureRoutes(enabled) }
                 if routes || phoneTrips {
                     Text(monitor.locationSummary).font(.caption)
-                    Text("Route recorder • route-2").font(.caption).foregroundStyle(.secondary)
                 }
                 if routes && !phoneTrips {
                     Text("Enable iPhone detection to start tracking before the adapter connects.").font(.caption).foregroundStyle(.secondary)

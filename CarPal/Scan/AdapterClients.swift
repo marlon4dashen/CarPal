@@ -1,3 +1,4 @@
+import CoreBluetooth
 import Foundation
 import Observation
 
@@ -173,15 +174,86 @@ actor OBDCommandScheduler {
     }
 }
 
+// One vehicle per garage. Store neither VIN nor any telemetry in preferences.
+struct AdapterBinding {
+    let defaults: UserDefaults
+    private let key = "CarPal.verifiedBLE.v1"
+
+    func adapter(for vehicle: UUID) -> UUID? {
+        guard let value = defaults.string(forKey: key) else { return nil }
+        let ids = value.split(separator: "/")
+        guard ids.count == 2, ids[0] == vehicle.uuidString else { return nil }
+        return UUID(uuidString: String(ids[1]))
+    }
+
+    func save(_ adapter: UUID, for vehicle: UUID) {
+        defaults.set(vehicle.uuidString + "/" + adapter.uuidString, forKey: key)
+    }
+
+    func clear() { defaults.removeObject(forKey: key) }
+}
+
 @MainActor
 @Observable
 final class AdapterSessionManager {
     private let client: any BluetoothAdapterClient
     private let initializer: any OBDSessionInitializing
     private(set) var connectionState: AdapterConnectionState
-    private(set) var reconnectCount = 0
-    func allowReconnect(_ enabled: Bool) {
-        (client as? CoreBluetoothOBDClient)?.allowReconnect(enabled)
+    private(set) var pairingRevision = 0
+    @ObservationIgnored private var retry: Task<Void, Never>?
+
+    // Wake the existing monitor directly from Core Bluetooth, even when SwiftUI
+    // has no visible scene to recompute a task identifier. Never start another poller.
+    func waitForAdapter(upTo limit: Duration) async {
+        let timer = Task<Void, Never> {
+            do { try await Task.sleep(for: limit) } catch { return }
+        }
+        retry = timer
+        await withTaskCancellationHandler {
+            await timer.value
+        } onCancel: {
+            timer.cancel()
+        }
+    }
+
+    func wakeMonitor() { retry?.cancel() }
+    private let binding = AdapterBinding(defaults: .standard)
+    private var live: CoreBluetoothOBDClient? { client as? CoreBluetoothOBDClient }
+
+    var bluetoothIssue: String? {
+        switch live?.radioState {
+        case .poweredOff: "Bluetooth off"
+        case .unauthorized: "Bluetooth access denied"
+        case .unsupported: "Bluetooth unavailable"
+        default: nil
+        }
+    }
+
+    func rememberVerifiedAdapter(for vehicle: UUID) {
+        guard let id = live?.connectedID, binding.adapter(for: vehicle) != id else { return }
+        binding.save(id, for: vehicle)
+    }
+
+    func hasBinding(for vehicle: UUID) -> Bool {
+        live != nil && binding.adapter(for: vehicle) != nil
+    }
+
+    var startingBluetooth: Bool {
+        live?.radioState == .unknown || live?.radioState == .resetting
+    }
+
+    func resumeAdapter(for vehicle: UUID) {
+        guard let live, let id = binding.adapter(for: vehicle) else { return }
+        live.arm(id)
+    }
+
+    func stopReconnecting() { live?.disarm() }
+
+    func forgetAdapter() {
+        guard let live else { return }
+        binding.clear()
+        live.disconnect()
+        pairingRevision += 1
     }
     private(set) var connectionGeneration = 0
 
@@ -192,7 +264,7 @@ final class AdapterSessionManager {
         self.client = client
         self.initializer = initializer
         connectionState = client.connectionState
-        (client as? CoreBluetoothOBDClient)?.onReconnect = { [weak self] in self?.reconnectCount += 1 }
+        (client as? CoreBluetoothOBDClient)?.onReconnect = { [weak self] in self?.wakeMonitor() }
         client.setConnectionStateHandler { [weak self] state in
             guard let self else { return }
             if case .vehicleReady = self.connectionState,

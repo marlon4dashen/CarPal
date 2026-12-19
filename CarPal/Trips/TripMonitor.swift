@@ -113,6 +113,7 @@ final class TripMonitor {
     static let personalID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     private let gps = TripGPS()
     private var phoneEnabled = false
+    private weak var adapter: AdapterSessionManager?
     private var vehicleName = ""
     var locationSummary: String {
         "Location • " + gps.accessLabel + (gps.preciseAccess ? " • Precise" : " • Approximate")
@@ -151,6 +152,7 @@ final class TripMonitor {
         }
         let previous = session.active?.id
         session.locate(fix, now: now, activity: gps.activity, vehicle: id, name: vehicleName, storeRoute: routesEnabled)
+        if previous == nil && session.active != nil { adapter?.wakeMonitor() }
         updateGPS()
         if let finished = session.phoneDeadline(at: now) {
             pending = finished
@@ -331,7 +333,7 @@ final class TripMonitor {
         guard enabled else {
             configurePhone(false)
             configureRoutes(false)
-            integration.sessionManager.allowReconnect(false)
+            integration.sessionManager.stopReconnecting()
             pause()
             if let trip = session.close(reason: .monitoringDisabled) { pending = trip; saveCheckpoint() }
             status = "Enable automatic trips in Settings"
@@ -345,6 +347,8 @@ final class TripMonitor {
             return
         }
         let manager = integration.sessionManager
+        adapter = manager
+        if !blocked && vehicle.vin.count == 17 { manager.resumeAdapter(for: id) }
         let reader = integration.liveDataReader
         var signals = [LiveDataSignal]()
         var nextCodes = Date.distantPast
@@ -383,18 +387,30 @@ final class TripMonitor {
                 if !manager.connectionState.isReadyForScan {
                     expire()
                     signals = []
-                    // The current transport scans without a service filter, which requires foreground execution.
+                    // Reattach by identifier before considering foreground-only discovery.
+                    manager.resumeAdapter(for: id)
+                    if let issue = manager.bluetoothIssue {
+                        status = issue
+                        await manager.waitForAdapter(upTo: .seconds(30))
+                        continue
+                    }
+                    if manager.startingBluetooth && manager.hasBinding(for: id) {
+                        status = "Preparing Bluetooth"
+                        await manager.waitForAdapter(upTo: .seconds(5))
+                        continue
+                    }
+                    if manager.connectionState == .searching {
+                        status = "Waiting for adapter"
+                        await manager.waitForAdapter(upTo: .seconds(15))
+                        continue
+                    }
                     let linked: Bool = if case .connected = manager.connectionState { true } else { false }
                     guard foreground || linked else {
                         status = "Open CarPal to reconnect"
-                        try await Task.sleep(for: .seconds(5))
+                        await manager.waitForAdapter(upTo: .seconds(5))
                         continue
                     }
                     status = "Connecting to adapter"
-                    if manager.connectionState == .searching {
-                        try await Task.sleep(for: .seconds(3))
-                        continue
-                    }
                     try await manager.prepareConnection()
                 }
                 if signals.isEmpty {
@@ -405,7 +421,7 @@ final class TripMonitor {
                     if let problem = Self.identityProblem(identity.vin, expected: vin) {
                         expire()
                         status = problem
-                        try await Task.sleep(for: .seconds(30))
+                        await manager.waitForAdapter(upTo: .seconds(30))
                         continue
                     }
                     let available = try await reader.readLiveDataManifest().signals.filter {
@@ -414,12 +430,13 @@ final class TripMonitor {
                     guard !available.isEmpty && (session.active?.phone != nil || available.contains(where: { $0.id == "vehicleSpeed" })) else {
                         expire()
                         status = "Vehicle speed unavailable"
-                        try await Task.sleep(for: .seconds(60))
+                        await manager.waitForAdapter(upTo: .seconds(60))
                         continue
                     }
                     try Task.checkCancellation()
                     guard connection == manager.connectionGeneration, generation == token else { continue }
-                    manager.allowReconnect(true)
+                    manager.rememberVerifiedAdapter(for: id)
+                    manager.resumeAdapter(for: id)
                     verifiedGeneration = connection
                     signals = available
                 }
@@ -464,6 +481,10 @@ final class TripMonitor {
                 pending = session.receive(frame, vehicle: id, name: name, simulated: simulated,
                                           combustion: combustion)
                 updateGPS()
+                if let trip = session.active, var log = trip.diagnostics {
+                    log.recordSweep(at: timestamp.timeIntervalSince(trip.start), background: !foreground)
+                    session.active?.diagnostics = log
+                }
                 if pending != nil || !wasActive || previouslyStopped != session.active?.shutdownCandidate || Date.now.timeIntervalSince(checkpoint) >= 30 {
                     saveCheckpoint()
                 }
@@ -502,7 +523,7 @@ final class TripMonitor {
                 signals = []
                 expire()
                 status = endingAfterStop ? "Stopped • Finishing trip" : "Waiting for adapter readings"
-                try? await Task.sleep(for: .seconds(15))
+                await manager.waitForAdapter(upTo: .seconds(15))
             }
         }
     }

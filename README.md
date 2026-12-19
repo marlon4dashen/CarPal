@@ -35,7 +35,18 @@ Complete registration with the simulated Lexus, then open Trip History. Disable 
 
 ### Physical vehicle
 
-The initial target is a 2020 Lexus NX 300 and a Veepeak OBDCheck BLE adapter. While parked, plug in the adapter, turn on the ignition and complete vehicle registration. Enable automatic trips and grant the permissions for the features you choose. Vehicle identification uses bundled data with optional NHTSA lookup.
+The initial target is a 2020 Lexus NX 300 and a Veepeak OBDCheck BLE adapter. While parked, plug in the adapter, turn on the ignition and complete vehicle registration. Keep your existing registration when updating CarPal. Vehicle identification uses bundled data with optional NHTSA lookup.
+
+### Set up automatic monitoring once
+
+[View monitoring settings in the simulator](docs/screenshots/drive-settings.png). Phone detection is disabled in mock mode.
+
+1. In Settings turn on **Automatic trips**. With the car on, let CarPal verify the VIN and check for **Adapter saved**. Existing users can do this without registering again.
+2. For phone-only fallback turn on **Detect trips with iPhone**. Allow Motion & Fitness and precise location. Use **Request Always location access** for background trip detection. Saving the route is optional and separate.
+3. Leave CarPal installed and avoid swiping it away. With Bluetooth off, the phone can still detect travel if authorized. OBD samples resume only after a connection and matching VIN. Phone-only trips cannot identify the vehicle or driver with certainty.
+4. To replace a saved adapter, unplug the old one first and select **Change adapter**. Connect the new one while parked. Unregistering the vehicle clears the binding.
+
+Core Bluetooth can keep a pending connection to a known peripheral. This build does not enroll the adapter through AccessorySetupKit. [Apple’s iOS 26 relaunch rules](https://developer.apple.com/documentation/technotes/tn3115-bluetooth-state-restoration-app-relaunch-rules) limit Bluetooth-triggered relaunch after termination. Reopen CarPal if the adapter identity changes, the app was force-quit or monitoring does not resume. See the [physical test checklist](documents/Impl/Background_OBD.md).
 
 ## Verification
 

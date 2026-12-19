@@ -342,7 +342,7 @@
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CarPal/Info.plist;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "CarPal uses Bluetooth to connect to your Veepeak OBD-II adapter and read vehicle diagnostic data during a scan.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "CarPal uses Bluetooth to connect to your Veepeak OBD-II adapter and read vehicle data for diagnostics and automatic trip reports, including in the background.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -370,7 +370,7 @@
 				DEVELOPMENT_TEAM = H7UVNVZYJ3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CarPal/Info.plist;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "CarPal uses Bluetooth to connect to your Veepeak OBD-II adapter and read vehicle diagnostic data during a scan.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "CarPal uses Bluetooth to connect to your Veepeak OBD-II adapter and read vehicle data for diagnostics and automatic trip reports, including in the background.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

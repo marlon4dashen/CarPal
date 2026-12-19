@@ -4,6 +4,7 @@ import SwiftUI
 struct VehicleHomeView: View {
     let vehicle: VehicleDraft
     let adapterState: AdapterConnectionState
+    let bluetoothIssue: String?
     let tireDemo: Bool
     let vehicleID: UUID
     let simulated: Bool
@@ -30,7 +31,7 @@ struct VehicleHomeView: View {
                 identity.padding(.horizontal, 22)
                 GarageTrips(vehicleID: vehicleID, simulated: simulated, vehicle: vehicle,
                             tireDemo: tireDemo, status: tripStatus, open: onReport, history: onTrips)
-                if let title = adapter.actionTitle {
+                if bluetoothIssue == nil, let title = adapter.actionTitle {
                     Button(action: onCheckAdapter) {
                         Label("Connect adapter", systemImage: "bolt.horizontal.circle")
                     }.buttonStyle(GarageActionStyle(color: ice)).accessibilityLabel(title)
@@ -98,7 +99,7 @@ struct VehicleHomeView: View {
     private var connection: some View {
         HStack(spacing: 6) {
             Circle().fill(adapterState.isReadyForScan ? Color.mint : Color.gray).frame(width: 7, height: 7)
-            Text(adapter.title).font(.caption.weight(.medium))
+            Text(bluetoothIssue ?? adapter.title).font(.caption.weight(.medium))
         }.padding(.horizontal, 12).padding(.vertical, 9)
             .background(CarPalColor.ink.opacity(0.08), in: Capsule())
     }
@@ -109,8 +110,10 @@ struct VehicleHomeView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Connect the adapter to use tools", systemImage: "bolt.horizontal.circle")
                         .font(.carPalBody.weight(.bold))
-                    Text(adapter.detail).foregroundStyle(CarPalColor.ink.opacity(0.76))
-                    if let title = adapter.actionTitle {
+                    Text(bluetoothIssue ?? adapter.detail).foregroundStyle(CarPalColor.ink.opacity(0.76))
+                    if bluetoothIssue != nil {
+                        Text("Enable Bluetooth in Settings to resume vehicle readings.").font(.caption)
+                    } else if let title = adapter.actionTitle {
                         Button(title, action: onCheckAdapter).buttonStyle(.bordered)
                     } else {
                         ProgressView(adapter.title)
