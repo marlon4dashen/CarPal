@@ -39,7 +39,15 @@ The initial target is a 2020 Lexus NX 300 and a Veepeak OBDCheck BLE adapter. Wh
 
 ### Set up automatic monitoring once
 
-[View monitoring settings in the simulator](docs/screenshots/drive-settings.png). Phone detection is disabled in mock mode.
+**Drive setup** opens once when you save a new registration. You can choose **Enter Garage** without granting optional permissions. Returning users go straight to the garage. Tap the status pill beside the vehicle name to review or change monitoring at any time. In mock mode the pill says **Monitoring** and iPhone detection is disabled.
+
+<p align="center">
+  <img src="docs/screenshots/drive-onboarding.png" width="30%" alt="One-time drive setup after vehicle registration">
+  <img src="docs/screenshots/monitor-garage.png" width="30%" alt="Monitoring status button in the garage">
+  <img src="docs/screenshots/monitor-status.png" width="30%" alt="Monitoring status and optional permissions in demo mode">
+</p>
+
+**On standby** means automatic trips are enabled and the adapter has been saved. **Recording** indicates an active trip with OBD data. **Phone only** means iPhone travel data is being recorded without active vehicle readings. **Check access** flags missing permissions for iPhone detection. A saved adapter does not guarantee live coverage.
 
 1. In Settings turn on **Automatic trips**. With the car on, let CarPal verify the VIN and check for **Adapter saved**. Existing users can do this without registering again.
 2. For phone-only fallback turn on **Detect trips with iPhone**. Allow Motion & Fitness and precise location. Use **Request Always location access** for background trip detection. Saving the route is optional and separate.

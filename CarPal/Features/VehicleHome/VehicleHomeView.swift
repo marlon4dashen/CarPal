@@ -5,6 +5,8 @@ struct VehicleHomeView: View {
     let vehicle: VehicleDraft
     let adapterState: AdapterConnectionState
     let bluetoothIssue: String?
+    let readiness: MonitoringReadiness
+    let onMonitoring: () -> Void
     let tireDemo: Bool
     let vehicleID: UUID
     let simulated: Bool
@@ -97,11 +99,19 @@ struct VehicleHomeView: View {
     }
 
     private var connection: some View {
-        HStack(spacing: 6) {
-            Circle().fill(adapterState.isReadyForScan ? Color.mint : Color.gray).frame(width: 7, height: 7)
-            Text(bluetoothIssue ?? adapter.title).font(.caption.weight(.medium))
-        }.padding(.horizontal, 12).padding(.vertical, 9)
-            .background(CarPalColor.ink.opacity(0.08), in: Capsule())
+        Button(action: onMonitoring) {
+            HStack(spacing: 6) {
+                Image(systemName: readiness.symbol)
+                Text(readiness == .demo ? "Monitoring" : readiness.rawValue).font(.caption.bold())
+                Image(systemName: "chevron.right").font(.caption2.bold())
+            }.padding(.horizontal, 12).padding(.vertical, 9)
+                .foregroundStyle(readiness.color)
+                .background(readiness.color.opacity(0.12), in: Capsule())
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityLabel("Monitoring status")
+            .accessibilityValue(readiness.rawValue)
+            .accessibilityIdentifier("monitor.open")
     }
 
     private var diagnosticTools: some View {

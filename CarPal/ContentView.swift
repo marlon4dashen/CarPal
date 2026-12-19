@@ -54,6 +54,7 @@ private struct VehicleAppFlow: View {
     @Environment(\.scenePhase) private var phase
     @State private var monitor = TripMonitor()
     @AppStorage("automaticTrips") private var automatic = false
+    @AppStorage("phoneTrips") private var phoneEnabled = false
     private var simulated: Bool { DebugLaunchConfiguration.usesMockAdapter }
     private var blocked: Bool {
         path.contains { [.liveData, .troubleCodes, .mode06, .freezeFrame, .readiness].contains($0) }
@@ -61,6 +62,7 @@ private struct VehicleAppFlow: View {
 
     @State private var path: [VehicleAppRoute] = []
     @State private var showsSettings = false
+    @State private var monitoringPage: MonitoringPage?
     private var tireDemo: Bool {
         DebugLaunchConfiguration.usesMockAdapter && DebugLaunchConfiguration.mockScenario == .lowTirePressure
     }
@@ -80,6 +82,9 @@ private struct VehicleAppFlow: View {
                         vehicle: vehicle.draft,
                         adapterState: adapterState,
                         bluetoothIssue: vehicleIntegration.sessionManager.bluetoothIssue,
+                        readiness: monitor.readiness(manager: vehicleIntegration.sessionManager, vehicle: vehicle.id,
+                                                      automatic: automatic, simulated: simulated, phoneEnabled: phoneEnabled),
+                        onMonitoring: { monitoringPage = .status },
                         tireDemo: tireDemo,
                         vehicleID: vehicle.id,
                         simulated: simulated,
@@ -124,8 +129,10 @@ private struct VehicleAppFlow: View {
             }
         }
         .onChange(of: store.vehicle?.id) { previous, current in
-            // Only a new physical registration opens setup. Launch and reconnection do not.
-            if previous == nil, current != nil, !simulated, !automatic { showsSettings = true }
+            // VehicleAppFlow is mounted after the existing profile is loaded.
+            // Only a successful registration transitions from an empty garage.
+            if previous == nil, current != nil { monitoringPage = .setup }
+            if current == nil { monitoringPage = nil }
         }
         .onChange(of: blocked) { _, busy in if busy { monitor.pauseForDiagnostics() } }
         .onChange(of: adapterState) { _, state in
@@ -143,6 +150,7 @@ private struct VehicleAppFlow: View {
         .onChange(of: TripAlerts.shared.destination, initial: true) { _, id in
             guard let id else { return }
             showsSettings = false
+            monitoringPage = nil
             showsEditVehicle = false
             path = [.trips, .trip(id)]
             TripAlerts.shared.destination = nil
@@ -155,6 +163,12 @@ private struct VehicleAppFlow: View {
                     store: store,
                     onUnregister: unregisterVehicle
                 )
+            }
+        }
+        .fullScreenCover(item: $monitoringPage) { page in
+            if let vehicle = store.vehicle {
+                MonitoringView(page: page, vehicle: vehicle, monitor: monitor,
+                               manager: vehicleIntegration.sessionManager, simulated: simulated)
             }
         }
         .sheet(isPresented: $showsSettings) {
@@ -394,11 +408,6 @@ private struct AppearanceSettings: View {
     let monitor: TripMonitor
     let manager: AdapterSessionManager
     let vehicleID: UUID?
-    @AppStorage("phoneTrips") private var phoneTrips = false
-    @AppStorage("tripRoutes") private var routes = false
-    @AppStorage("automaticTrips") private var automatic = false
-    @AppStorage("tripAlerts") private var alerts = false
-    @State private var denied = false
     @AppStorage(AppTheme.key) private var theme = AppTheme.dark
     @Environment(\.dismiss) private var dismiss
 
@@ -434,59 +443,8 @@ private struct AppearanceSettings: View {
                 }
                 Divider()
                 Label("Drive monitoring", systemImage: "road.lanes").font(.headline)
-                Toggle("Automatic trips", isOn: $automatic)
-                Text("CarPal reconnects to your saved adapter and checks the VIN before recording. Background readings depend on iOS.")
-                    .font(.caption).foregroundStyle(.secondary)
-                if let vehicleID, !DebugLaunchConfiguration.usesMockAdapter {
-                    if let issue = manager.bluetoothIssue {
-                        Label(issue + " · Vehicle readings paused", systemImage: "antenna.radiowaves.left.and.right.slash")
-                            .font(.subheadline).foregroundStyle(CarPalColor.warning)
-                    }
-                    if manager.hasBinding(for: vehicleID) {
-                        HStack {
-                            Label("Adapter saved", systemImage: "checkmark.circle")
-                            Spacer()
-                            Button("Change adapter") { manager.forgetAdapter() }
-                        }.font(.subheadline)
-                        Text("To change adapters, unplug the old one first. Your vehicle stays registered.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    } else {
-                        Text("With the car on, connect the adapter once in the garage to save it. Your registration stays in place.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Toggle("Detect trips with iPhone", isOn: $phoneTrips)
-                    .disabled(!automatic || DebugLaunchConfiguration.usesMockAdapter)
-                    .onChange(of: phoneTrips) { _, enabled in monitor.configurePhone(enabled && automatic) }
-                if automatic {
-                    Text("With iPhone detection, trips can start or continue without Bluetooth. Vehicle readings resume after reconnection.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if phoneTrips {
-                    Text("Uses Motion & Fitness and background location to detect vehicle travel, including passenger rides. Coordinates stay off disk unless route recording is on. Background tracking uses battery.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Button("Request Always location access") { monitor.requestBackground() }
-                        .disabled(!automatic)
-                }
-                Toggle("Record trip routes", isOn: $routes)
-                    .disabled(!automatic)
-                    .onChange(of: routes) { _, enabled in monitor.configureRoutes(enabled) }
-                if routes || phoneTrips {
-                    Text(monitor.locationSummary).font(.caption)
-                }
-                if routes && !phoneTrips {
-                    Text("Enable iPhone detection to start tracking before the adapter connects.").font(.caption).foregroundStyle(.secondary)
-                }
-                Toggle("Trip report notifications", isOn: $alerts)
-                    .disabled(!automatic)
-                    .onChange(of: alerts) { _, enabled in
-                        guard enabled else { return }
-                        Task {
-                            denied = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])) != true
-                            if denied { alerts = false }
-                        }
-                    }
-                if denied { Text("Allow notifications in iOS Settings.").font(.caption) }
+                MonitoringControls(monitor: monitor, manager: manager, vehicleID: vehicleID,
+                                   simulated: DebugLaunchConfiguration.usesMockAdapter)
                 Spacer()
             }.padding(20)
             }.background(CarPalCanvas())

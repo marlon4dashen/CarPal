@@ -3,6 +3,23 @@ import XCTest
 
 final class NX300Vehicle3DJourneyTests: XCTestCase {
     @MainActor
+    func testDriveSetupAndMonitoring() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        _ = launchGarage(app, scenario: "healthy")
+        app.terminate()
+        _ = launchGarage(app, scenario: "healthy")
+        XCTAssertFalse(app.buttons["monitor.enter"].exists)
+        attach("monitor-garage")
+        tap(app.buttons["monitor.open"], in: app)
+        XCTAssertTrue(app.navigationBars["Monitoring status"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["monitor.enter"].exists)
+        attach("monitor-status")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["monitor.open"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testTripReport() {
         let app = XCUIApplication()
         _ = launchGarage(app, scenario: "healthy", trip: true)
@@ -183,6 +200,10 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         pick("Signature", from: "Select trim", in: app)
         pick("Eminent White Pearl", from: "Not set", in: app)
         tap(app.buttons["Confirm and save vehicle"], in: app)
+        let enter = app.buttons["monitor.enter"]
+        XCTAssertTrue(enter.waitForExistence(timeout: 12))
+        attach("drive-onboarding")
+        enter.tap()
         XCTAssertTrue(app.navigationBars["Garage"].waitForExistence(timeout: 10))
     }
 

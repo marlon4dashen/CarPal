@@ -220,6 +220,10 @@ final class AdapterSessionManager {
     private let binding = AdapterBinding(defaults: .standard)
     private var live: CoreBluetoothOBDClient? { client as? CoreBluetoothOBDClient }
 
+    var radioPoweredOn: Bool { live?.radioState == .poweredOn }
+    var radioPoweredOff: Bool { live?.radioState == .poweredOff }
+    private var savedVehicle: UUID?
+
     var bluetoothIssue: String? {
         switch live?.radioState {
         case .poweredOff: "Bluetooth off"
@@ -232,10 +236,11 @@ final class AdapterSessionManager {
     func rememberVerifiedAdapter(for vehicle: UUID) {
         guard let id = live?.connectedID, binding.adapter(for: vehicle) != id else { return }
         binding.save(id, for: vehicle)
+        savedVehicle = vehicle
     }
 
     func hasBinding(for vehicle: UUID) -> Bool {
-        live != nil && binding.adapter(for: vehicle) != nil
+        live != nil && (savedVehicle == vehicle || binding.adapter(for: vehicle) != nil)
     }
 
     var startingBluetooth: Bool {
@@ -252,6 +257,7 @@ final class AdapterSessionManager {
     func forgetAdapter() {
         guard let live else { return }
         binding.clear()
+        savedVehicle = nil
         live.disconnect()
         pairingRevision += 1
     }

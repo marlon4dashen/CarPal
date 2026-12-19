@@ -115,6 +115,12 @@ final class TripMonitor {
     private var phoneEnabled = false
     private weak var adapter: AdapterSessionManager?
     private var vehicleName = ""
+    var monitoringLocation: String { gps.accessLabel }
+    var backgroundLocation: Bool { gps.permission == .authorizedAlways }
+    var canUpgradeLocation: Bool { gps.permission == .authorizedWhenInUse }
+    var preciseLocation: Bool { gps.preciseAccess }
+    var recordingOBD: Bool { session.active?.hasOBD == true && session.active?.interrupted == false }
+    var recordingPhone: Bool { session.active?.phone != nil && phoneEnabled }
     var locationSummary: String {
         "Location • " + gps.accessLabel + (gps.preciseAccess ? " • Precise" : " • Approximate")
     }
