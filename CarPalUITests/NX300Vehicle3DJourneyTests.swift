@@ -12,6 +12,9 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
             _ = launchGarage(app, scenario: "healthy", preview: preview)
             let checkpoint = app.buttons["monitor." + step]
             XCTAssertTrue(checkpoint.isSelected)
+            let bottom = step == "Full" ? checkpoint : app.buttons["monitor.settings"]
+            let gap = app.frame.maxY - bottom.frame.maxY
+            XCTAssertLessThan(gap, 120, "Readiness should sit near the bottom safe area")
             XCTAssertEqual(app.buttons["monitor.settings"].exists, step != "Full")
             attach("stage-" + preview)
             tap(checkpoint, in: app)

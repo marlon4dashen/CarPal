@@ -8,7 +8,7 @@ CarPal is an iPhone app that turns drives into plain-language vehicle health rep
   <img src="docs/screenshots/trip-inspection.png" width="30%" alt="Historical engine inspection on the 3D vehicle">
 </p>
 
-*Simulator screenshots show synthetic vehicle data.*
+*Simulator screenshots show synthetic vehicle data. [Compact Garage on iPhone SE](docs/screenshots/garage-compact.png).*
 
 <p align="center">
   <img src="docs/screenshots/garage-actions.png" width="30%" alt="Garage action menu beside Settings">

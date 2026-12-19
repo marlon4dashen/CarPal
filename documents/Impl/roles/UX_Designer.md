@@ -63,6 +63,16 @@ PM focused questions only when a product choice materially changes the flow.
 5. A short open-decisions and risks list, plus a handoff review with the
    Architect to reconcile feasibility before implementation.
 
+## Completion review
+
+Inventory all touched pages, sheets, menus and relevant states with the PD.
+Review uncropped screenshots of each before task closure. Evaluate the screen
+as a whole, including top and bottom margins, distribution of whitespace,
+safe areas and content that moves or disappears. Check short screens and
+larger type for overflow and reachable controls. Report findings per page,
+request fresh evidence after fixes, and mark missing evidence as unverified.
+An approval for one screen does not cover another.
+
 ## Review checklist
 
 - Can the primary status and next action be understood at a glance?

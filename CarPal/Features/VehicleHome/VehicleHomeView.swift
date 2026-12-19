@@ -26,15 +26,21 @@ struct VehicleHomeView: View {
     private var adapter: AdapterStatusPresentation { .init(state: adapterState) }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                identity.padding(.horizontal, 22)
-                GarageTrips(vehicleID: vehicleID, simulated: simulated, vehicle: vehicle,
-                            tireDemo: tireDemo, readiness: readiness, onMonitoring: onMonitoring, settings: onSettings)
+        GeometryReader { viewport in
+            ScrollView {
+                VStack(spacing: 0) {
+                    identity.padding(.horizontal, 22)
+                    Spacer(minLength: 12)
+                    GarageVehicle(vehicleID: vehicleID, simulated: simulated, vehicle: vehicle, tireDemo: tireDemo)
+                    Spacer(minLength: 12)
+                    MonitoringProgress(state: readiness, simulated: simulated, open: onMonitoring, settings: onSettings)
+                        .padding(.horizontal, 20)
+                }
+                .frame(maxWidth: 570, minHeight: max(0, viewport.size.height - 32))
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: 570)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .background(CarPalColor.canvas.ignoresSafeArea())
         .navigationTitle("Garage")
@@ -195,23 +201,14 @@ struct VehicleHomeView: View {
 
 }
 
-private struct GarageTrips: View {
-    let simulated: Bool
+private struct GarageVehicle: View {
     @Query private var records: [TripRecord]
     let vehicle: VehicleDraft
     let tireDemo: Bool
-    let readiness: MonitoringReadiness
-    let onMonitoring: () -> Void
-    let settings: () -> Void
 
-    init(vehicleID: UUID, simulated: Bool, vehicle: VehicleDraft, tireDemo: Bool,
-         readiness: MonitoringReadiness, onMonitoring: @escaping () -> Void, settings: @escaping () -> Void) {
+    init(vehicleID: UUID, simulated: Bool, vehicle: VehicleDraft, tireDemo: Bool) {
         self.vehicle = vehicle
-        self.simulated = simulated
         self.tireDemo = tireDemo
-        self.readiness = readiness
-        self.onMonitoring = onMonitoring
-        self.settings = settings
         var query = FetchDescriptor<TripRecord>(predicate: #Predicate {
             $0.vehicleID == vehicleID && $0.simulated == simulated && $0.finished
         }, sortBy: [SortDescriptor(\TripRecord.start, order: .reverse)])
@@ -220,9 +217,6 @@ private struct GarageTrips: View {
     }
 
     var body: some View {
-        let trip = records.first?.trip
-        NX300VehicleExploreView(vehicle: vehicle, tireDemo: tireDemo, trip: trip)
-        MonitoringProgress(state: readiness, simulated: simulated, open: onMonitoring, settings: settings)
-            .padding(.horizontal, 20)
+        NX300VehicleExploreView(vehicle: vehicle, tireDemo: tireDemo, trip: records.first?.trip)
     }
 }

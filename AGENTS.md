@@ -6,3 +6,10 @@ before implementation and review simulator evidence with that agent before
 shipping. Apply its recommendations and record any conflicts with user intent,
 accessibility, diagnostic accuracy or platform constraints. Follow the project
 design and delivery conventions in [CLAUDE.md](CLAUDE.md).
+
+Before closing a UI task, list every touched page and affected presentation
+(including menus, sheets and alternate states). Have the UX agent review
+full-screen simulator evidence for each and record per-page findings. Check
+layout balance across the entire viewport, including unused space below the
+last control. Address findings and repeat review on changed screens. Identify
+any unverified pages explicitly and keep their review open.
