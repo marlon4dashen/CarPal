@@ -106,7 +106,29 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
         }
     }
 
+    private var verifiedAdapter: UUID?
+    private var reconnecting = false
+    var onReconnect: (() -> Void)?
+
+    func allowReconnect(_ enabled: Bool) {
+        verifiedAdapter = enabled ? peripheral?.identifier : nil
+        if !enabled && reconnecting { disconnect() }
+    }
+
+    private func reconnectKnownAdapter() {
+        guard let central, central.state == .poweredOn, let verifiedAdapter,
+              peripheral == nil, discoveryContinuation == nil, powerContinuation == nil,
+              let known = central.retrievePeripherals(withIdentifiers: [verifiedAdapter]).first else { return }
+        peripheral = known
+        known.delegate = self
+        reconnecting = true
+        connectionState = .searching
+        central.connect(known)
+    }
+
     func disconnect() {
+        reconnecting = false
+        verifiedAdapter = nil
         Self.logger.info("Disconnecting OBD transport")
         central?.stopScan()
         if let peripheral {
@@ -266,6 +288,12 @@ final class CoreBluetoothOBDClient: NSObject, BluetoothAdapterClient, ELMCommand
     }
 
     private func finishConnection() {
+        defer {
+            if reconnecting {
+                reconnecting = false
+                onReconnect?()
+            }
+        }
         connectionState = .connected(name: peripheral?.name ?? "Veepeak OBDCheck BLE")
         connectionToken = nil
         connectionContinuation?.resume()
@@ -325,7 +353,7 @@ extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
             if let continuation = powerContinuation {
                 powerContinuation = nil
                 continuation.resume()
-            }
+            } else { reconnectKnownAdapter() }
         case .unknown, .resetting:
             break
         default:
@@ -369,6 +397,7 @@ extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        guard peripheral === self.peripheral else { return }
         Self.logger.info("BLE adapter connected; discovering serial services")
         discoveredCharacteristics = []
         peripheral.discoverServices(nil)
@@ -379,12 +408,14 @@ extension CoreBluetoothOBDClient: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        guard peripheral === self.peripheral else { return }
         if connectionContinuation != nil {
             failConnection(OBDTransportError.connectionFailed(error?.localizedDescription ?? "Peripheral disconnected"))
         } else {
             failPendingCommand(with: OBDTransportError.connectionFailed(error?.localizedDescription ?? "Peripheral disconnected"))
             clearConnection()
             connectionState = .disconnected
+            reconnectKnownAdapter()
         }
     }
 }

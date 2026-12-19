@@ -1,0 +1,212 @@
+import CoreLocation
+import MapKit
+import CoreMotion
+import SwiftUI
+
+struct RoutePoint: Codable {
+    let time: Date
+    let latitude: Double
+    let longitude: Double
+    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+}
+
+extension Trip {
+    var missingRouteMessage: String {
+        if route?.count == 1 { return "Only one usable GPS point was saved. A route needs at least two." }
+        if routeStatus == .collecting, let log = diagnostics {
+            if !log.precise { return "Precise Location was off. Check CarPal’s location settings." }
+            if log.fixes == 0 {
+                return log.failures > 0 ? "Location services reported an error. No fixes arrived." :
+                    "No location updates arrived during this trip. Check background location access."
+            }
+            if log.inaccurate > 0 || log.stale > 0 {
+                return "Location updates arrived but were too old or imprecise to map this drive."
+            }
+        }
+        switch routeStatus {
+        case .disabled: return "Route recording was off. Enable Record trip routes in CarPal Settings before your next drive."
+        case .permissionNeeded: return "Location access was unavailable. Allow CarPal to use Precise Location while in use."
+        case .collecting: return "No usable GPS points were saved. Check Precise Location and start your next drive with CarPal open."
+        case nil: return "No GPS points were saved. Check Record trip routes in CarPal Settings and iPhone location permissions."
+        }
+    }
+
+    mutating func appendLocation(_ fix: CLLocation, now: Date, duringPause: Bool = false) {
+        guard !finished, !simulated, (!interrupted || phone != nil || duringPause), fix.timestamp >= start else { return }
+        // Buffered background fixes may still be valid historical route points.
+        guard (0...180).contains(now.timeIntervalSince(fix.timestamp)) else {
+            diagnostics?.stale += 1
+            return
+        }
+        guard (0...50).contains(fix.horizontalAccuracy),
+              CLLocationCoordinate2DIsValid(fix.coordinate) else {
+            diagnostics?.inaccurate += 1
+            return
+        }
+        if let previous = route?.last {
+            guard fix.timestamp > previous.time,
+                  fix.distance(from: CLLocation(latitude: previous.latitude, longitude: previous.longitude)) >= 10 else {
+                diagnostics?.filtered += 1
+                return
+            }
+        }
+        if route == nil { route = [] }
+        if route?.count == 6000 {
+            route = route?.enumerated().compactMap { $0.offset.isMultiple(of: 2) ? $0.element : nil }
+        }
+        let offset = Int(fix.timestamp.timeIntervalSince(start))
+        if var log = diagnostics {
+            log.firstFixSecond = log.firstFixSecond ?? offset
+            log.longestGapSeconds = max(log.longestGapSeconds, offset - (log.lastFixSecond ?? 0))
+            log.lastFixSecond = offset
+            diagnostics = log
+        }
+        route?.append(RoutePoint(time: fix.timestamp, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude))
+    }
+}
+
+@MainActor
+@Observable
+final class TripGPS: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    var receive: ((CLLocation) -> Void)?
+    var failure: ((Int) -> Void)?
+    private(set) var preciseAccess = false
+    var accessLabel: String {
+        switch permission {
+        case .authorizedAlways: return "Always"
+        case .authorizedWhenInUse: return "While Using"
+        case .notDetermined: return "Not requested"
+        default: return "Unavailable"
+        }
+    }
+    private let motion = CMMotionActivityManager()
+    private var detecting = false
+    private var significant = false
+    private(set) var activity = TravelActivity.stationary
+    private var tracking = false
+    private var requested = false
+    private(set) var permission: CLAuthorizationStatus = .notDetermined
+
+    var routeStatus: Trip.RouteStatus {
+        permission == .authorizedWhenInUse || permission == .authorizedAlways ? .collecting : .permissionNeeded
+    }
+
+    override init() {
+        super.init()
+        permission = manager.authorizationStatus
+        preciseAccess = manager.accuracyAuthorization == .fullAccuracy
+        manager.delegate = self
+        manager.activityType = .automotiveNavigation
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = 12
+        manager.showsBackgroundLocationIndicator = true
+    }
+
+    func requestBackground() { manager.requestAlwaysAuthorization() }
+
+    func configure(enabled: Bool, active: Bool, detect: Bool = false) {
+        if detecting != detect {
+            detecting = detect
+            if detect && CMMotionActivityManager.isActivityAvailable() {
+                motion.startActivityUpdates(to: .main) { [weak self] event in
+                    guard let event, event.confidence != .low else { return }
+                    let kind: TravelActivity = event.automotive ? .automotive :
+                        event.walking ? .walking : event.stationary ? .stationary : .other
+                    Task { @MainActor in
+                        guard let self, self.detecting else { return }
+                        self.activity = kind
+                        self.update()
+                    }
+                }
+            } else {
+                motion.stopActivityUpdates()
+                activity = .stationary
+            }
+        }
+        requested = enabled && active
+        if (detect || enabled) && permission == .notDetermined { manager.requestWhenInUseAuthorization() }
+        update()
+    }
+
+    private func update() {
+        let allowed = permission == .authorizedWhenInUse || permission == .authorizedAlways
+        let wake = detecting && permission == .authorizedAlways && CLLocationManager.significantLocationChangeMonitoringAvailable()
+        if wake != significant {
+            significant = wake
+            if wake { manager.startMonitoringSignificantLocationChanges() }
+            else { manager.stopMonitoringSignificantLocationChanges() }
+        }
+        let precise = requested || activity == .automotive
+        manager.desiredAccuracy = precise ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = detecting ? (precise ? kCLDistanceFilterNone : 75) : 12
+        manager.pausesLocationUpdatesAutomatically = !(detecting || requested)
+        let needed = (detecting || requested) && allowed
+        guard needed != tracking else { return }
+        tracking = needed
+        manager.allowsBackgroundLocationUpdates = needed
+        if needed { manager.startUpdatingLocation() } else { manager.stopUpdatingLocation() }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        let code = (error as NSError).code
+        Task { @MainActor in self.failure?(code) }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            self.permission = self.manager.authorizationStatus
+            self.preciseAccess = self.manager.accuracyAuthorization == .fullAccuracy
+            self.update()
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        Task { @MainActor in
+            guard self.tracking else { return }
+            for fix in locations { self.receive?(fix) }
+        }
+    }
+}
+
+struct TripRouteMap: View {
+    let points: [RoutePoint]
+    @State private var camera: MapCameraPosition = .automatic
+    private var segments: [[RoutePoint]] {
+        var groups = [[RoutePoint]]()
+        for point in points {
+            if let last = groups.last?.last, point.time.timeIntervalSince(last.time) <= 45 {
+                groups[groups.count - 1].append(point)
+            } else { groups.append([point]) }
+        }
+        return groups
+    }
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("Trip route").font(.headline)
+            Map(position: $camera, interactionModes: .all) {
+                ForEach(segments, id: \.first?.time) { segment in
+                    if segment.count > 1 {
+                        MapPolyline(coordinates: segment.map(\.coordinate)).stroke(.blue, lineWidth: 5)
+                    }
+                }
+                if let first = points.first, let last = points.last {
+                    Marker("First fix", coordinate: first.coordinate).tint(.green)
+                    Marker("Last fix", coordinate: last.coordinate).tint(.red)
+                }
+            }.frame(height: 230).clipShape(RoundedRectangle(cornerRadius: 18))
+            .accessibilityIdentifier("trip.routeMap")
+            .overlay(alignment: .bottomTrailing) {
+                if camera.positionedByUser {
+                    Button { withAnimation { camera = .automatic } } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
+                    }
+                    .accessibilityLabel("Fit route")
+                    .padding(10)
+                }
+            }
+            Text("First and last GPS readings • Gaps may occur").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}

@@ -1,17 +1,34 @@
 import SwiftUI
 
+enum AppTheme: String, CaseIterable {
+    case light, dark
+    static let key = "appearance.theme"
+    var scheme: ColorScheme { self == .dark ? .dark : .light }
+}
+
 enum CarPalColor {
-    static let canvas = Color(red: 0.96, green: 0.93, blue: 0.86)
-    static let canvasHighlight = Color(red: 1.00, green: 0.98, blue: 0.93)
-    static let surface = Color(red: 1.00, green: 0.99, blue: 0.96)
-    static let ink = Color(red: 0.13, green: 0.12, blue: 0.10)
-    static let secondaryInk = Color(red: 0.38, green: 0.35, blue: 0.29)
-    static let accent = Color(red: 0.76, green: 0.25, blue: 0.10)
-    static let accentPressed = Color(red: 0.61, green: 0.18, blue: 0.07)
-    static let petrol = Color(red: 0.09, green: 0.29, blue: 0.27)
-    static let warning = Color(red: 0.69, green: 0.40, blue: 0.03)
-    static let danger = Color(red: 0.64, green: 0.12, blue: 0.10)
-    static let hairline = Color(red: 0.13, green: 0.12, blue: 0.10).opacity(0.10)
+    nonisolated private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { @Sendable traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        })
+    }
+
+    static let canvas = pair(0xEFF3F7, 0x0C1016)
+    static let canvasHighlight = pair(0xF8FAFC, 0x101820)
+    static let surface = pair(0xFFFFFF, 0x1B222C)
+    static let ink = pair(0x101C27, 0xF6FAFF)
+    static let secondaryInk = pair(0x465565, 0xB7C4D1)
+    static let accent = pair(0x006B89, 0x75E0FF)
+    static let accentPressed = pair(0x00516A, 0x55BDDE)
+    static let onAccent = pair(0xFFFFFF, 0x07131B)
+    static let petrol = pair(0x006B66, 0x71E2CF)
+    static let banner = pair(0x164456, 0x173544)
+    static let warning = pair(0x915500, 0xFFCF73)
+    static let danger = pair(0xB12631, 0xFF8784)
+    static let hairline = ink.opacity(0.12)
+    static let studio = pair(0x869BAF, 0x476175)
 }
 
 enum CarPalSpacing {

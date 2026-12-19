@@ -72,7 +72,7 @@ struct CarPalPrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.carPalBody.weight(.bold))
-            .foregroundStyle(.white.opacity(isEnabled ? 1 : 0.72))
+            .foregroundStyle(CarPalColor.onAccent.opacity(isEnabled ? 1 : 0.72))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
             .background(backgroundColor(isPressed: configuration.isPressed))

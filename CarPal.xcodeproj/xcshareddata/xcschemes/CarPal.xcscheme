@@ -70,7 +70,11 @@
          </CommandLineArgument>
          <CommandLineArgument
             argument = "-useMockAdapter"
-            isEnabled = "YES">
+            isEnabled = "NO">
+         </CommandLineArgument>
+         <CommandLineArgument
+            argument = "-simulateTrip"
+            isEnabled = "NO">
          </CommandLineArgument>
       </CommandLineArguments>
    </LaunchAction>

@@ -41,7 +41,7 @@ struct AdapterStatusPresentation: Equatable, Sendable {
             tone = .caution
             actionTitle = nil
         case let .vehicleReady(name):
-            title = "Vehicle ready"
+            title = "Adapter connected"
             detail = name
             systemImage = "checkmark.circle.fill"
             tone = .positive
@@ -108,8 +108,34 @@ struct VehicleHomeAssessmentPresentation: Equatable, Sendable {
             .caution
         case .urgentWarning:
             .critical
-        case .unableToAssess:
+        case .partial, .unableToAssess:
             .neutral
+        }
+    }
+}
+
+extension ScanResult {
+    var garageFindings: [NX300VehicleRegion: [AssessmentFinding]] {
+        guard let version = quickAssessment?.policyVersion, ["1.0.0", "1.1.0"].contains(version),
+              [.attentionRecommended, .serviceSoon, .urgentWarning].contains(status) else { return [:] }
+        var groups: [NX300VehicleRegion: [AssessmentFinding]] = [:]
+        for finding in findings where finding.severity != .information {
+            guard let region = Self.region(for: finding.title) else { continue }
+            groups[region, default: []].append(finding)
+        }
+        return groups
+    }
+
+    // Policies 1.0.0 and 1.1.0 persist DTC findings as “code · states”. Fail closed for other titles.
+    static func region(for title: String) -> NX300VehicleRegion? {
+        let parts = title.components(separatedBy: " · ")
+        guard parts.count == 2,
+              parts[1].components(separatedBy: ", ").allSatisfy(DiagnosticCodeState.allCases.map(\.title).contains)
+        else { return nil }
+        switch parts[0] {
+        case "P0171", "P0172", "P0300", "P0302": return .engine
+        case "P0420": return .emissions
+        default: return nil
         }
     }
 }

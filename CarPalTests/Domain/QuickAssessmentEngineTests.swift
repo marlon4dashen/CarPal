@@ -49,7 +49,7 @@ struct QuickAssessmentEngineTests {
         evidence.signals = [rpmSignal(rpm), temperatureSignal(coolant)]
         let result = QuickAssessmentEngine().assess(evidence: evidence, vehicleID: UUID())
 
-        #expect(result.displayStatus == "Unable to assess")
+        #expect(result.status == (context == .unknown ? .unableToAssess : .partial))
         #expect(result.quickAssessment?.context == context)
         #expect(result.quickAssessment?.confidence == .low)
         #expect(result.action == .scanAgain)
@@ -69,9 +69,9 @@ struct QuickAssessmentEngineTests {
             temperatureSignal(90)
         ]
 
-        for evidence in [noSpeed, noMIL, noConfirmed, wrongUnits] {
+        for (evidence, expected) in [(noSpeed, AssessmentStatus.unableToAssess), (noMIL, .partial), (noConfirmed, .partial), (wrongUnits, .unableToAssess)] {
             let result = QuickAssessmentEngine().assess(evidence: evidence, vehicleID: UUID())
-            #expect(result.displayStatus == "Unable to assess")
+            #expect(result.status == expected)
             #expect(result.blockingReason != nil)
         }
     }
@@ -151,7 +151,7 @@ struct QuickAssessmentEngineTests {
     }
 
     @Test(arguments: [DiagnosticCodeState.pending, .permanent])
-    func weakCodeEvidenceWithMissingCriticalDataRemainsUnableToAssess(state: DiagnosticCodeState) {
+    func weakCodeEvidenceWithMissingCriticalDataRemainsPartial(state: DiagnosticCodeState) {
         var evidence = cleanEvidence()
         let code = DiagnosticTroubleCode(code: "P0171", summary: "System too lean")
         evidence.availableCodeStates = [state]
@@ -161,7 +161,7 @@ struct QuickAssessmentEngineTests {
 
         let result = QuickAssessmentEngine().assess(evidence: evidence, vehicleID: UUID())
 
-        #expect(result.displayStatus == "Unable to assess")
+        #expect(result.status == .partial)
         #expect(result.action == .scanAgain)
         #expect(result.findings.count == 1)
         #expect(result.findings.first?.title.contains(state.title) == true)
@@ -189,6 +189,35 @@ struct QuickAssessmentEngineTests {
         #expect(result.findings.isEmpty)
         #expect(result.unavailableData.contains { $0.contains("not ready") })
         #expect(result.unavailableData.contains { $0.contains("could not be interpreted") })
+    }
+
+    @Test func exportedScanMarksMockAndRetainsSensorUnits() throws {
+        let result = QuickAssessmentEngine().assess(evidence: cleanEvidence(), vehicleID: UUID(), simulated: true)
+        let report = QuickScanDiagnostics(result)
+        #expect(report.source == "simulated")
+        #expect(report.readings["engineRPM"] == "750 rpm")
+        #expect(report.readings["coolantTemperature"] == "90 °C")
+        #expect(report.selfTests["pass"] == 1)
+        #expect(report.faultCodes.count == 3)
+    }
+
+    @Test func warmUpShowsOnlyVerifiedChecksAndPreservesWarnings() {
+        var evidence = cleanEvidence()
+        evidence.signals = [rpmSignal(850), temperatureSignal(52)]
+        evidence.mode06 = nil
+        evidence.limitations = ["The freeze-frame response could not be read."]
+        let engine = QuickAssessmentEngine()
+        let result = engine.assess(evidence: evidence, vehicleID: UUID())
+        #expect(result.displayStatus == "Partial scan")
+        #expect(result.summary.contains("No confirmed fault codes"))
+        #expect(result.summary.contains("light was off"))
+        #expect(result.blockingReason?.contains("warming up") == true)
+        evidence.readiness = nil
+        let missing = engine.assess(evidence: evidence, vehicleID: UUID())
+        #expect(!missing.summary.contains("light was off"))
+        #expect(missing.blockingReason?.contains("light status was unavailable") == true)
+        evidence.readiness = ReadinessReport(isMILOn: true, confirmedDTCCount: 0, ignitionType: .spark, monitors: [])
+        #expect(engine.assess(evidence: evidence, vehicleID: UUID()).status == .serviceSoon)
     }
 
     private func cleanEvidence() -> QuickScanEvidence {

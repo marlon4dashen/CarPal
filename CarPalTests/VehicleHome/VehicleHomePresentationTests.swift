@@ -4,8 +4,31 @@ import Testing
 
 struct VehicleHomePresentationTests {
     @Test
-    func homeExposesTwoNamedWorkspaces() {
-        #expect(VehicleHomeWorkspace.allCases.map(\.title) == ["Scans", "Diagnostic Tools"])
+    func garageGroupsSavedCodesWithoutInferringMissingSystems() {
+        var evidence = QuickScanEvidence(isStationaryVerified: true)
+        evidence.troubleCodes = TroubleCodeReport(
+            confirmed: [.init(code: "P0171", summary: "Lean"), .init(code: "P0420", summary: "Catalyst")],
+            pending: [.init(code: "P0300", summary: "Misfire"), .init(code: "P9999", summary: "Unknown")]
+        )
+        evidence.availableCodeStates = Set(DiagnosticCodeState.allCases)
+        let engine = QuickAssessmentEngine()
+        let id = UUID()
+        let saved = engine.assess(evidence: evidence, vehicleID: id)
+        #expect(saved.garageFindings[.engine]?.count == 2)
+        #expect(saved.garageFindings[.emissions]?.count == 1)
+        #expect(saved.garageFindings.count == 2)
+        evidence.isStationaryVerified = false
+        #expect(engine.assess(evidence: evidence, vehicleID: id).garageFindings.isEmpty)
+    }
+
+    @Test
+    func garageUsesExactCodeAndState() {
+        #expect(ScanResult.region(for: "P0171 · Confirmed") == .engine)
+        #expect(ScanResult.region(for: "P0300 · Pending, Permanent") == .engine)
+        #expect(ScanResult.region(for: "P0420 · Confirmed") == .emissions)
+        #expect(ScanResult.region(for: "P01710 · Confirmed") == nil)
+        #expect(ScanResult.region(for: "P0171 · Unknown") == nil)
+        #expect(ScanResult.region(for: "Check engine light commanded on") == nil)
     }
 
     @Test(
@@ -56,7 +79,7 @@ struct VehicleHomePresentationTests {
             state: .vehicleReady(name: "Veepeak OBDCheck BLE")
         )
 
-        #expect(presentation.title == "Vehicle ready")
+        #expect(presentation.title == "Adapter connected")
         #expect(presentation.detail == "Veepeak OBDCheck BLE")
         #expect(presentation.tone == .positive)
     }

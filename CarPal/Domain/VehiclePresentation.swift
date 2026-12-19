@@ -21,6 +21,7 @@ enum AssessmentStatus: String, Equatable, Sendable {
     case attentionRecommended = "Attention recommended"
     case serviceSoon = "Service soon"
     case urgentWarning = "Urgent warning"
+    case partial = "Partial scan"
     case unableToAssess = "Unable to assess"
 }
 

@@ -69,6 +69,7 @@ struct ScanHistoryView: View {
     private func tint(for status: AssessmentStatus) -> Color {
         switch status {
         case .excellent, .good: CarPalColor.petrol
+        case .partial: CarPalColor.accent
         case .attentionRecommended, .serviceSoon, .unableToAssess: CarPalColor.warning
         case .urgentWarning: CarPalColor.danger
         }

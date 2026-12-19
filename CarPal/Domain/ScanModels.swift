@@ -117,7 +117,7 @@ struct ScanResult: Identifiable, Equatable, Sendable {
         case .excellent, .good: return "No issue detected"
         case .attentionRecommended: return "Attention"
         case .urgentWarning: return "Urgent"
-        case .serviceSoon, .unableToAssess: return status.rawValue
+        case .partial, .serviceSoon, .unableToAssess: return status.rawValue
         }
     }
 }

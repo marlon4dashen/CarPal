@@ -3,11 +3,15 @@ import SwiftUI
 struct VehicleHomeView: View {
     let vehicle: VehicleDraft
     let adapterState: AdapterConnectionState
-    let assessment: AssessmentPreview?
+    let tireDemo: Bool
+    let tireDemoScans: Set<UUID>
+    let result: ScanResult?
+    let onReport: (UUID) -> Void
     var scanUnavailabilityReason: String? = nil
     let onCheckAdapter: () -> Void
     let onScan: () -> Void
     let onEdit: () -> Void
+    var onTrips: () -> Void = {}
     let onHistory: () -> Void
     let onTroubleCodes: () -> Void
     let onReadiness: () -> Void
@@ -16,90 +20,183 @@ struct VehicleHomeView: View {
     let onMode06: () -> Void
     let onSettings: () -> Void
 
-    @State private var workspace: VehicleHomeWorkspace = .scans
-
-    private var adapter: AdapterStatusPresentation {
-        AdapterStatusPresentation(state: adapterState)
-    }
-
-    private var latestAssessment: VehicleHomeAssessmentPresentation {
-        VehicleHomeAssessmentPresentation(assessment: assessment)
-    }
+    @State private var toolsOpen = false
+    @State private var pendingTool: (() -> Void)?
+    private let ice = CarPalColor.accent
+    private var adapter: AdapterStatusPresentation { .init(state: adapterState) }
 
     var body: some View {
-        ZStack {
-            CarPalCanvas()
-
-            ScrollView {
-                LazyVStack(spacing: CarPalSpacing.medium) {
-                    VehicleHeroView(vehicle: vehicle)
-                    vehicleIdentity
-                    adapterCard
-                    workspacePicker
-                    workspaceContent
-                }
-                .padding(.horizontal, CarPalSpacing.medium)
-                .padding(.top, CarPalSpacing.small)
-                .padding(.bottom, CarPalSpacing.xLarge)
+        ScrollView {
+            VStack(spacing: 12) {
+                identity.padding(.horizontal, 22)
+                NX300VehicleExploreView(vehicle: vehicle, tireDemo: tireDemo, result: result, findings: result?.garageFindings ?? [:])
+                assessmentPanel.padding(.horizontal, 20)
             }
+            .frame(maxWidth: 570)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(CarPalColor.ink)
+        .background(CarPalColor.canvas.ignoresSafeArea())
         .navigationTitle("Garage")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarBackground(CarPalColor.canvas, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { toolsOpen = true } label: {
+                    Image(systemName: "wrench.adjustable.fill")
+                }.accessibilityLabel("Advanced Tools")
                 Button(action: onSettings) {
                     Image(systemName: "gearshape.fill")
-                        .foregroundStyle(CarPalColor.ink)
+                }.accessibilityLabel("Settings")
+            }
+        }
+        .sheet(isPresented: $toolsOpen, onDismiss: {
+            let action = pendingTool
+            pendingTool = nil
+            action?()
+        }) {
+            NavigationStack {
+                ScrollView { diagnosticTools.padding() }
+                    .background(CarPalColor.canvas)
+                    .navigationTitle("Advanced Tools")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { Button("Done") { toolsOpen = false } }
+            }.tint(ice)
+        }
+    }
+
+    private var identity: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { profile; Spacer(); connection }
+            VStack(alignment: .leading) { profile; connection }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var profile: some View {
+        Button(action: onEdit) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(vehicle.modelYear)  \(vehicle.make.uppercased())")
+                    .font(.caption.bold()).tracking(2).foregroundStyle(ice)
+                HStack {
+                    Text(vehicle.variant.isEmpty ? vehicle.model : vehicle.variant)
+                        .font(.largeTitle.weight(.semibold))
+                    Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
                 }
-                .accessibilityLabel("Settings")
+                Text([vehicle.trim, vehicle.mileage.isEmpty ? "" : "\(vehicle.mileage) km"]
+                    .filter { !$0.isEmpty }.joined(separator: "  ·  "))
+                    .font(.subheadline).foregroundStyle(CarPalColor.ink.opacity(0.72))
+            }
+        }.buttonStyle(.plain).accessibilityHint("Edit vehicle details")
+    }
+
+    private var connection: some View {
+        HStack(spacing: 6) {
+            Circle().fill(adapterState.isReadyForScan ? Color.mint : Color.gray).frame(width: 7, height: 7)
+            Text(adapter.title).font(.caption.weight(.medium))
+        }.padding(.horizontal, 12).padding(.vertical, 9)
+            .background(CarPalColor.ink.opacity(0.08), in: Capsule())
+    }
+
+    private var assessmentPanel: some View {
+        VStack(spacing: 16) {
+            Divider().overlay(CarPalColor.ink.opacity(0.2))
+            if let result {
+                Button { onReport(result.id) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(tireDemo ? "Saved OBD scan" : (result.quickAssessment == nil ? "Saved scan" : "Saved Quick Scan"))
+                                Text(result.scannedAt, format: .relative(presentation: .named))
+                            }.font(.caption).foregroundStyle(CarPalColor.ink.opacity(0.74))
+                            if tireDemoScans.contains(result.id) {
+                                Label("Low tire pressure · Demo", systemImage: "tirepressure")
+                                    .font(.headline)
+                            }
+                            Label(tireDemo ? "OBD · " + result.displayStatus : result.displayStatus, systemImage: result.garageFindings.isEmpty
+                                  ? "waveform.path.ecg" : "exclamationmark.triangle.fill")
+                                .font(.title2.bold())
+                                .foregroundStyle(statusColor(result.status))
+                            if !tireDemoScans.contains(result.id) || result.action != .noImmediateAction {
+                                Text(result.action.title).font(.subheadline)
+                            }
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHint("Open saved report")
+            } else {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("No scan yet").font(.title2.bold())
+                    Text(adapterState.isReadyForScan ? "Run a Quick Scan to see findings on your vehicle." : "Connect your adapter to run a Quick Scan.")
+                        .font(.subheadline).foregroundStyle(CarPalColor.ink.opacity(0.76))
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if let reason = scanUnavailabilityReason {
+                Text(reason).font(.callout)
+            }
+            if !adapterState.isReadyForScan && (result != nil || adapterState != .notChecked) {
+                Text(adapter.detail).font(.subheadline).foregroundStyle(CarPalColor.ink.opacity(0.76))
+            }
+            if let title = adapter.actionTitle {
+                Button(action: onCheckAdapter) {
+                    Label("Connect adapter", systemImage: "bolt.horizontal.circle")
+                }.buttonStyle(GarageActionStyle(color: ice)).accessibilityLabel(title)
+            } else {
+                Button(action: onScan) {
+                    Label("Quick Scan", systemImage: "waveform.path.ecg")
+                }
+                .buttonStyle(GarageActionStyle(color: ice))
+                .disabled(!adapterState.isReadyForScan || scanUnavailabilityReason != nil)
+                .accessibilityIdentifier("quickScan.open")
+            }
+            HStack(spacing: 24) {
+                Button(action: onTrips) {
+                    Label("Trips", systemImage: "road.lanes")
+                        .font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                }.accessibilityIdentifier("trips.open").buttonStyle(.plain)
+                Button(action: onHistory) {
+                    Label("Scan history", systemImage: "clock.arrow.circlepath")
+                        .font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                }.accessibilityLabel("View scan history").buttonStyle(.plain)
             }
         }
     }
 
-    private var workspacePicker: some View {
-        Picker("Workspace", selection: $workspace) {
-            ForEach(VehicleHomeWorkspace.allCases) { workspace in
-                Text(workspace.title).tag(workspace)
-            }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityHint("Switches between vehicle scans and standalone diagnostic tools")
-    }
-
-    @ViewBuilder
-    private var workspaceContent: some View {
-        switch workspace {
-        case .scans:
-            assessmentCard
-            actions
-        case .diagnosticTools:
-            diagnosticTools
+    private func statusColor(_ status: AssessmentStatus) -> Color {
+        switch status {
+        case .urgentWarning: CarPalColor.danger
+        case .attentionRecommended, .serviceSoon: CarPalColor.warning
+        case .partial, .unableToAssess: CarPalColor.ink
+        case .excellent, .good: ice
         }
     }
 
     private var diagnosticTools: some View {
         VStack(spacing: CarPalSpacing.small) {
             if !adapterState.isReadyForScan {
-                CarPalCard {
+                VStack(alignment: .leading, spacing: 8) {
                     Label("Connect the adapter to use tools", systemImage: "bolt.horizontal.circle")
                         .font(.carPalBody.weight(.bold))
-                    Text("Standalone tools read the vehicle directly and become available after the vehicle session is ready.")
-                        .font(.carPalBody)
-                        .foregroundStyle(CarPalColor.secondaryInk)
-                        .padding(.top, CarPalSpacing.xSmall)
-                }
+                    Text(adapter.detail).foregroundStyle(CarPalColor.ink.opacity(0.76))
+                    if let title = adapter.actionTitle {
+                        Button(title, action: onCheckAdapter).buttonStyle(.bordered)
+                    } else {
+                        ProgressView(adapter.title)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 12)
             }
 
             diagnosticToolButton(
                 title: "Trouble Codes",
-                detail: "Read confirmed, pending, and permanent code states",
+                detail: "Start here to see which codes the vehicle reported",
                 systemImage: "exclamationmark.bubble.fill",
                 action: onTroubleCodes
             )
             diagnosticToolButton(
                 title: "Emissions Readiness",
-                detail: "Check the MIL and supported monitor completion",
+                detail: "Check the engine light and emissions monitors",
                 systemImage: "checklist.checked",
                 action: onReadiness
             )
@@ -111,13 +208,13 @@ struct VehicleHomeView: View {
             )
             diagnosticToolButton(
                 title: "Live Data",
-                detail: "Browse supported PIDs and graph a live signal",
+                detail: "Choose a sensor to graph its readings",
                 systemImage: "waveform.path.ecg",
                 action: onLiveData
             )
             diagnosticToolButton(
                 title: "ECU Self-Tests",
-                detail: "Read safely interpreted Mode 06 monitor results",
+                detail: "Review supported Mode 06 test results",
                 systemImage: "cpu.fill",
                 action: onMode06
             )
@@ -130,32 +227,35 @@ struct VehicleHomeView: View {
         systemImage: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            CarPalCard {
-                HStack(spacing: CarPalSpacing.medium) {
-                    Image(systemName: systemImage)
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(CarPalColor.accent)
-                        .frame(width: 42, height: 42)
-                        .background(CarPalColor.accent.opacity(0.1))
-                        .clipShape(Circle())
+        Button {
+            pendingTool = action
+            toolsOpen = false
+        } label: {
+            HStack(spacing: CarPalSpacing.medium) {
+                Image(systemName: systemImage)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(ice)
+                    .frame(width: 42, height: 42)
+                    .background(ice.opacity(0.1))
+                    .clipShape(Circle())
 
-                    VStack(alignment: .leading, spacing: CarPalSpacing.xSmall) {
-                        Text(title)
-                            .font(.carPalBody.weight(.bold))
-                            .foregroundStyle(CarPalColor.ink)
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundStyle(CarPalColor.secondaryInk)
-                            .multilineTextAlignment(.leading)
-                    }
-
-                    Spacer(minLength: CarPalSpacing.small)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(CarPalColor.secondaryInk)
+                VStack(alignment: .leading, spacing: CarPalSpacing.xSmall) {
+                    Text(title)
+                        .font(.carPalBody.weight(.bold))
+                        .foregroundStyle(CarPalColor.ink)
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(CarPalColor.ink.opacity(0.76))
+                        .multilineTextAlignment(.leading)
                 }
+
+                Spacer(minLength: CarPalSpacing.small)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(CarPalColor.ink.opacity(0.76))
             }
+            .padding(16)
+            .background(CarPalColor.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
         .disabled(!adapterState.isReadyForScan)
@@ -167,262 +267,16 @@ struct VehicleHomeView: View {
         )
     }
 
-    private var vehicleIdentity: some View {
-        CarPalCard {
-            HStack(alignment: .top, spacing: CarPalSpacing.medium) {
-                VStack(alignment: .leading, spacing: CarPalSpacing.xSmall) {
-                    Text(vehicleDescription)
-                        .font(.carPalSection)
-
-                    Text(vehicleDetails)
-                        .font(.carPalBody)
-                        .foregroundStyle(CarPalColor.secondaryInk)
-                }
-
-                Spacer(minLength: CarPalSpacing.small)
-
-                Button("Edit", action: onEdit)
-                    .font(.carPalBody.weight(.bold))
-                    .foregroundStyle(CarPalColor.accent)
-                    .accessibilityLabel("Edit \(vehicle.nickname)")
-            }
-
-            Divider()
-                .padding(.vertical, CarPalSpacing.small)
-
-            HStack(spacing: CarPalSpacing.medium) {
-                CarPalMetric(
-                    label: "Mileage",
-                    value: formattedMileage,
-                    systemImage: "gauge.with.dots.needle.33percent"
-                )
-                CarPalMetric(
-                    label: "Fuel",
-                    value: vehicle.fuelType.isEmpty ? "Not set" : vehicle.fuelType,
-                    systemImage: "fuelpump.fill"
-                )
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    private var adapterCard: some View {
-        CarPalCard {
-            HStack(spacing: CarPalSpacing.medium) {
-                Image(systemName: adapter.systemImage)
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(color(for: adapter.tone))
-                    .frame(width: 45, height: 45)
-                    .background(color(for: adapter.tone).opacity(0.11))
-                    .clipShape(Circle())
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(adapter.title)
-                        .font(.carPalBody.weight(.bold))
-                    Text(adapter.detail)
-                        .font(.carPalBody)
-                        .foregroundStyle(CarPalColor.secondaryInk)
-                }
-
-                Spacer(minLength: CarPalSpacing.small)
-
-                if adapterState == .searching {
-                    ProgressView()
-                        .tint(CarPalColor.warning)
-                        .accessibilityLabel("Checking adapter connection")
-                } else if let actionTitle = adapter.actionTitle {
-                    Button(actionTitle, action: onCheckAdapter)
-                        .font(.carPalBody.weight(.bold))
-                        .foregroundStyle(CarPalColor.accent)
-                        .buttonStyle(.plain)
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    private var assessmentCard: some View {
-        CarPalCard {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: CarPalSpacing.xSmall) {
-                    Text(assessmentTitle)
-                        .font(.carPalEyebrow)
-                        .foregroundStyle(CarPalColor.secondaryInk)
-                    Text(latestAssessment.status)
-                        .font(.carPalSection)
-                        .foregroundStyle(color(for: latestAssessment.tone))
-                }
-                Spacer(minLength: CarPalSpacing.medium)
-                Image(systemName: latestAssessment.kind == .unableToAssess
-                      ? "questionmark.diamond.fill" : "waveform.path.ecg")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(color(for: latestAssessment.tone))
-                    .accessibilityHidden(true)
-            }
-
-            if latestAssessment.kind != .noAssessment {
-                Divider().padding(.vertical, CarPalSpacing.small)
-                HStack(spacing: CarPalSpacing.medium) {
-                    if let confidence = latestAssessment.confidence {
-                        CarPalMetric(label: "Confidence", value: confidence, systemImage: "checkmark.shield")
-                    }
-                    CarPalMetric(label: "Last scan", value: latestAssessment.scanTime, systemImage: "clock.fill")
-                }
-            }
-
-            Label(latestAssessment.nextAction, systemImage: nextActionIcon)
-                .font(.carPalBody.weight(.medium))
-                .padding(.top, CarPalSpacing.medium)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var assessmentTitle: String {
-        if latestAssessment.kind == .noAssessment || latestAssessment.isQuickAssessment {
-            return "QUICK ASSESSMENT"
-        }
-        return "EARLIER SCAN"
-    }
-
-    private var actions: some View {
-        VStack(spacing: CarPalSpacing.small) {
-            Button(action: onScan) {
-                Label("Quick Scan", systemImage: "waveform.path.ecg.rectangle")
-            }
-            .buttonStyle(CarPalPrimaryButtonStyle())
-            .disabled(!adapterState.isReadyForScan || scanUnavailabilityReason != nil)
-            .accessibilityHint(scanAccessibilityHint)
-            .accessibilityIdentifier("quickScan.open")
-
-            if let scanUnavailabilityReason {
-                Text(scanUnavailabilityReason)
-                    .font(.carPalBody)
-                    .foregroundStyle(CarPalColor.secondaryInk)
-            }
-
-            Button(action: onHistory) {
-                Label("View scan history", systemImage: "clock.arrow.circlepath")
-            }
-            .buttonStyle(CarPalQuietButtonStyle())
-        }
-    }
-
-    private var vehicleDescription: String {
-        [vehicle.modelYear, vehicle.make, vehicle.variant]
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-    }
-
-    private var vehicleDetails: String {
-        [vehicle.trim, vehicle.colour]
-            .filter { !$0.isEmpty }
-            .joined(separator: " | ")
-    }
-
-    private var formattedMileage: String {
-        guard let value = Int(vehicle.mileage) else {
-            return vehicle.mileage.isEmpty ? "Not set" : "\(vehicle.mileage) km"
-        }
-
-        return value.formatted(.number.grouping(.automatic)) + " km"
-    }
-
-    private var scanAccessibilityHint: String {
-        if let scanUnavailabilityReason { return scanUnavailabilityReason }
-        return adapterState.isReadyForScan
-            ? "Opens the stationary Quick Scan"
-            : "Check and connect the adapter before scanning"
-    }
-
-    private var nextActionIcon: String {
-        switch latestAssessment.kind {
-        case .noAssessment:
-            "play.circle.fill"
-        case .assessed:
-            "arrow.right.circle.fill"
-        case .unableToAssess:
-            "arrow.clockwise.circle.fill"
-        }
-    }
-
-    private func color(for tone: VehicleHomeTone) -> Color {
-        switch tone {
-        case .positive:
-            CarPalColor.petrol
-        case .caution:
-            CarPalColor.warning
-        case .critical:
-            CarPalColor.danger
-        case .neutral:
-            CarPalColor.secondaryInk
-        }
-    }
 }
 
-struct VehicleHomeView_Previews: PreviewProvider {
-    static var previews: some View {
-        Group {
-            preview(
-                adapterState: .connected(name: "Veepeak OBDCheck BLE"),
-                assessment: .sample
-            )
-            .previewDisplayName("Quick assessment")
-
-            preview(
-                adapterState: .disconnected,
-                assessment: nil
-            )
-            .previewDisplayName("No assessment")
-
-            preview(
-                adapterState: .searching,
-                assessment: AssessmentPreview(
-                    status: .unableToAssess,
-                    scannedAt: .now.addingTimeInterval(-600),
-                    nextAction: "Scan again with the engine running",
-                    quickStatus: "Unable to assess",
-                    confidence: "Low"
-                )
-            )
-            .previewDisplayName("Unable to assess")
-        }
-    }
-
-    private static func preview(
-        adapterState: AdapterConnectionState,
-        assessment: AssessmentPreview?
-    ) -> some View {
-        NavigationStack {
-            VehicleHomeView(
-                vehicle: .lexusNXPreview,
-                adapterState: adapterState,
-                assessment: assessment,
-                onCheckAdapter: {},
-                onScan: {},
-                onEdit: {},
-                onHistory: {},
-                onTroubleCodes: {},
-                onReadiness: {},
-                onFreezeFrame: {},
-                onLiveData: {},
-                onMode06: {},
-                onSettings: {}
-            )
-        }
-    }
-}
-
-enum VehicleHomeWorkspace: String, CaseIterable, Identifiable, Sendable {
-    case scans
-    case diagnosticTools
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .scans: "Scans"
-        case .diagnosticTools: "Diagnostic Tools"
-        }
+private struct GarageActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    let color: Color
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline)
+            .foregroundStyle(CarPalColor.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(color, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
     }
 }

@@ -24,12 +24,13 @@ nonisolated struct QuickAssessmentDetails: Codable, Equatable, Sendable {
     let context: QuickOperatingContext
     let confidence: QuickAssessmentConfidence
     let evidence: [QuickAssessmentEvidenceItem]
+    var simulated: Bool? = nil
 }
 
 struct QuickAssessmentEngine: Sendable {
-    private static let policyVersion = "1.0.0"
+    private static let policyVersion = "1.1.0"
 
-    func assess(evidence: QuickScanEvidence, vehicleID: UUID, at date: Date = .now) -> ScanResult {
+    func assess(evidence: QuickScanEvidence, vehicleID: UUID, at date: Date = .now, simulated: Bool? = nil) -> ScanResult {
         let signals = evidence.signals.filter { $0.value.isFinite }
         let context = operatingContext(signals, isStationaryVerified: evidence.isStationaryVerified)
         let codes = codeEvidence(from: evidence)
@@ -58,7 +59,9 @@ struct QuickAssessmentEngine: Sendable {
         let limitations = coverageLimitations(
             evidence, context: context, unrecognizedTests: tests.count - interpretedTests.count
         )
+        let checkedCodes = evidence.troubleCodes != nil && evidence.availableCodeStates.contains(.confirmed)
         let decision = Self.decision(
+            context: context, checkedCodes: checkedCodes, checkedLight: readiness != nil,
             isStationaryVerified: evidence.isStationaryVerified,
             confirmedEvidence: hasConfirmedCode || milOn || confirmedCount > 0,
             hasFindings: !findings.isEmpty,
@@ -90,7 +93,7 @@ struct QuickAssessmentEngine: Sendable {
                 policyVersion: Self.policyVersion,
                 context: context,
                 confidence: confidence,
-                evidence: items
+                evidence: items, simulated: simulated
             )
         )
     }
@@ -112,6 +115,7 @@ struct QuickAssessmentEngine: Sendable {
     private func confidence(
         for status: AssessmentStatus, context: QuickOperatingContext, limitations: [String]
     ) -> QuickAssessmentConfidence {
+        if status == .partial { return .low }
         if status == .unableToAssess || context == .unknown { return .low }
         return limitations.isEmpty ? .high : .moderate
     }
@@ -300,6 +304,7 @@ struct QuickAssessmentEngine: Sendable {
     }
 
     private static func decision(
+        context: QuickOperatingContext, checkedCodes: Bool, checkedLight: Bool,
         isStationaryVerified: Bool, confirmedEvidence: Bool, hasFindings: Bool,
         hasFailedSelfTest: Bool, hasCriticalEvidence: Bool
     ) -> (
@@ -323,8 +328,32 @@ struct QuickAssessmentEngine: Sendable {
             return (.good, "No issue detected in the evidence checked.",
                     "This stationary snapshot covers standard OBD-accessible powertrain and emissions evidence.", .noImmediateAction, nil)
         }
-        return (.unableToAssess, "This scan did not collect enough evidence for an assessment.",
-                "Park safely, keep the adapter connected, and try again at warm idle.", .scanAgain,
-                "A warm-idle snapshot with valid trouble-code and MIL evidence is needed.")
+        // A warm engine is required for the full negative conclusion only.
+        // Show exactly which checks returned, even while the engine is cold.
+        var observations = [String]()
+        if checkedCodes { observations.append("No confirmed fault codes were reported.") }
+        if checkedLight { observations.append("The car reported the check engine light was off.") }
+        if hasFindings { observations.insert("Review the recorded codes below.", at: 0) }
+
+        var missing = [String]()
+        switch context {
+        case .warmUp: missing.append("The engine was still warming up.")
+        case .engineOff: missing.append("The engine was off.")
+        case .unknown: missing.append("Engine speed or temperature was missing or outside the idle range.")
+        case .warmIdle: break
+        }
+        if !checkedCodes { missing.append("Confirmed codes couldn’t be read.") }
+        if !checkedLight { missing.append("The check engine light status was unavailable.") }
+        let reason = missing.joined(separator: " ")
+        let next = context == .warmUp || context == .engineOff
+            ? "For a full check, scan after your next drive while parked with the engine idling."
+            : "Check the adapter connection and review Scan evidence before trying again while parked."
+        if context != .unknown && (!observations.isEmpty || context == .warmUp || context == .engineOff) {
+            let summary = observations.isEmpty ? "Engine readings were saved. The fault checks are incomplete." :
+                observations.joined(separator: " ")
+            return (.partial, summary, next, .scanAgain, reason)
+        }
+        return (.unableToAssess, observations.isEmpty ? "The scan could not verify the required readings." :
+                    observations.joined(separator: " "), next, .scanAgain, reason)
     }
 }

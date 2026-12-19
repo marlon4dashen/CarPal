@@ -110,7 +110,7 @@ struct EditVehicleView: View {
                         .keyboardType(.decimalPad)
                         .padding(.horizontal, 13)
                         .frame(minHeight: 47)
-                        .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 13))
+                        .background(CarPalColor.canvas.opacity(0.76), in: RoundedRectangle(cornerRadius: 13))
                 }
             }
         }
@@ -166,7 +166,7 @@ struct EditVehicleView: View {
             .pickerStyle(.menu)
             .frame(maxWidth: .infinity, minHeight: 47, alignment: .leading)
             .padding(.horizontal, 13)
-            .background(.white.opacity(isDisabled ? 0.45 : 0.76), in: RoundedRectangle(cornerRadius: 13))
+            .background(CarPalColor.canvas.opacity(isDisabled ? 0.45 : 0.76), in: RoundedRectangle(cornerRadius: 13))
             .disabled(isDisabled)
         }
     }

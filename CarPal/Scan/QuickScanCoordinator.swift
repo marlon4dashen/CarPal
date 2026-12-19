@@ -21,6 +21,7 @@ final class QuickScanCoordinator {
     private let reader: any QuickScanReading
     private let vehicleID: UUID
     private let context: QuickScanVehicleContext
+    private let simulated: Bool?
     private let engine = QuickAssessmentEngine()
     private(set) var outcome: Outcome = .ready
 
@@ -28,11 +29,13 @@ final class QuickScanCoordinator {
         sessionManager: AdapterSessionManager,
         reader: any QuickScanReading,
         vehicleID: UUID,
+        simulated: Bool? = nil,
         context: QuickScanVehicleContext
     ) {
         self.sessionManager = sessionManager
         self.reader = reader
         self.vehicleID = vehicleID
+        self.simulated = simulated
         self.context = context
     }
 
@@ -54,7 +57,7 @@ final class QuickScanCoordinator {
                 throw QuickScanInterruption.connectionLost
             }
             outcome = .collecting(.assessing)
-            let result = engine.assess(evidence: evidence, vehicleID: vehicleID, at: .now)
+            let result = engine.assess(evidence: evidence, vehicleID: vehicleID, at: .now, simulated: simulated)
             outcome = .complete
             return result
         } catch is CancellationError {

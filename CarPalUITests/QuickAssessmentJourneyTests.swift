@@ -90,7 +90,7 @@ final class QuickAssessmentJourneyTests: XCTestCase {
         let check = app.buttons["Check"]
         if check.exists {
             tap(check, in: app)
-            XCTAssertTrue(app.staticTexts["Vehicle ready"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.staticTexts["Adapter connected"].waitForExistence(timeout: 15))
         }
 
         tap(app.buttons["quickScan.open"], in: app)

@@ -1,3 +1,4 @@
+import UserNotifications
 import SwiftData
 import SwiftUI
 
@@ -52,8 +53,22 @@ private struct VehicleAppFlow: View {
     @Bindable var store: VehicleProfileStore
     @Bindable var historyStore: ScanHistoryStore
 
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var phase
+    @State private var monitor = TripMonitor()
+    @AppStorage("automaticTrips") private var automatic = false
+    private var simulated: Bool { DebugLaunchConfiguration.usesMockAdapter }
+    private var blocked: Bool {
+        path.contains { [.scan, .liveData, .troubleCodes, .mode06, .freezeFrame, .readiness].contains($0) }
+    }
+
     @State private var path: [VehicleAppRoute] = []
-    @State private var presentedDestination: PlaceholderDestination?
+    @State private var showsSettings = false
+    // Demo observations belong only to scans completed in this Debug session.
+    @State private var tireDemoScans = Set<UUID>()
+    private var tireDemo: Bool {
+        DebugLaunchConfiguration.usesMockAdapter && DebugLaunchConfiguration.mockScenario == .lowTirePressure
+    }
     @State private var showsEditVehicle = false
     @State private var vehicleIntegration = DebugLaunchConfiguration.usesMockAdapter
         ? VehicleIntegration.scripted(scenario: DebugLaunchConfiguration.mockScenario)
@@ -69,18 +84,22 @@ private struct VehicleAppFlow: View {
                     VehicleHomeView(
                         vehicle: vehicle.draft,
                         adapterState: adapterState,
-                        assessment: latestAssessment,
+                        tireDemo: tireDemo,
+                        tireDemoScans: tireDemoScans,
+                        result: historyStore.results.first { $0.vehicleID == vehicle.id },
+                        onReport: { path.append(.result($0)) },
                         scanUnavailabilityReason: vehicle.scanUnavailabilityReason,
                         onCheckAdapter: checkAdapterConnection,
                         onScan: startScan,
                         onEdit: { showsEditVehicle = true },
+                        onTrips: { path.append(.trips) },
                         onHistory: { path.append(.history) },
                         onTroubleCodes: { openDiagnosticTool(.troubleCodes) },
                         onReadiness: { openDiagnosticTool(.readiness) },
                         onFreezeFrame: { openDiagnosticTool(.freezeFrame) },
                         onLiveData: { openDiagnosticTool(.liveData) },
                         onMode06: { openDiagnosticTool(.mode06) },
-                        onSettings: { presentedDestination = .settings }
+                        onSettings: { showsSettings = true }
                     )
                 } else {
                     VehicleRegistrationView(
@@ -88,11 +107,42 @@ private struct VehicleAppFlow: View {
                         integration: vehicleIntegration,
                         identificationClient: identificationClient
                     )
+                    .toolbar {
+                        Button { path.append(.trips) } label: { Label("Trip History", systemImage: "road.lanes") }
+                        Button { showsSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+                    }
                 }
             }
             .navigationDestination(for: VehicleAppRoute.self) { route in
                 destination(for: route)
             }
+        }
+        .task(id: "\(store.vehicle?.id.uuidString ?? "")-\(store.vehicle?.vin ?? "")-\(store.vehicle?.fuelType ?? "")-\(automatic)-\(blocked)-\(vehicleIntegration.sessionManager.reconnectCount)") {
+            await monitor.run(vehicle: store.vehicle, integration: vehicleIntegration, container: context.container,
+                              enabled: automatic && !simulated, blocked: blocked, simulated: simulated,
+                              seedDemo: ProcessInfo.processInfo.arguments.contains("-simulateTrip"))
+        }
+        .task(id: monitor.lastReading) {
+            guard let last = monitor.lastReading else { return }
+            while !Task.isCancelled && monitor.lastReading == last {
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                monitor.checkDeadline()
+            }
+        }
+        .onChange(of: blocked) { _, busy in if busy { monitor.pauseForDiagnostics() } }
+        .onChange(of: adapterState) { _, state in
+            if !state.isReadyForScan { monitor.pause() }
+        }
+        .onChange(of: phase, initial: true) { _, phase in
+            monitor.foreground = phase == .active
+            if phase != .active { monitor.saveCheckpoint() } else { monitor.checkDeadline() }
+        }
+        .onChange(of: TripAlerts.shared.destination, initial: true) { _, id in
+            guard let id else { return }
+            showsSettings = false
+            showsEditVehicle = false
+            path = [.trips, .trip(id)]
+            TripAlerts.shared.destination = nil
         }
         .sheet(isPresented: $showsEditVehicle) {
             if let vehicle = store.vehicle {
@@ -104,12 +154,8 @@ private struct VehicleAppFlow: View {
                 )
             }
         }
-        .alert(item: $presentedDestination) { destination in
-            Alert(
-                title: Text(destination.title),
-                message: Text(destination.message),
-                dismissButton: .default(Text("OK"))
-            )
+        .sheet(isPresented: $showsSettings) {
+            AppearanceSettings(monitor: monitor)
         }
         .task {
             await openDebugDiagnosticDestinationIfRequested()
@@ -125,6 +171,7 @@ private struct VehicleAppFlow: View {
                     sessionManager: vehicleIntegration.sessionManager,
                     reader: vehicleIntegration.quickScanReader,
                     vehicleID: vehicle.id,
+                    simulated: simulated,
                     context: QuickScanVehicleContext(
                         savedVIN: vehicle.vin.nilIfEmpty,
                         profileID: vehicle.diagnosticProfileID.nilIfEmpty,
@@ -132,6 +179,7 @@ private struct VehicleAppFlow: View {
                     )
                 )) { result in
                     try historyStore.save(result)
+                    if tireDemo { tireDemoScans.insert(result.id) }
                     path = [.result(result.id)]
                 }
             } else {
@@ -141,6 +189,7 @@ private struct VehicleAppFlow: View {
             if let result = historyStore.result(id: id) {
                 ScanResultView(
                     result: result,
+                    simulatedTPMS: tireDemoScans.contains(result.id),
                     onPrimaryAction: { handlePrimaryAction(for: result) },
                     onHome: { path.removeAll() }
                 )
@@ -149,6 +198,18 @@ private struct VehicleAppFlow: View {
                     "Scan result unavailable",
                     systemImage: "exclamationmark.triangle"
                 )
+            }
+        case .trips:
+            TripHistory(vehicle: store.vehicle?.id ?? TripMonitor.personalID, simulated: simulated, monitor: monitor) {
+                path.append(.trip($0))
+            }
+        case let .trip(key):
+            if let row = try? context.fetch(FetchDescriptor<TripRecord>(predicate: #Predicate { $0.id == key })).first,
+               (row.vehicleID == store.vehicle?.id || row.vehicleID == TripMonitor.personalID),
+               row.simulated == simulated, row.finished, let trip = row.trip {
+                TripReport(trip: trip, supportsModel: trip.hasOBD && (store.vehicle.map { NX300VehicleExploreView.supports($0.draft) } ?? false))
+            } else {
+                ContentUnavailableView("Trip unavailable", systemImage: "road.lanes")
             }
         case .history:
             ScanHistoryView(results: historyStore.results) { id in
@@ -230,19 +291,6 @@ private struct VehicleAppFlow: View {
         await vehicleIntegration.configureDiagnosticProfile(id: id, version: version)
     }
 
-    private var latestAssessment: AssessmentPreview? {
-        if let latest = historyStore.results.first {
-            return AssessmentPreview(
-                status: latest.status,
-                scannedAt: latest.scannedAt,
-                nextAction: latest.action.title,
-                quickStatus: latest.quickAssessment == nil ? nil : latest.displayStatus,
-                confidence: latest.quickAssessment?.confidence.rawValue
-            )
-        }
-        return DebugLaunchConfiguration.assessment
-    }
-
     private func handlePrimaryAction(for result: ScanResult) {
         if result.action == .scanAgain {
             path.removeAll()
@@ -256,8 +304,11 @@ private struct VehicleAppFlow: View {
         guard let vehicleID = store.vehicle?.id else {
             throw VehicleProfileStore.StoreError.profileNotFound
         }
+        monitor.pause()
+        try context.delete(model: TripRecord.self, where: #Predicate { $0.vehicleID == vehicleID })
         try historyStore.clear(vehicleID: vehicleID)
         try store.unregister()
+        monitor.forget()
         vehicleIntegration.sessionManager.disconnect()
         path.removeAll()
         showsEditVehicle = false
@@ -363,10 +414,6 @@ private enum DebugLaunchConfiguration {
         return scenario
     }
 
-    static var assessment: AssessmentPreview? {
-        nil
-    }
-
     static var diagnosticRoute: VehicleAppRoute? {
         if arguments.contains("-openMockTroubleCodes") { return .troubleCodes }
         if arguments.contains("-openMockReadiness") { return .readiness }
@@ -378,28 +425,88 @@ private enum DebugLaunchConfiguration {
 #else
     static let usesMockAdapter = false
     static let mockScenario = MockScanScenario.serviceSoon
-    static let assessment: AssessmentPreview? = nil
     static let diagnosticRoute: VehicleAppRoute? = nil
 #endif
 }
 
-private enum PlaceholderDestination: String, Identifiable {
-    case settings
+private struct AppearanceSettings: View {
+    let monitor: TripMonitor
+    @AppStorage("phoneTrips") private var phoneTrips = false
+    @AppStorage("tripRoutes") private var routes = false
+    @AppStorage("automaticTrips") private var automatic = false
+    @AppStorage("tripAlerts") private var alerts = false
+    @State private var denied = false
+    @AppStorage(AppTheme.key) private var theme = AppTheme.dark
+    @Environment(\.dismiss) private var dismiss
 
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .settings:
-            "Settings"
-        }
-    }
-
-    var message: String {
-        switch self {
-        case .settings:
-            "App and developer settings arrive in a later milestone."
-        }
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Theme").font(.headline)
+                HStack(spacing: 12) {
+                    ForEach(AppTheme.allCases, id: \.self) { choice in
+                        Button { theme = choice } label: {
+                            VStack(spacing: 12) {
+                                Image(systemName: choice == .dark ? "moon.fill" : "sun.max.fill")
+                                    .font(.title)
+                                Text(choice.rawValue.capitalized).font(.headline)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 112)
+                            .foregroundStyle(choice == .dark ? Color.white : .black)
+                            .background(choice == .dark ? Color(white: 0.1) : .white,
+                                        in: RoundedRectangle(cornerRadius: 18))
+                            .overlay(RoundedRectangle(cornerRadius: 18)
+                                .stroke(theme == choice ? CarPalColor.accent : CarPalColor.hairline, lineWidth: 2))
+                            .overlay(alignment: .topTrailing) {
+                                if theme == choice {
+                                    Image(systemName: "checkmark.circle.fill").padding(10)
+                                        .foregroundStyle(choice == .dark ? Color.cyan : .blue)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                        }.buttonStyle(.plain).accessibilityLabel(choice.rawValue.capitalized)
+                            .accessibilityAddTraits(theme == choice ? .isSelected : [])
+                    }
+                }
+                Toggle("Automatic trips", isOn: $automatic)
+                Text("Connect automatically and record readings locally while CarPal can run. Background coverage may be limited.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Detect trips with iPhone", isOn: $phoneTrips)
+                    .disabled(!automatic || DebugLaunchConfiguration.usesMockAdapter)
+                    .onChange(of: phoneTrips) { _, enabled in monitor.configurePhone(enabled && automatic) }
+                if phoneTrips {
+                    Text("Uses Motion & Fitness and background location to detect vehicle travel, including passenger rides. Coordinates stay off disk unless route recording is on. Background tracking uses battery.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Request Always location access") { monitor.requestBackground() }
+                        .disabled(!automatic)
+                }
+                Toggle("Record trip routes", isOn: $routes)
+                    .disabled(!automatic)
+                    .onChange(of: routes) { _, enabled in monitor.configureRoutes(enabled) }
+                if routes || phoneTrips {
+                    Text(monitor.locationSummary).font(.caption)
+                    Text("Route recorder • route-2").font(.caption).foregroundStyle(.secondary)
+                }
+                if routes && !phoneTrips {
+                    Text("Enable iPhone detection to start tracking before the adapter connects.").font(.caption).foregroundStyle(.secondary)
+                }
+                Toggle("Trip report notifications", isOn: $alerts)
+                    .disabled(!automatic)
+                    .onChange(of: alerts) { _, enabled in
+                        guard enabled else { return }
+                        Task {
+                            denied = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])) != true
+                            if denied { alerts = false }
+                        }
+                    }
+                if denied { Text("Allow notifications in iOS Settings.").font(.caption) }
+                Spacer()
+            }.padding(20)
+            }.background(CarPalCanvas())
+                .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Done") { dismiss() } }
+        }.preferredColorScheme(theme.scheme).presentationDetents([.large])
     }
 }
 
@@ -407,6 +514,8 @@ private enum VehicleAppRoute: Hashable {
     case scan
     case result(UUID)
     case history
+    case trips
+    case trip(UUID)
     case troubleCodes
     case readiness
     case freezeFrame

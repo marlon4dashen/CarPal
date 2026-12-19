@@ -1,0 +1,532 @@
+import Foundation
+import CoreLocation
+import SwiftData
+import UserNotifications
+
+@Model
+final class TripRecord {
+    @Attribute(.unique) var id: UUID
+    var vehicleID: UUID
+    var simulated: Bool
+    var start: Date
+    var finished: Bool
+    var payload: Data
+    var title: String
+    var detail: String
+    var eventCount: Int
+
+    @MainActor init(_ trip: Trip, data: Data) {
+        id = trip.id
+        vehicleID = trip.vehicleID
+        simulated = trip.simulated
+        start = trip.start
+        finished = trip.finished
+        payload = data
+        title = trip.overall
+        detail = trip.detail
+        eventCount = trip.events.count
+    }
+
+    @MainActor var trip: Trip? { try? JSONDecoder().decode(Trip.self, from: payload) }
+
+    @MainActor static func restore(_ vehicle: UUID, simulated: Bool, in context: ModelContext) throws -> Trip? {
+        let query = FetchDescriptor<TripRecord>(predicate: #Predicate {
+            $0.vehicleID == vehicle && $0.simulated == simulated && !$0.finished
+        })
+        guard let row = try context.fetch(query).first else { return nil }
+        return try JSONDecoder().decode(Trip.self, from: row.payload)
+    }
+
+    // Only the user's travel label is editable after finalization.
+    @MainActor static func tag(_ trip: Trip, role: TravelRole, in context: ModelContext) throws {
+        let id = trip.id
+        guard let row = try context.fetch(FetchDescriptor<TripRecord>(predicate: #Predicate { $0.id == id })).first,
+              row.finished, row.vehicleID == trip.vehicleID, row.simulated == trip.simulated,
+              var stored = row.trip, stored.phone != nil else { throw CocoaError(.fileReadCorruptFile) }
+        stored.role = role
+        row.payload = try JSONEncoder().encode(stored)
+        row.detail = stored.detail
+        do { try context.save() } catch { context.rollback(); throw error }
+    }
+
+    @discardableResult
+    @MainActor static func save(_ trip: Trip, in context: ModelContext) throws -> Bool {
+        let key = trip.id
+        let query = FetchDescriptor<TripRecord>(predicate: #Predicate { $0.id == key })
+        let data = try JSONEncoder().encode(trip)
+        if let row = try context.fetch(query).first {
+            guard !row.finished, row.vehicleID == trip.vehicleID, row.simulated == trip.simulated else { return false }
+            row.payload = data
+            row.finished = trip.finished
+            row.title = trip.overall
+            row.detail = trip.detail
+            row.eventCount = trip.events.count
+        } else {
+            context.insert(TripRecord(trip, data: data))
+        }
+        do { try context.save() } catch { context.rollback(); throw error }
+        return true
+    }
+}
+
+extension Trip {
+    var detail: String {
+        let elapsed = Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+        let km = average == nil ? "Distance unavailable" : String(format: "≈ %.2f km", estimatedDistance)
+        let prefix = phone == nil ? "" : (role ?? .unknown).rawValue + " · "
+        let suffix = endReason == .readingsLost && continuousToLastReading ? " · Estimated end" : partial ? " · Incomplete" : ""
+        return prefix + elapsed + " · " + km + suffix
+    }
+}
+
+@Observable
+final class TripAlerts: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = TripAlerts()
+    var destination: UUID?
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse) async {
+        let key = response.notification.request.identifier
+        await MainActor.run { self.destination = UUID(uuidString: key) }
+    }
+
+    static func send(_ trip: Trip) async {
+        guard !trip.simulated, !trip.interrupted, (trip.last.speed == 0 || trip.endReason == .phoneStop),
+              UserDefaults.standard.bool(forKey: "tripAlerts") else { return }
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Trip health report ready"
+        content.body = !trip.hasOBD ? "Were you the driver, a passenger or on transit? Review your trip." : trip.partial && !trip.continuousToLastReading ? "Monitoring was incomplete. Review the available readings." : trip.overall
+        try? await center.add(UNNotificationRequest(identifier: trip.id.uuidString, content: content, trigger: nil))
+    }
+}
+
+@Observable
+final class TripMonitor {
+    // A local history namespace, never a registered vehicle or a VIN.
+    static let personalID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+    private let gps = TripGPS()
+    private var phoneEnabled = false
+    private var vehicleName = ""
+    var locationSummary: String {
+        "Location • " + gps.accessLabel + (gps.preciseAccess ? " • Precise" : " • Approximate")
+    }
+    func requestBackground() { gps.requestBackground() }
+    func configurePhone(_ enabled: Bool) {
+        phoneEnabled = enabled && !loadedMock && loadedID != nil
+        if !phoneEnabled { session.phoneCandidate = nil }
+        updateGPS()
+    }
+
+    func receiveLocation(_ fix: CLLocation, now: Date = .now) {
+        guard let id = loadedID, pending == nil, !loadedMock else { return }
+        if let trip = session.active, trip.interrupted, trip.phone == nil,
+           now.timeIntervalSince(trip.last.time) >= session.lossDelay {
+            expire(at: now)
+            guard pending == nil else { return }
+        }
+        if let active = session.active, var log = active.diagnostics {
+            log.fixes += 1
+            if !foreground { log.backgroundFixes += 1 }
+            if !(0...75).contains(fix.speed) || fix.speedAccuracy > 5 { log.invalidSpeed += 1 }
+            session.active?.diagnostics = log
+        }
+        guard phoneEnabled else {
+            if routesEnabled {
+                session.active?.appendLocation(fix, now: now, duringPause: true)
+                if now.timeIntervalSince(checkpoint) >= 30 { saveCheckpoint() }
+            }
+            return
+        }
+        if let finished = session.phoneDeadline(at: now) {
+            pending = finished
+            saveCheckpoint()
+            guard pending == nil else { return }
+        }
+        let previous = session.active?.id
+        session.locate(fix, now: now, activity: gps.activity, vehicle: id, name: vehicleName, storeRoute: routesEnabled)
+        updateGPS()
+        if let finished = session.phoneDeadline(at: now) {
+            pending = finished
+            status = "Waiting for movement"
+            updateGPS()
+        }
+        if pending != nil || previous != session.active?.id || now.timeIntervalSince(checkpoint) >= 30 {
+            saveCheckpoint()
+        }
+    }
+    private var routesEnabled = false
+    func configureRoutes(_ enabled: Bool) {
+        routesEnabled = enabled
+        gps.failure = { [weak self] code in
+            self?.session.active?.diagnostics?.failures += 1
+            self?.session.active?.diagnostics?.lastLocationError = code
+        }
+        gps.receive = { [weak self] fix in self?.receiveLocation(fix) }
+        updateGPS()
+    }
+    private func updateGPS() {
+        let recording = session.active?.simulated == false
+        let active = recording || (session.candidate != nil && !loadedMock) || session.phoneCandidate != nil
+        gps.configure(enabled: routesEnabled || phoneEnabled, active: active, detect: phoneEnabled)
+        if recording {
+            session.active?.routeStatus = routesEnabled ? gps.routeStatus : .disabled
+            var log = session.active?.diagnostics ?? TripDiagnostics()
+            log.authorization = gps.accessLabel
+            log.precise = gps.preciseAccess
+            log.phoneDetection = phoneEnabled
+            log.routeEnabled = routesEnabled
+            session.active?.diagnostics = log
+        }
+    }
+    var foreground = true
+    private var adapterStatus = "Waiting for movement"
+    private var saveFailed = false
+    var status: String {
+        get {
+            if saveFailed { return "Trip save failed. Check available storage." }
+            if let trip = session.active, trip.phone != nil {
+                return !trip.interrupted && trip.hasOBD ? "Recording • GPS + OBD" : "Recording • Phone"
+            }
+            if phoneEnabled && session.active == nil {
+                return gps.routeStatus == .permissionNeeded ? "Allow location access for phone trips" : "Waiting for vehicle travel"
+            }
+            return adapterStatus
+        }
+        set { adapterStatus = newValue }
+    }
+    var lastReading: Date? { session.active?.latestEvidence }
+    var interruptedID: UUID? { session.active?.phone == nil && session.active?.interrupted == true ? session.active?.id : nil }
+    var endingAfterStop: Bool { session.active?.shutdownCandidate == true && interruptedID != nil }
+    var deadline: Date? { lastReading?.addingTimeInterval(session.lossDelay) }
+
+    // Independent of adapter requests, which may be suspended or waiting for a reply.
+    func checkDeadline(at now: Date = .now) {
+        if saveFailed { saveCheckpoint() }
+        guard let lastReading, now.timeIntervalSince(lastReading) >= session.sampleLimit else { return }
+        expire(at: now)
+    }
+
+    func finishInterrupted(_ id: UUID) {
+        guard interruptedID == id else { return }
+        pending = session.close(reason: .readingsLost)
+        updateGPS()
+        saveCheckpoint()
+    }
+
+    static func identityProblem(_ reported: String?, expected: String) -> String? {
+        guard let id = reported?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+              id.range(of: "^[A-HJ-NPR-Z0-9]{17}$", options: .regularExpression) != nil else {
+            return "Vehicle VIN unavailable. Waiting for the car to respond."
+        }
+        return id == expected ? nil : "Different vehicle VIN detected. Recording paused."
+    }
+    private static let units = [
+        "vehicleSpeed": "km/h", "engineRPM": "rpm", "coolantTemperature": "°C",
+        "controlModuleVoltage": "V", "engineLoad": "%", "shortTermFuelTrim": "%",
+        "longTermFuelTrim": "%", "throttlePosition": "%"
+    ]
+    private var session = TripSession()
+    private var checkpoint = Date.distantPast
+    private var context: ModelContext?
+    private var loadedID: UUID?
+    private var pending: Trip?
+    private var loadedMock = false
+    private var generation = 0
+    private var seeded = false
+
+    func forget() {
+        configurePhone(false)
+        configureRoutes(false)
+        generation += 1
+        loadedID = nil
+        session = TripSession()
+        context = nil
+        pending = nil
+        seeded = false
+        saveFailed = false
+    }
+
+    func saveCheckpoint() {
+        guard let context, let trip = pending ?? session.active else { return }
+        do {
+            let saved = try TripRecord.save(trip, in: context)
+            pending = nil
+            saveFailed = false
+            checkpoint = .now
+            if saved && trip.finished { Task { await TripAlerts.send(trip) } }
+        } catch {
+            saveFailed = true
+        }
+    }
+
+    func pauseForDiagnostics() {
+        session.active?.diagnostics?.manualSessions += 1
+        pause()
+    }
+
+    func pause() {
+        defer { updateGPS() }
+        session.candidate = nil
+        if let active = session.active, !active.interrupted {
+            if active.hasOBD { session.active?.diagnostics?.adapterGaps += 1 }
+            _ = session.gap(at: active.last.time)
+            saveCheckpoint()
+        }
+    }
+
+    private func expire(at now: Date = .now) {
+        pause()
+        if let trip = session.gap(at: now) {
+            updateGPS()
+            pending = trip
+            status = "Waiting for movement"
+            saveCheckpoint()
+        }
+    }
+
+    func run(vehicle: VehicleProfileEntity?, integration: VehicleIntegration,
+             container: ModelContainer, enabled: Bool, blocked: Bool, simulated: Bool, seedDemo: Bool = false) async {
+        guard !Task.isCancelled else { return }
+        generation += 1
+        let token = generation
+        defer {
+            if generation == token { pause() }
+        }
+        let id = vehicle?.id ?? Self.personalID
+        let name = vehicle.map { [$0.modelYear, $0.make, $0.variant.isEmpty ? $0.model : $0.variant].joined(separator: " ") } ?? "Phone trip"
+        if loadedID != id || simulated != loadedMock {
+            pause()
+            if let old = session.close(reason: .vehicleChanged) { pending = old }
+            saveCheckpoint()
+            guard pending == nil else { return }
+            loadedID = nil
+            seeded = false
+            context = ModelContext(container)
+            guard let context else { return }
+            do {
+                session = TripSession(active: try TripRecord.restore(id, simulated: simulated, in: context))
+                loadedID = id
+                loadedMock = simulated
+                pending = nil
+                expire()
+            } catch { status = "Trip recovery failed"; return }
+        }
+        #if DEBUG
+        if simulated && seedDemo, let context {
+            guard !seeded else { return }
+            seeded = true
+            do { try Self.simulate(id, name, context) } catch { status = "Simulation failed" }
+            return
+        }
+        #endif
+        // Scripted adapter sessions use the same pipeline only when explicitly enabled.
+        if simulated && !enabled { status = "Mock adapter • Monitoring disabled"; return }
+        guard enabled else {
+            configurePhone(false)
+            configureRoutes(false)
+            integration.sessionManager.allowReconnect(false)
+            pause()
+            if let trip = session.close(reason: .monitoringDisabled) { pending = trip; saveCheckpoint() }
+            status = "Enable automatic trips in Settings"
+            return
+        }
+        vehicleName = name
+        configurePhone(!simulated && UserDefaults.standard.bool(forKey: "phoneTrips"))
+        configureRoutes(!simulated && UserDefaults.standard.bool(forKey: "tripRoutes"))
+        guard let vehicle else {
+            status = phoneEnabled ? "Waiting for vehicle travel" : "Enable iPhone detection in Settings"
+            return
+        }
+        let manager = integration.sessionManager
+        let reader = integration.liveDataReader
+        var signals = [LiveDataSignal]()
+        var nextCodes = Date.distantPast
+        let vin = vehicle.vin.uppercased()
+        let combustion = ["gasoline", "diesel"].contains(vehicle.fuelType.lowercased())
+        var verifiedGeneration: Int?
+        var rotation = 0
+        while !Task.isCancelled && generation == token {
+            if verifiedGeneration != manager.connectionGeneration { signals = [] }
+            if let last = session.active?.last.time, !signals.isEmpty,
+               Date.now.timeIntervalSince(last) > session.sampleLimit {
+                signals = []
+                expire()
+            }
+            if pending != nil { saveCheckpoint() }
+            if pending != nil || blocked || vin.count != 17 {
+                expire()
+                if blocked { status = "Paused for diagnostics" }
+                if vin.count != 17 { status = "A verified VIN is required" }
+                try? await Task.sleep(for: .seconds(5))
+                continue
+            }
+            if !manager.connectionState.isReadyForScan || verifiedGeneration != manager.connectionGeneration {
+                pause()
+            }
+            // Keep trying to recover an idling vehicle. Only defer a new handshake
+            // when both RPM and speed were already zero.
+            if endingAfterStop && session.active?.last.rpm == 0 {
+                expire()
+                signals = []
+                if endingAfterStop { status = "Stopped • Finishing trip" }
+                try? await Task.sleep(for: .seconds(5))
+                continue
+            }
+            do {
+                if !manager.connectionState.isReadyForScan {
+                    expire()
+                    signals = []
+                    // The current transport scans without a service filter, which requires foreground execution.
+                    let linked: Bool = if case .connected = manager.connectionState { true } else { false }
+                    guard foreground || linked else {
+                        status = "Open CarPal to reconnect"
+                        try await Task.sleep(for: .seconds(5))
+                        continue
+                    }
+                    status = "Connecting to adapter"
+                    if manager.connectionState == .searching {
+                        try await Task.sleep(for: .seconds(3))
+                        continue
+                    }
+                    try await manager.prepareConnection()
+                }
+                if signals.isEmpty {
+                    let connection = manager.connectionGeneration
+                    let identity = try await integration.identityReader.readVehicleIdentity()
+                    try Task.checkCancellation()
+                    guard generation == token, connection == manager.connectionGeneration else { continue }
+                    if let problem = Self.identityProblem(identity.vin, expected: vin) {
+                        expire()
+                        status = problem
+                        try await Task.sleep(for: .seconds(30))
+                        continue
+                    }
+                    let available = try await reader.readLiveDataManifest().signals.filter {
+                        Self.units[$0.id] == $0.unit
+                    }
+                    guard !available.isEmpty && (session.active?.phone != nil || available.contains(where: { $0.id == "vehicleSpeed" })) else {
+                        expire()
+                        status = "Vehicle speed unavailable"
+                        try await Task.sleep(for: .seconds(60))
+                        continue
+                    }
+                    try Task.checkCancellation()
+                    guard connection == manager.connectionGeneration, generation == token else { continue }
+                    manager.allowReconnect(true)
+                    verifiedGeneration = connection
+                    signals = available
+                }
+                guard let speed = signals.first(where: { $0.id == "vehicleSpeed" }) ?? signals.first else { continue }
+                let monitoring = session.active != nil
+                let initial = try? await reader.readLiveDataSample(for: speed)
+                let timestamp = initial?.recordedAt ?? .now
+                var values = [String: Double]()
+                if let value = initial?.value, value.isFinite, speed.id != "vehicleSpeed" || value >= 0 {
+                    values[speed.id] = value
+                }
+                var scheduledExtra: String?
+                var rotationWidth: Int?
+                // Capture movement before slow auxiliary reads. Rotate secondary PIDs within a short budget.
+                if monitoring {
+                    let core = ["engineRPM", "coolantTemperature"]
+                    let extras = signals.filter { !core.contains($0.id) && $0.id != speed.id }
+                    var sweep = signals.filter { core.contains($0.id) && $0.id != speed.id }
+                    if !extras.isEmpty {
+                        let extra = extras[rotation % extras.count]
+                        scheduledExtra = extra.id
+                        rotationWidth = extras.count
+                        sweep.append(extra)
+                        rotation += 1
+                    }
+                    for signal in sweep {
+                        try Task.checkCancellation()
+                        if Date.now.timeIntervalSince(timestamp) > 6 { break }
+                        if let reading = try? await reader.readLiveDataSample(for: signal), reading.value.isFinite {
+                            values[signal.id] = reading.value
+                        }
+                    }
+                }
+                try Task.checkCancellation()
+                guard generation == token else { return }
+                guard manager.connectionState.isReadyForScan, verifiedGeneration == manager.connectionGeneration,
+                      !values.isEmpty, monitoring || values["vehicleSpeed"] != nil else { throw DiagnosticCapabilityError.unsupported }
+                guard pending == nil, Date.now.timeIntervalSince(timestamp) <= session.sampleLimit else { continue }
+                let wasActive = session.active != nil
+                let previouslyStopped = session.active?.shutdownCandidate
+                let frame = TripFrame(time: timestamp, values: values, scheduledExtra: scheduledExtra, rotationWidth: rotationWidth)
+                pending = session.receive(frame, vehicle: id, name: name, simulated: simulated,
+                                          combustion: combustion)
+                updateGPS()
+                if pending != nil || !wasActive || previouslyStopped != session.active?.shutdownCandidate || Date.now.timeIntervalSince(checkpoint) >= 30 {
+                    saveCheckpoint()
+                }
+                if pending == nil {
+                    status = session.active == nil ? "Waiting for movement" : "Recording trip"
+                }
+                if session.active == nil {
+                    nextCodes = .distantPast
+                } else if session.stopped == nil && Date.now >= nextCodes {
+                    let recordingID = session.active?.id
+                    let codes = try? await integration.troubleCodeReader.readTroubleCodes()
+                    try Task.checkCancellation()
+                    guard generation == token else { return }
+                    if let codes, session.active?.id == recordingID, manager.connectionState.isReadyForScan, verifiedGeneration == manager.connectionGeneration {
+                        session.active?.recordCodes(codes, at: .now)
+                        saveCheckpoint()
+                    }
+                    // Share the existing serial diagnostic service and cadence.
+                    if session.active?.id == recordingID, manager.connectionState.isReadyForScan,
+                       verifiedGeneration == manager.connectionGeneration {
+                        let check = try? await integration.readinessReader.readReadiness()
+                        try Task.checkCancellation()
+                        guard generation == token else { return }
+                        if let check, session.active?.id == recordingID, manager.connectionState.isReadyForScan,
+                           verifiedGeneration == manager.connectionGeneration {
+                            session.active?.observeReadiness(check, at: .now)
+                            saveCheckpoint()
+                        }
+                    }
+                    nextCodes = Date.now.addingTimeInterval(120)
+                }
+                let slow = (values["vehicleSpeed"] ?? 100) < 15
+                try await Task.sleep(for: .seconds(monitoring ? (slow ? 2 : 4) : 6))
+            } catch {
+                if Task.isCancelled || generation != token { return }
+                signals = []
+                expire()
+                status = endingAfterStop ? "Stopped • Finishing trip" : "Waiting for adapter readings"
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
+    }
+
+    #if DEBUG
+    static func simulate(_ id: UUID, _ name: String, _ context: ModelContext) throws {
+        var demo = TripSession(stopDelay: 15)
+        let start = Date.now.addingTimeInterval(-120)
+        for i in 0...24 {
+            let moving = i < 21
+            let frame = TripFrame(time: start.addingTimeInterval(Double(i * 5)), values: [
+                "vehicleSpeed": moving ? Double(25 + i) : 0, "engineRPM": moving ? 1800 : 0,
+                "controlModuleVoltage": i.isMultiple(of: 2) ? 13.7 : 13.8,
+                "coolantTemperature": (12...16).contains(i) ? 113 : Double(75 + i)])
+            if var trip = demo.receive(frame, vehicle: id, name: name, simulated: true, combustion: true) {
+                trip.route = (0...21).map { index in
+                    let step = Double(index)
+                    return RoutePoint(time: start.addingTimeInterval(step * 5),
+                                      latitude: 43.650 + min(step, 10) * 0.00043,
+                                      longitude: -79.40 + max(0, step - 10) * 0.0006)
+                }
+                try TripRecord.save(trip, in: context)
+            }
+        }
+    }
+    #endif
+}

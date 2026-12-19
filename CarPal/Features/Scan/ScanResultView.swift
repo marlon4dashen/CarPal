@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ScanResultView: View {
     let result: ScanResult
+    let simulatedTPMS: Bool
     let onPrimaryAction: () -> Void
     let onHome: () -> Void
 
@@ -10,6 +11,19 @@ struct ScanResultView: View {
             CarPalCanvas()
             ScrollView {
                 VStack(spacing: CarPalSpacing.medium) {
+                    if simulatedTPMS, let low = TirePosition.allCases.first(where: { $0.isLow }) {
+                        CarPalCard {
+                            Label("Low tire pressure", systemImage: "tirepressure")
+                                .font(.carPalSection)
+                            Text("TPMS demo · Simulated readings").font(.subheadline.bold())
+                            Text("\(low.title) · \(low.demoPSI) psi").font(.title2.bold())
+                            ForEach(TirePosition.allCases.filter { $0 != low }) { position in
+                                LabeledContent(position.title, value: "\(position.demoPSI) psi")
+                            }
+                            Text("No sensor data. This preview expires when the app closes.")
+                                .font(.caption).foregroundStyle(CarPalColor.secondaryInk)
+                        }
+                    }
                     summaryCard
                     if let assessment = result.quickAssessment {
                         contextCard(assessment)
@@ -18,6 +32,9 @@ struct ScanResultView: View {
                         findingsCard
                     }
                     evidenceCard
+                    DiagnosticExportButton(title: "Export Quick Scan diagnostics",
+                        caption: "Save readings, fault codes and assessment details as JSON. No VIN or location.",
+                        filename: "CarPal-quick-scan") { try QuickScanDiagnostics(result).data() }
                     if !result.unavailableData.isEmpty {
                         limitationsCard
                     }
@@ -40,9 +57,18 @@ struct ScanResultView: View {
 
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: CarPalSpacing.medium) {
-            Text(result.displayStatus)
+            if simulatedTPMS { Text("OBD assessment").font(.headline) }
+            Text(simulatedTPMS && result.status == .good ? "No OBD issues detected" : result.displayStatus)
                 .font(.carPalTitle)
                 .accessibilityIdentifier("quickAssessment.status")
+            if result.status == .partial, let snapshot = result.quickAssessment {
+                let readings = snapshot.evidence.filter {
+                    $0.id.hasPrefix("signal-") && ($0.id.hasSuffix("-coolantTemperature") || $0.id.hasSuffix("-engineRPM"))
+                }
+                if !readings.isEmpty {
+                    Text(readings.map(\.detail).joined(separator: "  ·  ")).font(.headline.monospacedDigit())
+                }
+            }
             Text(result.summary)
                 .font(.carPalBody)
                 .foregroundStyle(.white.opacity(0.90))
@@ -51,19 +77,25 @@ struct ScanResultView: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.90))
             }
-            Divider().overlay(.white.opacity(0.3))
-            VStack(alignment: .leading, spacing: CarPalSpacing.xSmall) {
-                Text("NEXT ACTION")
-                    .font(.carPalEyebrow)
-                    .foregroundStyle(.white.opacity(0.8))
-                Text(result.action.title)
+            if !simulatedTPMS {
+                Label("TPMS unavailable · Tire pressure unchecked", systemImage: "tirepressure")
+                    .font(.caption)
+            }
+            if !simulatedTPMS || result.action != .noImmediateAction {
+                Divider().overlay(.white.opacity(0.3))
+                VStack(alignment: .leading, spacing: CarPalSpacing.xSmall) {
+                        Text("NEXT ACTION")
+                        .font(.carPalEyebrow)
+                        .foregroundStyle(.white.opacity(0.8))
+                    Text(result.status == .partial ? result.whyItMatters : result.action.title)
                     .font(.carPalSection)
+                }
             }
         }
         .foregroundStyle(.white)
         .padding(CarPalSpacing.large)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CarPalColor.petrol.gradient, in: RoundedRectangle(cornerRadius: CarPalRadius.hero))
+        .background(CarPalColor.banner.gradient, in: RoundedRectangle(cornerRadius: CarPalRadius.hero))
     }
 
     private func contextCard(_ assessment: QuickAssessmentDetails) -> some View {
@@ -78,12 +110,14 @@ struct ScanResultView: View {
                     context(assessment)
                 }
             }
-            Text(result.whyItMatters)
-                .font(.subheadline)
-                .foregroundStyle(CarPalColor.secondaryInk)
-                .padding(.top, CarPalSpacing.small)
-            if result.status != .good {
-                Text("This snapshot covers OBD-accessible powertrain and emissions data.")
+            if result.status != .partial {
+                Text(result.whyItMatters)
+                    .font(.subheadline)
+                    .foregroundStyle(CarPalColor.secondaryInk)
+                    .padding(.top, CarPalSpacing.small)
+            }
+            Group {
+                Text("Parked snapshot • \(result.scannedAt.formatted()). Trip coverage is reported separately.")
                     .font(.caption)
                     .foregroundStyle(CarPalColor.secondaryInk)
                     .padding(.top, CarPalSpacing.xSmall)

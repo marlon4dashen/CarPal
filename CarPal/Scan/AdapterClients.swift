@@ -179,6 +179,11 @@ final class AdapterSessionManager {
     private let client: any BluetoothAdapterClient
     private let initializer: any OBDSessionInitializing
     private(set) var connectionState: AdapterConnectionState
+    private(set) var reconnectCount = 0
+    func allowReconnect(_ enabled: Bool) {
+        (client as? CoreBluetoothOBDClient)?.allowReconnect(enabled)
+    }
+    private(set) var connectionGeneration = 0
 
     init(
         client: any BluetoothAdapterClient,
@@ -187,6 +192,7 @@ final class AdapterSessionManager {
         self.client = client
         self.initializer = initializer
         connectionState = client.connectionState
+        (client as? CoreBluetoothOBDClient)?.onReconnect = { [weak self] in self?.reconnectCount += 1 }
         client.setConnectionStateHandler { [weak self] state in
             guard let self else { return }
             if case .vehicleReady = self.connectionState,
@@ -215,6 +221,7 @@ final class AdapterSessionManager {
     }
 
     func markVehicleReady(adapterName: String) {
+        connectionGeneration += 1
         connectionState = .vehicleReady(name: adapterName)
     }
 
@@ -225,8 +232,10 @@ final class AdapterSessionManager {
 
 enum MockScanScenario: String, CaseIterable, Sendable {
     case serviceSoon
+    case lowTirePressure
     case healthy
     case incompleteData
+    case warmUp
     case connectionFailure
     case moving
 }
@@ -302,7 +311,7 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ELMCommandExecuting,
             }
         case "0103": "41 03 02 00"
         case "0104": "41 04 3D"
-        case "0105": "41 05 83"
+        case "0105": scenario == .warmUp ? "41 05 5C" : "41 05 83"
         case "0106": "41 06 84"
         case "0107": "41 07 8B"
         case "010C": nextScriptedRPM()

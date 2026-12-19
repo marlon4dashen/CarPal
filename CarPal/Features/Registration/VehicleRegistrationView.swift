@@ -53,7 +53,7 @@ struct VehicleRegistrationView: View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 20)
-                    .fill(CarPalColor.petrol)
+                    .fill(CarPalColor.banner)
                     .frame(width: 64, height: 64)
                 Image(systemName: "point.3.connected.trianglepath.dotted")
                     .font(.system(size: 28, weight: .semibold))
@@ -166,7 +166,7 @@ struct VehicleRegistrationView: View {
                 .pickerStyle(.menu)
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 .padding(.horizontal, 12)
-                .background(.white.opacity(0.74), in: RoundedRectangle(cornerRadius: 13))
+                .background(CarPalColor.canvas.opacity(0.74), in: RoundedRectangle(cornerRadius: 13))
                 Button("Continue offline") {
                     Task { await coordinator.decodeVehicle() }
                 }
@@ -326,7 +326,7 @@ struct VehicleRegistrationView: View {
                 .autocorrectionDisabled()
                 .padding(.horizontal, 13)
                 .frame(minHeight: 47)
-                .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 13))
+                .background(CarPalColor.canvas.opacity(0.76), in: RoundedRectangle(cornerRadius: 13))
         }
     }
 
@@ -340,7 +340,7 @@ struct VehicleRegistrationView: View {
                 .foregroundStyle(value.isEmpty ? .secondary : CarPalColor.ink)
                 .frame(maxWidth: .infinity, minHeight: 47, alignment: .leading)
                 .padding(.horizontal, 13)
-                .background(.white.opacity(0.52), in: RoundedRectangle(cornerRadius: 13))
+                .background(CarPalColor.canvas.opacity(0.52), in: RoundedRectangle(cornerRadius: 13))
         }
     }
 
@@ -362,7 +362,7 @@ struct VehicleRegistrationView: View {
             .pickerStyle(.menu)
             .frame(maxWidth: .infinity, minHeight: 47, alignment: .leading)
             .padding(.horizontal, 13)
-            .background(.white.opacity(isDisabled ? 0.45 : 0.76), in: RoundedRectangle(cornerRadius: 13))
+            .background(CarPalColor.canvas.opacity(isDisabled ? 0.45 : 0.76), in: RoundedRectangle(cornerRadius: 13))
             .disabled(isDisabled)
         }
     }
