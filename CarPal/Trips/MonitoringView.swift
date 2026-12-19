@@ -9,55 +9,95 @@ enum MonitoringPage: String, Identifiable {
 
 enum MonitoringReadiness: String {
     case off = "Monitoring off"
-    case waiting = "On standby"
-    case setup = "Finish setup"
-    case bluetooth = "Bluetooth off"
-    case blocked = "Check Bluetooth"
-    case phone = "Phone only"
-    case recording = "Recording"
+    case setup = "Setup required"
+    case phone = "Phone monitoring ready"
+    case adapter = "OBD monitoring ready"
+    case limited = "Limited phone access"
+    case full = "Full monitoring ready"
     case demo = "Demo mode"
-    case limited = "Check access"
+
+    var stage: MonitoringStage? {
+        switch self {
+        case .off, .demo: nil
+        case .setup: .setup
+        case .phone, .adapter, .limited: .partial
+        case .full: .full
+        }
+    }
 
     var symbol: String {
         switch self {
         case .off: "pause.circle"
-        case .waiting: "antenna.radiowaves.left.and.right"
-        case .setup, .blocked, .bluetooth, .limited: "exclamationmark.circle"
-        case .phone: "iphone"
-        case .recording: "waveform.path.ecg"
+        case .setup: "exclamationmark.circle"
+        case .phone, .limited: "iphone"
+        case .adapter: "cable.connector"
+        case .full: "checkmark.circle"
         case .demo: "play.circle"
         }
     }
 
+    var color: Color { stage?.color ?? CarPalColor.secondaryInk }
+
+    static func resolve(automatic: Bool, simulated: Bool, adapter: Bool,
+                        phone: Bool, limitedPhone: Bool = false) -> Self {
+        if simulated { return .demo }
+        if !automatic { return .off }
+        if phone && adapter { return .full }
+        if phone { return .phone }
+        if adapter { return .adapter }
+        return limitedPhone ? .limited : .setup
+    }
+}
+
+enum MonitoringStage: String, CaseIterable, Identifiable {
+    case setup = "Setup"
+    case partial = "Partial"
+    case full = "Full"
+    var id: Self { self }
     var color: Color {
         switch self {
-        case .setup, .blocked, .bluetooth, .limited: CarPalColor.warning
-        case .recording: CarPalColor.petrol
-        case .off: CarPalColor.secondaryInk
-        default: CarPalColor.accent
+        case .setup: CarPalColor.danger
+        case .partial: CarPalColor.warning
+        case .full: CarPalColor.ready
         }
     }
 
-    static func resolve(automatic: Bool, simulated: Bool, saved: Bool,
-                        radioOff: Bool = false, blocked: Bool = false, limited: Bool = false, obd: Bool, phone: Bool) -> Self {
-        if simulated { return .demo }
-        if !automatic { return .off }
-        if obd && !blocked && !radioOff { return .recording }
-        if phone { return .phone }
-        if radioOff { return .bluetooth }
-        if blocked { return .blocked }
-        if limited { return .limited }
-        return saved ? .waiting : .setup
+    func explanation(for state: MonitoringReadiness) -> (String, String) {
+        switch self {
+        case .setup:
+            return ("Setup required", "Neither source is ready. Enable iPhone detection or connect your adapter while parked.")
+        case .partial where state == .phone:
+            return (state.rawValue, "Your iPhone can track trips without vehicle diagnostics. OBD readings can join once your adapter reconnects and the VIN matches.")
+        case .partial where state == .adapter:
+            return (state.rawValue, "Your adapter can record vehicle readings. Enable iPhone detection and grant background access to keep tracking when Bluetooth drops.")
+        case .partial where state == .limited:
+            return (state.rawValue, "Your iPhone may miss background trips. Check Motion & Fitness, Always location access and Precise Location.")
+        case .partial:
+            return ("Partial monitoring", "One source can track your drive. Phone-only trips lack vehicle readings. Adapter-only trips can have gaps if Bluetooth drops.")
+        case .full:
+            return ("Full monitoring ready", "Your iPhone can track trips and your saved adapter can add vehicle readings after VIN verification. iOS may still limit background recording.")
+        }
     }
 }
 
 extension TripMonitor {
     func readiness(manager: AdapterSessionManager, vehicle: UUID, automatic: Bool,
                    simulated: Bool, phoneEnabled: Bool) -> MonitoringReadiness {
-        .resolve(automatic: automatic, simulated: simulated, saved: manager.hasBinding(for: vehicle),
-                 radioOff: manager.radioPoweredOff, blocked: manager.bluetoothIssue != nil,
-                 limited: phoneEnabled && (!backgroundLocation || !preciseLocation ||
-                    CMMotionActivityManager.authorizationStatus() != .authorized), obd: recordingOBD, phone: recordingPhone)
+        #if DEBUG
+        if simulated, let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-mockReadiness"),
+           let value = ProcessInfo.processInfo.arguments.dropFirst(index + 1).first,
+           let preview = ["setup": MonitoringReadiness.setup, "phone": .phone, "full": .full][value] {
+            return preview
+        }
+        #endif
+        let phone = phoneEnabled && backgroundLocation && preciseLocation &&
+            CMMotionActivityManager.authorizationStatus() == .authorized
+        let adapter = manager.radioPoweredOn && manager.hasBinding(for: vehicle)
+        let active = recordingPhone || recordingOBD
+        return .resolve(automatic: automatic, simulated: simulated,
+                        adapter: adapter && (!active || recordingOBD),
+                        phone: phone && (!active || recordingPhone),
+                        limitedPhone: phoneEnabled && (canUpgradeLocation || backgroundLocation))
     }
 }
 
@@ -92,7 +132,7 @@ struct MonitoringView: View {
                             .foregroundStyle(state.color).frame(width: 86, height: 86)
                             .background(state.color.opacity(0.12), in: Circle())
                             .overlay(Circle().stroke(state.color.opacity(0.35)))
-                        Text(state.rawValue).font(.carPalTitle)
+                        Text(state.rawValue).font(.carPalTitle).foregroundStyle(state.color).multilineTextAlignment(.center)
                         if !simulated && automatic { Text(monitor.status).font(.subheadline).foregroundStyle(.secondary) }
                     }
                     Label([vehicle.modelYear, vehicle.make, vehicle.variant.isEmpty ? vehicle.model : vehicle.variant]

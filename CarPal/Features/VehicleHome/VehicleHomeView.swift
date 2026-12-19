@@ -32,7 +32,7 @@ struct VehicleHomeView: View {
             VStack(spacing: 12) {
                 identity.padding(.horizontal, 22)
                 GarageTrips(vehicleID: vehicleID, simulated: simulated, vehicle: vehicle,
-                            tireDemo: tireDemo, status: tripStatus, open: onReport, history: onTrips)
+                            tireDemo: tireDemo, status: tripStatus, readiness: readiness, onMonitoring: onMonitoring, open: onReport, history: onTrips)
                 if bluetoothIssue == nil, let title = adapter.actionTitle {
                     Button(action: onCheckAdapter) {
                         Label("Connect adapter", systemImage: "bolt.horizontal.circle")
@@ -75,10 +75,7 @@ struct VehicleHomeView: View {
     }
 
     private var identity: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack { profile; Spacer(); connection }
-            VStack(alignment: .leading) { profile; connection }.frame(maxWidth: .infinity, alignment: .leading)
-        }
+        HStack { profile; Spacer() }
     }
 
     private var profile: some View {
@@ -96,22 +93,6 @@ struct VehicleHomeView: View {
                     .font(.subheadline).foregroundStyle(CarPalColor.ink.opacity(0.72))
             }
         }.buttonStyle(.plain).accessibilityHint("Edit vehicle details")
-    }
-
-    private var connection: some View {
-        Button(action: onMonitoring) {
-            HStack(spacing: 6) {
-                Image(systemName: readiness.symbol)
-                Text(readiness == .demo ? "Monitoring" : readiness.rawValue).font(.caption.bold())
-                Image(systemName: "chevron.right").font(.caption2.bold())
-            }.padding(.horizontal, 12).padding(.vertical, 9)
-                .foregroundStyle(readiness.color)
-                .background(readiness.color.opacity(0.12), in: Capsule())
-                .frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-            .accessibilityLabel("Monitoring status")
-            .accessibilityValue(readiness.rawValue)
-            .accessibilityIdentifier("monitor.open")
     }
 
     private var diagnosticTools: some View {
@@ -225,18 +206,24 @@ private struct GarageActionStyle: ButtonStyle {
 }
 
 private struct GarageTrips: View {
+    let simulated: Bool
     @Query private var records: [TripRecord]
     let vehicle: VehicleDraft
     let tireDemo: Bool
     let status: String
+    let readiness: MonitoringReadiness
+    let onMonitoring: () -> Void
     let open: (UUID) -> Void
     let history: () -> Void
 
     init(vehicleID: UUID, simulated: Bool, vehicle: VehicleDraft, tireDemo: Bool,
-         status: String, open: @escaping (UUID) -> Void, history: @escaping () -> Void) {
+         status: String, readiness: MonitoringReadiness, onMonitoring: @escaping () -> Void, open: @escaping (UUID) -> Void, history: @escaping () -> Void) {
         self.vehicle = vehicle
+        self.simulated = simulated
         self.tireDemo = tireDemo
         self.status = status
+        self.readiness = readiness
+        self.onMonitoring = onMonitoring
         self.open = open
         self.history = history
         var query = FetchDescriptor<TripRecord>(predicate: #Predicate {
@@ -249,6 +236,8 @@ private struct GarageTrips: View {
     var body: some View {
         let trip = records.first?.trip
         NX300VehicleExploreView(vehicle: vehicle, tireDemo: tireDemo, trip: trip)
+        MonitoringProgress(state: readiness, simulated: simulated, open: onMonitoring)
+            .padding(.horizontal, 20)
         VStack(spacing: 12) {
             Button(action: history) {
                 HStack {
@@ -274,7 +263,9 @@ private struct GarageTrips: View {
                     }.contentShape(Rectangle())
                 }.accessibilityIdentifier("trip.latest")
             }
-            Text(status).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            if !simulated {
+                Text(status).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
         }.buttonStyle(.plain).padding(16)
             .background(CarPalColor.surface, in: RoundedRectangle(cornerRadius: 22))
             .padding(.horizontal, 20)

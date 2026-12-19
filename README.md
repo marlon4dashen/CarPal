@@ -39,7 +39,7 @@ The initial target is a 2020 Lexus NX 300 and a Veepeak OBDCheck BLE adapter. Wh
 
 ### Set up automatic monitoring once
 
-**Drive setup** opens once when you save a new registration. You can choose **Enter Garage** without granting optional permissions. Returning users go straight to the garage. Tap the status pill beside the vehicle name to review or change monitoring at any time. In mock mode the pill says **Monitoring** and iPhone detection is disabled.
+**Drive setup** opens once when you save a new registration. You can choose **Enter Garage** without granting optional permissions. Returning users go straight to the garage. Tap the monitoring card header to review settings. Tap any checkpoint to see what it means.
 
 <p align="center">
   <img src="docs/screenshots/drive-onboarding.png" width="30%" alt="One-time drive setup after vehicle registration">
@@ -47,7 +47,15 @@ The initial target is a 2020 Lexus NX 300 and a Veepeak OBDCheck BLE adapter. Wh
   <img src="docs/screenshots/monitor-status.png" width="30%" alt="Monitoring status and optional permissions in demo mode">
 </p>
 
-**On standby** means automatic trips are enabled and the adapter has been saved. **Recording** indicates an active trip with OBD data. **Phone only** means iPhone travel data is being recorded without active vehicle readings. **Check access** flags missing permissions for iPhone detection. A saved adapter does not guarantee live coverage.
+**Red · Setup** means neither source is ready. **Yellow · Partial** identifies phone-only tracking, adapter-only readings or limited phone access. **Green · Full** means both sources are ready. A saved adapter still needs to reconnect and match the VIN before vehicle readings can be recorded. Off and demo states are neutral.
+
+Simulator previews with mock readiness
+
+<p>
+  <img src="docs/screenshots/stage-setup.png" width="30%" alt="Setup required">
+  <img src="docs/screenshots/tip-phone.png" width="30%" alt="Phone-only monitoring explanation">
+  <img src="docs/screenshots/stage-full.png" width="30%" alt="Full monitoring ready">
+</p>
 
 1. In Settings turn on **Automatic trips**. With the car on, let CarPal verify the VIN and check for **Adapter saved**. Existing users can do this without registering again.
 2. For phone-only fallback turn on **Detect trips with iPhone**. Allow Motion & Fitness and precise location. Use **Request Always location access** for background trip detection. Saving the route is optional and separate.

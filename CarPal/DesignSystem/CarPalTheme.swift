@@ -25,6 +25,7 @@ enum CarPalColor {
     static let onAccent = pair(0xFFFFFF, 0x07131B)
     static let petrol = pair(0x006B66, 0x71E2CF)
     static let banner = pair(0x164456, 0x173544)
+    static let ready = pair(0x08753F, 0x60E698)
     static let warning = pair(0x915500, 0xFFCF73)
     static let danger = pair(0xB12631, 0xFF8784)
     static let hairline = ink.opacity(0.12)

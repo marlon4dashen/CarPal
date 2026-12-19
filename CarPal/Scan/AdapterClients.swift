@@ -221,7 +221,6 @@ final class AdapterSessionManager {
     private var live: CoreBluetoothOBDClient? { client as? CoreBluetoothOBDClient }
 
     var radioPoweredOn: Bool { live?.radioState == .poweredOn }
-    var radioPoweredOff: Bool { live?.radioState == .poweredOff }
     private var savedVehicle: UUID?
 
     var bluetoothIssue: String? {

@@ -3,6 +3,24 @@ import XCTest
 
 final class NX300Vehicle3DJourneyTests: XCTestCase {
     @MainActor
+    func testMonitoringCheckpoints() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        for (preview, step, title) in [("setup", "Setup", "Setup required"),
+                                       ("phone", "Partial", "Phone monitoring ready"),
+                                       ("full", "Full", "Full monitoring ready")] {
+            _ = launchGarage(app, scenario: "healthy", preview: preview)
+            let checkpoint = app.buttons["monitor." + step]
+            XCTAssertTrue(checkpoint.isSelected)
+            attach("stage-" + preview)
+            tap(checkpoint, in: app)
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 4))
+            attach("tip-" + preview)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testDriveSetupAndMonitoring() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -99,8 +117,9 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func launchGarage(_ app: XCUIApplication, scenario: String, trip: Bool = false) -> XCUIElement {
+    private func launchGarage(_ app: XCUIApplication, scenario: String, trip: Bool = false, preview: String? = nil) -> XCUIElement {
         app.launchArguments = ["-useMockAdapter", "-mockScanScenario", scenario] + (trip ? ["-simulateTrip"] : [])
+        if let preview { app.launchArguments += ["-mockReadiness", preview] }
         app.launch()
         registerIfNeeded(app)
         let scene = app.descendants(matching: .any).matching(identifier: "vehicle.3dScene").firstMatch
