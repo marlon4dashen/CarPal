@@ -70,7 +70,7 @@ extension Trip {
 
 extension TripSession {
     mutating func locate(_ fix: CLLocation, now: Date, activity: TravelActivity,
-                         vehicle: UUID, name: String, storeRoute: Bool) {
+                         vehicle: UUID, name: String, storeRoute: Bool, background: Bool? = nil) {
         guard (0...20).contains(now.timeIntervalSince(fix.timestamp)),
               (0...40).contains(fix.horizontalAccuracy), CLLocationCoordinate2DIsValid(fix.coordinate),
               (0...75).contains(fix.speed), fix.speedAccuracy <= 5 else {
@@ -86,7 +86,7 @@ extension TripSession {
                   kmh >= (activity == .automotive ? 10 : 30) else { phoneCandidate = nil; return }
             guard let first = phoneCandidate, first.vehicle == vehicle,
                   fix.timestamp.timeIntervalSince(first.fix.timestamp) <= 35 else {
-                phoneCandidate = (vehicle, fix)
+                phoneCandidate = (vehicle, fix, background)
                 return
             }
             guard fix.timestamp.timeIntervalSince(first.fix.timestamp) >= 5,
@@ -95,6 +95,9 @@ extension TripSession {
             var trip = Trip(id: UUID(), vehicleID: vehicle, name: name, simulated: false, start: start,
                             last: TripFrame(time: start, values: [:]))
             trip.phone = PhoneTrack(time: start, speed: first.fix.speed * 3.6, peak: first.fix.speed * 3.6)
+            // Neither fix had an active trip when delivered.
+            let backgroundCount = (first.background == true ? 1 : 0) + (background == true ? 1 : 0)
+            trip.diagnostics = TripDiagnostics(fixes: 2, backgroundFixes: backgroundCount)
             if storeRoute { trip.appendLocation(first.fix, now: first.fix.timestamp) }
             active = trip
             candidate = nil

@@ -1,3 +1,4 @@
+import SwiftUI
 import CoreLocation
 import Foundation
 import Testing
@@ -138,6 +139,7 @@ struct TripTests {
         vehicle.vin = "JTJYARBZ0L2000001"
         let adapter = VehicleIntegration.scripted(scenario: .moving, delay: .zero)
         let monitor = TripMonitor()
+        monitor.scenePhase = .active // The test has no SwiftUI scene to start foreground discovery.
         let task = Task {
             await monitor.run(vehicle: vehicle, integration: adapter, container: db,
                               enabled: true, blocked: false, simulated: true)

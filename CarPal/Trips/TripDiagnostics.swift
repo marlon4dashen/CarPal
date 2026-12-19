@@ -23,8 +23,27 @@ struct TripDiagnostics: Codable {
     var backgroundOBDSweeps: Int?
     var foregroundOBDSweeps: Int?
 
-    mutating func recordSweep(at offset: TimeInterval, background: Bool) {
-        if firstOBDSecond == nil { firstOBDSecond = max(0, Int(offset)) }
+    // Spacing between accepted vehicle readings, independent of adapter callbacks.
+    var lastOBDSecond: Int?
+    var longestOBDGapSeconds: TimeInterval?
+    var gapStartSecond: Int?
+    var gapEndSecond: Int?
+    var obdGapCount: Int?
+
+    mutating func recordSweep(at offset: TimeInterval, background: Bool?, interval: TimeInterval? = nil) {
+        let second = max(0, Int(offset))
+        if let previous = lastOBDSecond, let interval, interval > 0 {
+            if interval > (longestOBDGapSeconds ?? 0) {
+                longestOBDGapSeconds = interval
+                gapStartSecond = previous
+                gapEndSecond = second
+            }
+            if interval > Trip.sampleWindow { obdGapCount = (obdGapCount ?? 0) + 1 }
+        }
+        if obdGapCount == nil { obdGapCount = 0 }
+        if firstOBDSecond == nil { firstOBDSecond = second }
+        lastOBDSecond = second
+        guard let background else { return }
         if background { backgroundOBDSweeps = (backgroundOBDSweeps ?? 0) + 1 }
         else { foregroundOBDSweeps = (foregroundOBDSweeps ?? 0) + 1 }
     }

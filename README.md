@@ -69,6 +69,10 @@ Simulator previews with mock readiness
 
 Core Bluetooth can keep a pending connection to a known peripheral. This build does not enroll the adapter through AccessorySetupKit. [Apple’s iOS 26 relaunch rules](https://developer.apple.com/documentation/technotes/tn3115-bluetooth-state-restoration-app-relaunch-rules) limit Bluetooth-triggered relaunch after termination. Reopen CarPal if the adapter identity changes, the app was force-quit or monitoring does not resume. See the [physical test checklist](documents/Impl/Background_OBD.md).
 
+### Reviewing a field drive
+
+After parking, open the report in **Trip History** and select **Export trip diagnostics**. The [M1.2 field checklist](documents/Impl/Background_OBD.md#m12-first-field-trial) explains how to distinguish background vehicle readings from phone tracking and review sampling gaps locally with `python3 tools/trip_review.py EXPORT.json`. Physical background reliability remains under test.
+
 ## Verification
 
 Run the unit and UI schemes with an installed simulator destination.

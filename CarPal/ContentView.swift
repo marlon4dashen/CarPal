@@ -137,7 +137,7 @@ private struct VehicleAppFlow: View {
             if !state.isReadyForScan { monitor.pause() }
         }
         .onChange(of: phase, initial: true) { _, phase in
-            monitor.foreground = phase == .active
+            monitor.scenePhase = phase
             if phase != .active {
                 monitor.saveCheckpoint()
             } else {

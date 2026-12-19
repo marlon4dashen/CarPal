@@ -1,3 +1,4 @@
+import SwiftUI
 import Foundation
 import CoreLocation
 import SwiftData
@@ -138,9 +139,14 @@ final class TripMonitor {
             expire(at: now)
             guard pending == nil else { return }
         }
+        if phoneEnabled, let finished = session.phoneDeadline(at: now) {
+            pending = finished
+            saveCheckpoint()
+            guard pending == nil else { return }
+        }
         if let active = session.active, var log = active.diagnostics {
             log.fixes += 1
-            if !foreground { log.backgroundFixes += 1 }
+            if samplingBackground == true { log.backgroundFixes += 1 }
             if !(0...75).contains(fix.speed) || fix.speedAccuracy > 5 { log.invalidSpeed += 1 }
             session.active?.diagnostics = log
         }
@@ -151,13 +157,9 @@ final class TripMonitor {
             }
             return
         }
-        if let finished = session.phoneDeadline(at: now) {
-            pending = finished
-            saveCheckpoint()
-            guard pending == nil else { return }
-        }
         let previous = session.active?.id
-        session.locate(fix, now: now, activity: gps.activity, vehicle: id, name: vehicleName, storeRoute: routesEnabled)
+        session.locate(fix, now: now, activity: gps.activity, vehicle: id, name: vehicleName,
+                       storeRoute: routesEnabled, background: samplingBackground)
         if previous == nil && session.active != nil { adapter?.wakeMonitor() }
         updateGPS()
         if let finished = session.phoneDeadline(at: now) {
@@ -193,7 +195,13 @@ final class TripMonitor {
             session.active?.diagnostics = log
         }
     }
-    var foreground = true
+    var scenePhase: ScenePhase = .inactive
+    private var foreground: Bool { scenePhase == .active }
+    var samplingBackground: Bool? {
+        // Temporary interruptions (Control Center, permission sheets) are ambiguous.
+        if scenePhase == .background { return true }
+        return foreground ? false : nil
+    }
     private var adapterStatus = "Waiting for movement"
     private var saveFailed = false
     var status: String {
@@ -449,6 +457,7 @@ final class TripMonitor {
                 guard let speed = signals.first(where: { $0.id == "vehicleSpeed" }) ?? signals.first else { continue }
                 let monitoring = session.active != nil
                 let initial = try? await reader.readLiveDataSample(for: speed)
+                let background = samplingBackground
                 let timestamp = initial?.recordedAt ?? .now
                 var values = [String: Double]()
                 if let value = initial?.value, value.isFinite, speed.id != "vehicleSpeed" || value >= 0 {
@@ -485,12 +494,8 @@ final class TripMonitor {
                 let previouslyStopped = session.active?.shutdownCandidate
                 let frame = TripFrame(time: timestamp, values: values, scheduledExtra: scheduledExtra, rotationWidth: rotationWidth)
                 pending = session.receive(frame, vehicle: id, name: name, simulated: simulated,
-                                          combustion: combustion)
+                                          combustion: combustion, background: background)
                 updateGPS()
-                if let trip = session.active, var log = trip.diagnostics {
-                    log.recordSweep(at: timestamp.timeIntervalSince(trip.start), background: !foreground)
-                    session.active?.diagnostics = log
-                }
                 if pending != nil || !wasActive || previouslyStopped != session.active?.shutdownCandidate || Date.now.timeIntervalSince(checkpoint) >= 30 {
                     saveCheckpoint()
                 }

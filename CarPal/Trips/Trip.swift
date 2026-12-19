@@ -160,8 +160,13 @@ struct Trip: Codable, Identifiable {
         heatEvent = nil
     }
 
-    mutating func record(_ frame: TripFrame) {
+    mutating func record(_ frame: TripFrame, background: Bool? = nil) {
         let delta = frame.time.timeIntervalSince(last.time)
+        if !simulated {
+            if diagnostics == nil { diagnostics = TripDiagnostics() }
+            let offset = frame.time.timeIntervalSince(start)
+            diagnostics?.recordSweep(at: offset, background: background, interval: delta)
+        }
         if !interrupted, let previous = last.speed, let current = frame.speed {
             distance += (previous + current) * delta / 7200
             observedSeconds += delta
@@ -258,8 +263,8 @@ struct Trip: Codable, Identifiable {
 
 struct TripSession {
     var active: Trip?
-    var phoneCandidate: (vehicle: UUID, fix: CLLocation)?
-    var candidate: TripFrame?
+    var phoneCandidate: (vehicle: UUID, fix: CLLocation, background: Bool?)?
+    var candidate: (frame: TripFrame, background: Bool?)?
     private(set) var stopped: Trip?
     private(set) var candidateVehicle: UUID?
     private(set) var candidateMock = false
@@ -302,7 +307,7 @@ struct TripSession {
     }
 
     mutating func receive(_ frame: TripFrame, vehicle: UUID, name: String, simulated: Bool,
-                          combustion: Bool, codes: TroubleCodeReport? = nil) -> Trip? {
+                          combustion: Bool, codes: TroubleCodeReport? = nil, background: Bool? = nil) -> Trip? {
         if candidateVehicle != vehicle || candidateMock != simulated {
             candidate = nil
             candidateVehicle = vehicle
@@ -313,21 +318,21 @@ struct TripSession {
                   frame.time > prior.last.time else { return nil }
             if frame.time.timeIntervalSince(prior.last.time) > sampleLimit,
                let expired = gap(at: frame.time) {
-                if (frame.speed ?? 0) > 0 { candidate = frame }
+                if (frame.speed ?? 0) > 0 { candidate = (frame, background) }
                 return expired
             }
         }
         guard frame.speed != nil || (active != nil && !frame.values.isEmpty) else { return gap(at: frame.time) }
         if active == nil {
             guard (frame.speed ?? 0) > 0 else { candidate = nil; return nil }
-            guard let first = candidate, frame.time > first.time,
+            guard let (first, firstBackground) = candidate, frame.time > first.time,
                   frame.time.timeIntervalSince(first.time) <= sampleLimit else {
-                candidate = frame
+                candidate = (frame, background)
                 return nil
             }
             active = Trip(id: UUID(), vehicleID: vehicle, name: name, simulated: simulated,
                           start: first.time, last: first)
-            active?.record(first)
+            active?.record(first, background: firstBackground)
             candidate = nil
         }
         phoneCandidate = nil
@@ -336,7 +341,7 @@ struct TripSession {
         let since = active?.interrupted == true ? nil : active?.stationarySince
         active?.stationarySince = still ? (since ?? frame.time) : nil
         active?.shutdownCandidate = still && (frame.rpm == 0 || frame.time.timeIntervalSince(since ?? frame.time) >= 5)
-        active?.record(frame)
+        active?.record(frame, background: background)
         if let codes { active?.recordCodes(codes, at: frame.time) }
         if let phone = active?.phone, frame.time.timeIntervalSince(phone.time) < sampleLimit {
             stopped = nil
