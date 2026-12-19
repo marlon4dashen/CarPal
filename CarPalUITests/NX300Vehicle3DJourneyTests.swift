@@ -12,12 +12,27 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
             _ = launchGarage(app, scenario: "healthy", preview: preview)
             let checkpoint = app.buttons["monitor." + step]
             XCTAssertTrue(checkpoint.isSelected)
+            XCTAssertEqual(app.buttons["monitor.settings"].exists, step != "Full")
             attach("stage-" + preview)
             tap(checkpoint, in: app)
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 4))
             attach("tip-" + preview)
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testAdapterSettingsShortcut() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        _ = launchGarage(app, scenario: "healthy", preview: "phone")
+        tap(app.buttons["monitor.settings"], in: app)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        let connect = app.buttons["adapter.connect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 4))
+        attach("adapter-settings")
+        tap(connect, in: app)
+        XCTAssertTrue(connect.waitForNonExistence(timeout: 6))
     }
 
     @MainActor

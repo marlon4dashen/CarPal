@@ -32,13 +32,7 @@ struct VehicleHomeView: View {
             VStack(spacing: 12) {
                 identity.padding(.horizontal, 22)
                 GarageTrips(vehicleID: vehicleID, simulated: simulated, vehicle: vehicle,
-                            tireDemo: tireDemo, status: tripStatus, readiness: readiness, onMonitoring: onMonitoring, open: onReport, history: onTrips)
-                if bluetoothIssue == nil, let title = adapter.actionTitle {
-                    Button(action: onCheckAdapter) {
-                        Label("Connect adapter", systemImage: "bolt.horizontal.circle")
-                    }.buttonStyle(GarageActionStyle(color: ice)).accessibilityLabel(title)
-                        .padding(.horizontal, 20)
-                }
+                            tireDemo: tireDemo, status: tripStatus, readiness: readiness, onMonitoring: onMonitoring, settings: onSettings, open: onReport, history: onTrips)
             }
             .frame(maxWidth: 570)
             .padding(.vertical, 16)
@@ -193,18 +187,6 @@ struct VehicleHomeView: View {
 
 }
 
-private struct GarageActionStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-    let color: Color
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline)
-            .foregroundStyle(CarPalColor.onAccent)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(color, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
-    }
-}
-
 private struct GarageTrips: View {
     let simulated: Bool
     @Query private var records: [TripRecord]
@@ -213,17 +195,19 @@ private struct GarageTrips: View {
     let status: String
     let readiness: MonitoringReadiness
     let onMonitoring: () -> Void
+    let settings: () -> Void
     let open: (UUID) -> Void
     let history: () -> Void
 
     init(vehicleID: UUID, simulated: Bool, vehicle: VehicleDraft, tireDemo: Bool,
-         status: String, readiness: MonitoringReadiness, onMonitoring: @escaping () -> Void, open: @escaping (UUID) -> Void, history: @escaping () -> Void) {
+         status: String, readiness: MonitoringReadiness, onMonitoring: @escaping () -> Void, settings: @escaping () -> Void, open: @escaping (UUID) -> Void, history: @escaping () -> Void) {
         self.vehicle = vehicle
         self.simulated = simulated
         self.tireDemo = tireDemo
         self.status = status
         self.readiness = readiness
         self.onMonitoring = onMonitoring
+        self.settings = settings
         self.open = open
         self.history = history
         var query = FetchDescriptor<TripRecord>(predicate: #Predicate {
@@ -236,7 +220,7 @@ private struct GarageTrips: View {
     var body: some View {
         let trip = records.first?.trip
         NX300VehicleExploreView(vehicle: vehicle, tireDemo: tireDemo, trip: trip)
-        MonitoringProgress(state: readiness, simulated: simulated, open: onMonitoring)
+        MonitoringProgress(state: readiness, simulated: simulated, open: onMonitoring, settings: settings)
             .padding(.horizontal, 20)
         VStack(spacing: 12) {
             Button(action: history) {

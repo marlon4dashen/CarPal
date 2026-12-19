@@ -39,11 +39,11 @@ The initial target is a 2020 Lexus NX 300 and a Veepeak OBDCheck BLE adapter. Wh
 
 ### Set up automatic monitoring once
 
-**Drive setup** opens once when you save a new registration. You can choose **Enter Garage** without granting optional permissions. Returning users go straight to the garage. Tap the monitoring card header to review settings. Tap any checkpoint to see what it means.
+**Drive setup** opens once when you save a new registration. You can choose **Enter Garage** without granting optional permissions. Returning users go straight to the garage. Tap the monitoring card header for **Monitoring status**. The red and yellow stages include a shortcut to **Settings**. To connect manually, open **Settings → Drive monitoring → Connect OBD-II adapter** while parked. Tap any checkpoint to see what it means.
 
 <p align="center">
   <img src="docs/screenshots/drive-onboarding.png" width="30%" alt="One-time drive setup after vehicle registration">
-  <img src="docs/screenshots/monitor-garage.png" width="30%" alt="Monitoring status button in the garage">
+  <img src="docs/screenshots/adapter-settings.png" width="30%" alt="Adapter connection in Settings">
   <img src="docs/screenshots/monitor-status.png" width="30%" alt="Monitoring status and optional permissions in demo mode">
 </p>
 

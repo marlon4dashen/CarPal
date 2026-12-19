@@ -4,6 +4,7 @@ struct MonitoringProgress: View {
     let state: MonitoringReadiness
     let simulated: Bool
     let open: () -> Void
+    let settings: () -> Void
     @State private var selection: MonitoringStage?
 
     var body: some View {
@@ -26,6 +27,18 @@ struct MonitoringProgress: View {
                 ForEach(MonitoringStage.allCases) { stage in
                     checkpoint(stage)
                 }
+            }
+            if state.stage == .setup || state.stage == .partial {
+                Divider()
+                Button(action: settings) {
+                    Label(state == .adapter ? "Set up phone tracking in Settings" :
+                          state == .limited ? "Review monitoring in Settings" : "Set up OBD-II in Settings",
+                          systemImage: "gearshape")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(CarPalColor.accent)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }.accessibilityIdentifier("monitor.settings")
             }
         }
         .buttonStyle(.plain)

@@ -168,12 +168,12 @@ private struct VehicleAppFlow: View {
         .fullScreenCover(item: $monitoringPage) { page in
             if let vehicle = store.vehicle {
                 MonitoringView(page: page, vehicle: vehicle, monitor: monitor,
-                               manager: vehicleIntegration.sessionManager, simulated: simulated)
+                               manager: vehicleIntegration.sessionManager, simulated: simulated, connect: checkAdapterConnection)
             }
         }
         .sheet(isPresented: $showsSettings) {
             AppearanceSettings(monitor: monitor, manager: vehicleIntegration.sessionManager,
-                               vehicleID: store.vehicle?.id)
+                               vehicleID: store.vehicle?.id, connect: checkAdapterConnection)
         }
         .task {
             await openDebugDiagnosticDestinationIfRequested()
@@ -408,6 +408,7 @@ private struct AppearanceSettings: View {
     let monitor: TripMonitor
     let manager: AdapterSessionManager
     let vehicleID: UUID?
+    let connect: () -> Void
     @AppStorage(AppTheme.key) private var theme = AppTheme.dark
     @Environment(\.dismiss) private var dismiss
 
@@ -444,7 +445,7 @@ private struct AppearanceSettings: View {
                 Divider()
                 Label("Drive monitoring", systemImage: "road.lanes").font(.headline)
                 MonitoringControls(monitor: monitor, manager: manager, vehicleID: vehicleID,
-                                   simulated: DebugLaunchConfiguration.usesMockAdapter)
+                                   simulated: DebugLaunchConfiguration.usesMockAdapter, connect: connect)
                 Spacer()
             }.padding(20)
             }.background(CarPalCanvas())

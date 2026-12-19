@@ -107,6 +107,7 @@ struct MonitoringView: View {
     let monitor: TripMonitor
     let manager: AdapterSessionManager
     let simulated: Bool
+    let connect: () -> Void
     @AppStorage("automaticTrips") private var automatic = false
     @AppStorage("phoneTrips") private var phoneEnabled = false
     @AppStorage(AppTheme.key) private var theme = AppTheme.dark
@@ -138,7 +139,7 @@ struct MonitoringView: View {
                     Label([vehicle.modelYear, vehicle.make, vehicle.variant.isEmpty ? vehicle.model : vehicle.variant]
                         .joined(separator: " ") + (simulated ? " · Demo" : ""), systemImage: "car.fill")
                         .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                    MonitoringControls(monitor: monitor, manager: manager, vehicleID: vehicle.id, simulated: simulated)
+                    MonitoringControls(monitor: monitor, manager: manager, vehicleID: vehicle.id, simulated: simulated, connect: connect)
                 }.frame(maxWidth: 560).padding(20)
             }
             .background(CarPalCanvas())
@@ -163,6 +164,7 @@ struct MonitoringControls: View {
     let manager: AdapterSessionManager
     let vehicleID: UUID?
     let simulated: Bool
+    let connect: () -> Void
     @AppStorage("automaticTrips") private var automatic = false
     @AppStorage("phoneTrips") private var phone = false
     @AppStorage("tripRoutes") private var routes = false
@@ -213,13 +215,32 @@ struct MonitoringControls: View {
                         (manager.radioPoweredOn ? "On" : "Not checked"))
                     fact("Bluetooth", "antenna.radiowaves.left.and.right", simulated ? "Simulated" : radio,
                          good: !simulated && manager.bluetoothIssue == nil && manager.radioPoweredOn)
+                    let adapter = AdapterStatusPresentation(state: manager.connectionState)
+                    if manager.bluetoothIssue == nil {
+                        if adapter.actionTitle != nil {
+                            Button(action: connect) {
+                                HStack {
+                                    Image(systemName: "cable.connector").font(.title2)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(simulated ? "Connect demo adapter" : "Connect OBD-II adapter").font(.headline)
+                                        Text(manager.connectionState == .notChecked ? "Park with the ignition on" : adapter.detail)
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "arrow.right.circle.fill").font(.title2)
+                                }
+                                .padding(14).foregroundStyle(CarPalColor.accent)
+                                .background(CarPalColor.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
+                            }.buttonStyle(.plain).accessibilityIdentifier("adapter.connect")
+                        } else {
+                            Label(adapter.title, systemImage: adapter.systemImage).font(.subheadline)
+                        }
+                    }
                     if !simulated {
                         if manager.bluetoothIssue != nil {
                             Text("Enable Bluetooth and allow CarPal access to resume vehicle readings.").font(.footnote)
                             settingsLink
-                        } else if !saved {
-                            Text("Connect your adapter in the garage while parked with the car on.").font(.footnote)
-                        } else {
+                        } else if saved {
                             Button("Change adapter") { confirmChange = true }.font(.footnote.bold())
                                 .confirmationDialog("Unplug the old adapter first. Your registration will stay saved.",
                                                     isPresented: $confirmChange, titleVisibility: .visible) {
