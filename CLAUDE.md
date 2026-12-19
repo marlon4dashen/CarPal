@@ -17,3 +17,10 @@
 ## CarPal design preference
 
 Keep the UI simple and visual. Prefer recognizable icons and images over explanatory text. Use restrained visual effects to draw attention to the exact component involved. Preserve accessible names, visible status cues and essential diagnostic context. View mode keeps the car free of markers and tap actions. One icon enables component interaction.
+
+## Iteration delivery
+
+- Complete each iteration with a focused Git commit and push it to the current tracking branch. This supersedes the earlier stage-only workflow. Follow any explicit instructions for the current task.
+- Review the diff, stage only relevant files, and run appropriate tests before committing. For UI changes, exercise the affected flow in the simulator and inspect the screenshots.
+- Review README.md each iteration. Update descriptions, setup steps and limitations when behavior changes. Refresh representative screenshots in docs/screenshots when visible flows change. Use simulated data and exclude private routes, VINs, credentials and personal files.
+- Verify the remote branch contains the commit. Report the commit ID, tests, evidence and any unresolved issues. If the push fails, preserve local commits and explain the blocker. Never force-push to bypass divergence.

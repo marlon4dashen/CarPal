@@ -3,7 +3,7 @@ import OSLog
 
 actor StandardOBDDiagnosticService: OBDCapabilityDiscovering, OBDSessionInitializing,
     VehicleIdentityReading, TroubleCodeReading, ReadinessReading, FreezeFrameReading,
-    LiveDataReading, Mode06Reading, DiagnosticProfileContextConfiguring, QuickScanReading {
+    LiveDataReading, Mode06Reading, DiagnosticProfileContextConfiguring {
     nonisolated private static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "CarPal",
         category: "OBDService"
@@ -367,132 +367,6 @@ actor StandardOBDDiagnosticService: OBDCapabilityDiscovering, OBDSessionInitiali
         ).report
     }
 
-    func readQuickScan(
-        context: QuickScanVehicleContext,
-        progress: @escaping @Sendable (QuickScanStage) async -> Void
-    ) async throws -> QuickScanEvidence {
-        do {
-            return try await scheduler.withExclusiveLease(named: "Quick Scan") { session in
-                try await self.collectQuickScan(context: context, progress: progress, in: session)
-            }
-        } catch is OBDTransportError {
-            throw QuickScanInterruption.connectionLost
-        }
-    }
-
-    private func collectQuickScan(
-        context: QuickScanVehicleContext,
-        progress: @escaping @Sendable (QuickScanStage) async -> Void,
-        in session: OBDCommandSession
-    ) async throws -> QuickScanEvidence {
-        await progress(.checkingVehicle)
-        let pids = try await readIfAvailable { try await self.discoverPIDs(in: session) } ?? []
-        let baseManifest = try await readIfAvailable {
-            try await self.readLiveDataManifest(pids: pids, profileID: nil, profileVersion: nil)
-        }
-        guard let speedSignal = baseManifest?.signals.first(where: { $0.id == "vehicleSpeed" }),
-              let initialSpeed = try await readIfAvailable({
-                  try await self.readLiveDataSample(for: speedSignal, in: session)
-              }), initialSpeed.value.isFinite, initialSpeed.value >= 0 else {
-            return QuickScanEvidence(limitations: ["Vehicle speed was unavailable. CarPal could not verify that the vehicle was parked."])
-        }
-        guard initialSpeed.value == 0 else { throw QuickScanInterruption.vehicleMoving }
-
-        let profile = try await verifyQuickScanVehicle(context, in: session)
-        var limitations = profile.limitations
-        let manifest = try await readIfAvailable {
-            try await self.readLiveDataManifest(pids: pids, profileID: profile.id, profileVersion: profile.version)
-        } ?? baseManifest
-
-        await progress(.checkingTroubleCodes)
-        let codes = try await readIfAvailable { try await self.readCodeEvidence(in: session) }
-        if let codes {
-            limitations.append(contentsOf: DiagnosticCodeState.allCases
-                .filter(codes.unreadableStates.contains)
-                .map { "The \($0.title.lowercased()) trouble-code response could not be read." })
-        }
-
-        await progress(.checkingReadiness)
-        let readiness = try await attemptRead { try await self.readReadiness(in: session) }
-        if case .unreadable = readiness { limitations.append("The emissions-readiness response could not be read.") }
-
-        await progress(.checkingFreezeFrame)
-        let freezeFrame = try await attemptRead { try await self.readFreezeFrame(in: session) }
-        if case .unreadable = freezeFrame { limitations.append("The freeze-frame response could not be read.") }
-
-        await progress(.checkingSelfTests)
-        let mode06 = try await attemptRead {
-            try await self.readMode06(in: session, profileID: profile.id, profileVersion: profile.version)
-        }
-        if case .unreadable = mode06 { limitations.append("The ECU self-test response could not be read.") }
-
-        await progress(.sampling)
-        var signals = [QuickScanSignal]()
-        let snapshotSignals = manifest?.signals.filter { Self.snapshotSignalIDs.contains($0.id) } ?? []
-        for signal in snapshotSignals where signal.id != speedSignal.id {
-            if let sample = try await readIfAvailable({ try await self.readLiveDataSample(for: signal, in: session) }),
-               sample.value.isFinite {
-                signals.append(Self.snapshotSignal(signal, sample: sample))
-            } else {
-                limitations.append("Could not read \(signal.name.lowercased()) during the snapshot.")
-            }
-        }
-
-        let finalSpeed = try await readIfAvailable { try await self.readLiveDataSample(for: speedSignal, in: session) }
-        if let finalSpeed, finalSpeed.value.isFinite, finalSpeed.value > 0 {
-            throw QuickScanInterruption.vehicleMoving
-        }
-        let stationary = finalSpeed?.value == 0
-        if let finalSpeed, stationary {
-            signals.append(Self.snapshotSignal(speedSignal, sample: finalSpeed))
-        } else {
-            limitations.append("CarPal could not verify vehicle speed at the end of the scan.")
-        }
-
-        let supportedIDs = Set(snapshotSignals.map(\.id))
-        if !Self.snapshotSignalIDs.isSubset(of: supportedIDs) {
-            limitations.append("The vehicle did not advertise every live signal in the Quick Scan snapshot.")
-        }
-        try Task.checkCancellation()
-        return QuickScanEvidence(
-            isStationaryVerified: stationary,
-            troubleCodes: codes?.report,
-            availableCodeStates: codes?.availableStates ?? [],
-            readiness: readiness.value,
-            freezeFrame: freezeFrame.value,
-            mode06: mode06.value,
-            signals: signals,
-            limitations: limitations
-        )
-    }
-
-    private func verifyQuickScanVehicle(
-        _ context: QuickScanVehicleContext, in session: OBDCommandSession
-    ) async throws -> (id: String?, version: String?, limitations: [String]) {
-        guard let savedVIN = context.savedVIN, !savedVIN.isEmpty else {
-            return (nil, nil, ["This saved vehicle has no VIN for comparison. Profile-specific interpretation was skipped."])
-        }
-
-        let mode09 = try await readIfAvailable { try await Self.discoverMode09PIDs(parser: self.parser, in: session) }
-        let liveVINs = try await readIfAvailable {
-            try await Self.readMode09Strings(
-                pid: 0x02, isSupported: mode09?.contains(0x02) == true, parser: self.parser, session: session
-            )
-        }?.filter(Self.isValidVIN) ?? []
-        guard !liveVINs.isEmpty else {
-            return (nil, nil, ["The connected vehicle did not provide a VIN for comparison. Profile-specific interpretation was skipped."])
-        }
-        guard liveVINs.allSatisfy({ $0.uppercased() == savedVIN.uppercased() }) else {
-            throw QuickScanInterruption.differentVehicle
-        }
-        guard let id = context.profileID, let version = context.profileVersion,
-              let registry = try? DiagnosticProfileRegistry.bundled.get(),
-              registry.containsEnabledProfile(id: id, version: version) else {
-            return (nil, nil, [])
-        }
-        return (id, version, [])
-    }
-
     private func readIfAvailable<Value>(_ read: () async throws -> Value) async throws -> Value? {
         try await attemptRead(read).value
     }
@@ -519,17 +393,6 @@ actor StandardOBDDiagnosticService: OBDCapabilityDiscovering, OBDSessionInitiali
         } catch is LocalDiagnosticCatalogError {
             return .unreadable
         }
-    }
-
-    nonisolated private static let snapshotSignalIDs: Set<String> = [
-        "engineRPM", "vehicleSpeed", "coolantTemperature", "engineLoad",
-        "throttlePosition", "shortTermFuelTrim", "longTermFuelTrim", "controlModuleVoltage"
-    ]
-
-    nonisolated private static func snapshotSignal(_ signal: LiveDataSignal, sample: LiveDataSample) -> QuickScanSignal {
-        QuickScanSignal(
-            id: signal.id, name: signal.name, value: sample.value, unit: signal.unit, precision: signal.precision
-        )
     }
 
     nonisolated private static func discoverMode09PIDs(

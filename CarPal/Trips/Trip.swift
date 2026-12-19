@@ -188,7 +188,7 @@ struct Trip: Codable, Identifiable {
             }
         }
         count += 1
-        // Screening observation only. Stationary Quick Assessment rules don't apply in motion.
+        // Screening observation only. Use running-engine observations for this check.
         guard let temperature = frame.values["coolantTemperature"], temperature >= 110,
               (frame.rpm ?? 0) > 0 else {
             highSince = nil
@@ -249,9 +249,9 @@ struct Trip: Codable, Identifiable {
         } else if let coolant = stats["coolantTemperature"] {
             insight = String(format: "Peak sampled coolant temperature was %.1f °C. Coverage was too limited to assess the full drive. Compare with the next trip.", coolant.peak)
         } else if let voltage = stats["controlModuleVoltage"] {
-            insight = String(format: "Module voltage ranged from %.1f to %.1f V. These samples cannot determine battery health. Run Quick Assessment while parked.", voltage.minimum, voltage.peak)
+            insight = String(format: "Module voltage ranged from %.1f to %.1f V. These samples cannot determine battery health.", voltage.minimum, voltage.peak)
         } else {
-            insight = "Too little evidence to assess the vehicle. Run Quick Assessment while parked."
+            insight = "Too little evidence to assess the vehicle. Check the adapter connection before your next drive."
         }
     }
 }

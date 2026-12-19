@@ -33,8 +33,12 @@ struct NX300VehicleExploreView: View {
     private var lowTire: TirePosition? {
         tireDemo ? TirePosition.allCases.first(where: { $0.isLow }) : nil
     }
-    let result: ScanResult?
-    let findings: [NX300VehicleRegion: [AssessmentFinding]]
+    let trip: Trip?
+    private var warnings: Set<NX300VehicleRegion> {
+        guard let trip else { return [] }
+        return Set(NX300VehicleRegion.allCases.filter { trip.assessment($0).warning })
+    }
+
     @State private var selectedRegion: NX300VehicleRegion?
     @State private var isModelLoading = true
     @State private var modelLoadError: String?
@@ -90,7 +94,7 @@ struct NX300VehicleExploreView: View {
                     .toolbar { Button("Done") { selectedRegion = nil } }
             }
                 .foregroundStyle(Color.primary)
-                .presentationDetents([region == .tires || findings[region] != nil ? .large : .medium, .large])
+                .presentationDetents([region == .tires || warnings.contains(region) ? .large : .medium, .large])
                 .presentationDragIndicator(.visible)
         }
     }
@@ -98,9 +102,9 @@ struct NX300VehicleExploreView: View {
     private var hint: String {
         if modelLoadError != nil { return "Use Systems to explore saved information." }
         if hoodOpen { return "Illustrative engine bay · Approximate positions only" }
-        let issues = NX300VehicleRegion.allCases.filter { findings[$0] != nil }.map(\.rawValue)
+        let issues = NX300VehicleRegion.allCases.filter { warnings.contains($0) }.map(\.rawValue)
         let cue = "Tap a component"
-        return issues.isEmpty ? cue : "Inspect " + issues.joined(separator: ", ") + " · " + cue
+        return issues.isEmpty ? cue : "Last drive · " + issues.joined(separator: ", ") + " · " + cue
     }
 
     private var scene: some View {
@@ -113,8 +117,8 @@ struct NX300VehicleExploreView: View {
                 InteractiveVehicle3DView(
                     hoodOpen: hoodOpen, isLoading: $isModelLoading, loadError: $modelLoadError,
                     resetToken: $cameraResetToken, selectedRegion: $selectedRegion,
-                    warningRegions: Set(findings.keys),
-                    urgentRegions: Set(findings.filter { $0.value.contains { $0.severity == .urgent } }.keys),
+                    warningRegions: warnings,
+                    urgentRegions: [],
                     interactive: interactive, lowTire: lowTire,
                     onTire: { position in
                         wheel = position
@@ -155,7 +159,7 @@ struct NX300VehicleExploreView: View {
                             }
                         }
                     } else {
-                    let warns = findings[region] != nil
+                    let warns = warnings.contains(region)
                     Button { selectedRegion = region } label: {
                         Label(region.rawValue + (warns ? " warning" : ""),
                               systemImage: warns ? "exclamationmark.triangle.fill" : region.symbol)
@@ -181,18 +185,10 @@ struct NX300VehicleExploreView: View {
         VStack(alignment: .leading, spacing: 18) {
             if region == .tires {
                 TirePanel(wheel: $wheel, demo: tireDemo, time: sampleTime)
-            } else if let result, let items = findings[region] {
-                Label(result.action.title, systemImage: "exclamationmark.triangle.fill")
-                    .font(.title3.bold()).foregroundStyle(.primary)
-                ForEach(items) { finding in
-                    Divider()
-                    Text(finding.title).font(.headline)
-                    Text(finding.detail).font(.body.weight(.medium))
-                    Text(finding.whyItMatters).foregroundStyle(.secondary)
-                }
-                DisclosureGroup("Technical details") {
-                    ForEach(items) { Text($0.technicalDetail).padding(.vertical, 5) }
-                }
+            } else if let trip {
+                Text((trip.simulated ? "Simulation · " : "") + "Last drive · " + trip.start.formatted())
+                    .font(.subheadline).foregroundStyle(.secondary)
+                SystemEvidence(trip: trip, item: trip.assessment(region))
             } else {
                 Label(region.summary, systemImage: region.symbol).font(.headline)
                 switch region {
@@ -206,35 +202,6 @@ struct NX300VehicleExploreView: View {
                     Text("Check monitor completion in Emissions Readiness. This view does not initiate an OBD scan.")
                 }
             }
-            if let result, region != .tires {
-                ForEach(readings(region, result)) { reading in
-                    LabeledContent(reading.title, value: reading.detail)
-                }
-                Divider()
-                Text("Saved \(result.quickAssessment == nil ? "scan" : "Quick Scan") · \(result.scannedAt.formatted())")
-                    .font(.subheadline.weight(.medium))
-                if let quick = result.quickAssessment {
-                    Text("Confidence · \(quick.confidence.rawValue)").font(.subheadline)
-                }
-                if !result.unavailableData.isEmpty {
-                    DisclosureGroup("Scan limitations") {
-                        ForEach(result.unavailableData.indices, id: \.self) { index in
-                            Text(result.unavailableData[index]).padding(.vertical, 5)
-                        }
-                    }
-                }
-            }
         }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func readings(_ region: NX300VehicleRegion, _ result: ScanResult) -> [QuickAssessmentEvidenceItem] {
-        (result.quickAssessment?.evidence ?? []).filter { item in
-            switch region {
-            case .electrical: item.id.hasSuffix("-controlModuleVoltage")
-            case .engine: item.id.hasSuffix("-engineRPM") || item.id.hasSuffix("-coolantTemperature")
-            case .emissions: item.id == "readiness"
-            case .tires: false
-            }
-        }
     }
 }

@@ -366,7 +366,6 @@ final class VehicleIntegration {
     let freezeFrameReader: any FreezeFrameReading
     let liveDataReader: any LiveDataReading
     let mode06Reader: any Mode06Reading
-    let quickScanReader: any QuickScanReading
     private let profileConfigurer: any DiagnosticProfileContextConfiguring
 
     init(
@@ -378,7 +377,6 @@ final class VehicleIntegration {
         freezeFrameReader: any FreezeFrameReading,
         liveDataReader: any LiveDataReading,
         mode06Reader: any Mode06Reading,
-        quickScanReader: any QuickScanReading,
         profileConfigurer: any DiagnosticProfileContextConfiguring
     ) {
         sessionManager = AdapterSessionManager(client: adapterClient, initializer: initializer)
@@ -388,7 +386,6 @@ final class VehicleIntegration {
         self.freezeFrameReader = freezeFrameReader
         self.liveDataReader = liveDataReader
         self.mode06Reader = mode06Reader
-        self.quickScanReader = quickScanReader
         self.profileConfigurer = profileConfigurer
     }
 
@@ -405,7 +402,6 @@ final class VehicleIntegration {
             freezeFrameReader: service,
             liveDataReader: service,
             mode06Reader: service,
-            quickScanReader: service,
             profileConfigurer: service
         )
     }
@@ -427,7 +423,6 @@ final class VehicleIntegration {
             freezeFrameReader: service,
             liveDataReader: service,
             mode06Reader: service,
-            quickScanReader: service,
             profileConfigurer: service
         )
     }

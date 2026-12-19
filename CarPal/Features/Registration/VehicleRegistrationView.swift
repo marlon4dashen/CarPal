@@ -269,9 +269,6 @@ struct VehicleRegistrationView: View {
                 }
             }
 
-            if !coordinator.needsCatalogSelection {
-                eligibilityCard
-            }
 
             Button("Confirm and save vehicle") {
                 Task { await coordinator.saveConfirmedVehicle() }
@@ -283,22 +280,6 @@ struct VehicleRegistrationView: View {
                 coordinator.changeVINOrYear()
             }
                 .buttonStyle(CarPalQuietButtonStyle())
-        }
-    }
-
-    private var eligibilityCard: some View {
-        CarPalCard {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Diagnostic compatibility")
-                    .font(.carPalSection)
-                compatibilityRow("Quick Scan", level: coordinator.eligibility?.quickScan)
-                compatibilityRow("Health Scan", level: coordinator.eligibility?.healthScan)
-                ForEach(coordinator.eligibility?.limitations ?? [], id: \.self) { limitation in
-                    Text(limitation)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
         }
     }
 
@@ -398,16 +379,6 @@ struct VehicleRegistrationView: View {
             }
             Spacer()
             CarPalStatusPill(title: source.label, systemImage: "checkmark.seal", tint: CarPalColor.petrol)
-        }
-    }
-
-    private func compatibilityRow(_ label: String, level: APISupportLevel?) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            Text(level?.label ?? "Checking")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(level == .supported ? CarPalColor.petrol : CarPalColor.warning)
         }
     }
 

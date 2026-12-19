@@ -63,7 +63,7 @@ struct EditVehicleView: View {
             Button("Unregister and clear data", role: .destructive, action: onUnregister)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This deletes the saved vehicle and its scan history. You will return to vehicle registration.")
+            Text("This deletes the saved vehicle and its trips and saved diagnostics. You will return to vehicle registration.")
         }
     }
 
@@ -122,7 +122,7 @@ struct EditVehicleView: View {
         CarPalCard {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Remove vehicle").font(.carPalSection)
-                Text("Clear this vehicle and its scan history from CarPal.")
+                Text("Clear this vehicle and its trips and saved diagnostics from CarPal.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Button("Unregister vehicle", role: .destructive) {

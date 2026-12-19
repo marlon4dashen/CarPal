@@ -38,9 +38,6 @@ struct ContentView: View {
 
         do {
             try store.load()
-            if let vehicle = store.vehicle {
-                try historyStore.load(vehicleID: vehicle.id)
-            }
             self.store = store
             self.historyStore = historyStore
         } catch {
@@ -59,13 +56,11 @@ private struct VehicleAppFlow: View {
     @AppStorage("automaticTrips") private var automatic = false
     private var simulated: Bool { DebugLaunchConfiguration.usesMockAdapter }
     private var blocked: Bool {
-        path.contains { [.scan, .liveData, .troubleCodes, .mode06, .freezeFrame, .readiness].contains($0) }
+        path.contains { [.liveData, .troubleCodes, .mode06, .freezeFrame, .readiness].contains($0) }
     }
 
     @State private var path: [VehicleAppRoute] = []
     @State private var showsSettings = false
-    // Demo observations belong only to scans completed in this Debug session.
-    @State private var tireDemoScans = Set<UUID>()
     private var tireDemo: Bool {
         DebugLaunchConfiguration.usesMockAdapter && DebugLaunchConfiguration.mockScenario == .lowTirePressure
     }
@@ -85,15 +80,13 @@ private struct VehicleAppFlow: View {
                         vehicle: vehicle.draft,
                         adapterState: adapterState,
                         tireDemo: tireDemo,
-                        tireDemoScans: tireDemoScans,
-                        result: historyStore.results.first { $0.vehicleID == vehicle.id },
-                        onReport: { path.append(.result($0)) },
-                        scanUnavailabilityReason: vehicle.scanUnavailabilityReason,
+                        vehicleID: vehicle.id,
+                        simulated: simulated,
+                        tripStatus: automatic ? monitor.status : "Automatic trips off",
+                        onReport: { path.append(.trip($0)) },
                         onCheckAdapter: checkAdapterConnection,
-                        onScan: startScan,
                         onEdit: { showsEditVehicle = true },
                         onTrips: { path.append(.trips) },
-                        onHistory: { path.append(.history) },
                         onTroubleCodes: { openDiagnosticTool(.troubleCodes) },
                         onReadiness: { openDiagnosticTool(.readiness) },
                         onFreezeFrame: { openDiagnosticTool(.freezeFrame) },
@@ -165,40 +158,6 @@ private struct VehicleAppFlow: View {
     @ViewBuilder
     private func destination(for route: VehicleAppRoute) -> some View {
         switch route {
-        case .scan:
-            if let vehicle = store.vehicle {
-                ScanProcessView(coordinator: QuickScanCoordinator(
-                    sessionManager: vehicleIntegration.sessionManager,
-                    reader: vehicleIntegration.quickScanReader,
-                    vehicleID: vehicle.id,
-                    simulated: simulated,
-                    context: QuickScanVehicleContext(
-                        savedVIN: vehicle.vin.nilIfEmpty,
-                        profileID: vehicle.diagnosticProfileID.nilIfEmpty,
-                        profileVersion: vehicle.diagnosticProfileVersion.nilIfEmpty
-                    )
-                )) { result in
-                    try historyStore.save(result)
-                    if tireDemo { tireDemoScans.insert(result.id) }
-                    path = [.result(result.id)]
-                }
-            } else {
-                ContentUnavailableView("Vehicle unavailable", systemImage: "car.fill")
-            }
-        case let .result(id):
-            if let result = historyStore.result(id: id) {
-                ScanResultView(
-                    result: result,
-                    simulatedTPMS: tireDemoScans.contains(result.id),
-                    onPrimaryAction: { handlePrimaryAction(for: result) },
-                    onHome: { path.removeAll() }
-                )
-            } else {
-                ContentUnavailableView(
-                    "Scan result unavailable",
-                    systemImage: "exclamationmark.triangle"
-                )
-            }
         case .trips:
             TripHistory(vehicle: store.vehicle?.id ?? TripMonitor.personalID, simulated: simulated, monitor: monitor) {
                 path.append(.trip($0))
@@ -210,10 +169,6 @@ private struct VehicleAppFlow: View {
                 TripReport(trip: trip, supportsModel: trip.hasOBD && (store.vehicle.map { NX300VehicleExploreView.supports($0.draft) } ?? false))
             } else {
                 ContentUnavailableView("Trip unavailable", systemImage: "road.lanes")
-            }
-        case .history:
-            ScanHistoryView(results: historyStore.results) { id in
-                path.append(.result(id))
             }
         case .troubleCodes:
             TroubleCodesView(reader: vehicleIntegration.troubleCodeReader)
@@ -238,17 +193,11 @@ private struct VehicleAppFlow: View {
             do {
                 try await vehicleIntegration.sessionManager.prepareConnection()
             } catch is CancellationError {
-                // A scan can take ownership of discovery without showing a stale failure.
+                // A diagnostic tool can take ownership of discovery without showing a stale failure.
             } catch {
                 // The observable adapter state already presents the actionable failure.
             }
         }
-    }
-
-    private func startScan() {
-        guard path.isEmpty, adapterState.isReadyForScan,
-              let vehicle = store.vehicle, vehicle.scanUnavailabilityReason == nil else { return }
-        path.append(.scan)
     }
 
     private func openDiagnosticTool(_ route: VehicleAppRoute) {
@@ -289,15 +238,6 @@ private struct VehicleAppFlow: View {
             return
         }
         await vehicleIntegration.configureDiagnosticProfile(id: id, version: version)
-    }
-
-    private func handlePrimaryAction(for result: ScanResult) {
-        if result.action == .scanAgain {
-            path.removeAll()
-            startScan()
-        } else {
-            path.removeAll()
-        }
     }
 
     private func unregisterVehicle() throws {
@@ -511,9 +451,6 @@ private struct AppearanceSettings: View {
 }
 
 private enum VehicleAppRoute: Hashable {
-    case scan
-    case result(UUID)
-    case history
     case trips
     case trip(UUID)
     case troubleCodes

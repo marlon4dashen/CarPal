@@ -1,18 +1,17 @@
+import SwiftData
 import SwiftUI
 
 struct VehicleHomeView: View {
     let vehicle: VehicleDraft
     let adapterState: AdapterConnectionState
     let tireDemo: Bool
-    let tireDemoScans: Set<UUID>
-    let result: ScanResult?
+    let vehicleID: UUID
+    let simulated: Bool
+    let tripStatus: String
     let onReport: (UUID) -> Void
-    var scanUnavailabilityReason: String? = nil
     let onCheckAdapter: () -> Void
-    let onScan: () -> Void
     let onEdit: () -> Void
     var onTrips: () -> Void = {}
-    let onHistory: () -> Void
     let onTroubleCodes: () -> Void
     let onReadiness: () -> Void
     let onFreezeFrame: () -> Void
@@ -29,8 +28,14 @@ struct VehicleHomeView: View {
         ScrollView {
             VStack(spacing: 12) {
                 identity.padding(.horizontal, 22)
-                NX300VehicleExploreView(vehicle: vehicle, tireDemo: tireDemo, result: result, findings: result?.garageFindings ?? [:])
-                assessmentPanel.padding(.horizontal, 20)
+                GarageTrips(vehicleID: vehicleID, simulated: simulated, vehicle: vehicle,
+                            tireDemo: tireDemo, status: tripStatus, open: onReport, history: onTrips)
+                if let title = adapter.actionTitle {
+                    Button(action: onCheckAdapter) {
+                        Label("Connect adapter", systemImage: "bolt.horizontal.circle")
+                    }.buttonStyle(GarageActionStyle(color: ice)).accessibilityLabel(title)
+                        .padding(.horizontal, 20)
+                }
             }
             .frame(maxWidth: 570)
             .padding(.vertical, 16)
@@ -96,81 +101,6 @@ struct VehicleHomeView: View {
             Text(adapter.title).font(.caption.weight(.medium))
         }.padding(.horizontal, 12).padding(.vertical, 9)
             .background(CarPalColor.ink.opacity(0.08), in: Capsule())
-    }
-
-    private var assessmentPanel: some View {
-        VStack(spacing: 16) {
-            Divider().overlay(CarPalColor.ink.opacity(0.2))
-            if let result {
-                Button { onReport(result.id) } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(tireDemo ? "Saved OBD scan" : (result.quickAssessment == nil ? "Saved scan" : "Saved Quick Scan"))
-                                Text(result.scannedAt, format: .relative(presentation: .named))
-                            }.font(.caption).foregroundStyle(CarPalColor.ink.opacity(0.74))
-                            if tireDemoScans.contains(result.id) {
-                                Label("Low tire pressure · Demo", systemImage: "tirepressure")
-                                    .font(.headline)
-                            }
-                            Label(tireDemo ? "OBD · " + result.displayStatus : result.displayStatus, systemImage: result.garageFindings.isEmpty
-                                  ? "waveform.path.ecg" : "exclamationmark.triangle.fill")
-                                .font(.title2.bold())
-                                .foregroundStyle(statusColor(result.status))
-                            if !tireDemoScans.contains(result.id) || result.action != .noImmediateAction {
-                                Text(result.action.title).font(.subheadline)
-                            }
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityHint("Open saved report")
-            } else {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("No scan yet").font(.title2.bold())
-                    Text(adapterState.isReadyForScan ? "Run a Quick Scan to see findings on your vehicle." : "Connect your adapter to run a Quick Scan.")
-                        .font(.subheadline).foregroundStyle(CarPalColor.ink.opacity(0.76))
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            if let reason = scanUnavailabilityReason {
-                Text(reason).font(.callout)
-            }
-            if !adapterState.isReadyForScan && (result != nil || adapterState != .notChecked) {
-                Text(adapter.detail).font(.subheadline).foregroundStyle(CarPalColor.ink.opacity(0.76))
-            }
-            if let title = adapter.actionTitle {
-                Button(action: onCheckAdapter) {
-                    Label("Connect adapter", systemImage: "bolt.horizontal.circle")
-                }.buttonStyle(GarageActionStyle(color: ice)).accessibilityLabel(title)
-            } else {
-                Button(action: onScan) {
-                    Label("Quick Scan", systemImage: "waveform.path.ecg")
-                }
-                .buttonStyle(GarageActionStyle(color: ice))
-                .disabled(!adapterState.isReadyForScan || scanUnavailabilityReason != nil)
-                .accessibilityIdentifier("quickScan.open")
-            }
-            HStack(spacing: 24) {
-                Button(action: onTrips) {
-                    Label("Trips", systemImage: "road.lanes")
-                        .font(.subheadline.weight(.medium)).frame(minHeight: 44)
-                }.accessibilityIdentifier("trips.open").buttonStyle(.plain)
-                Button(action: onHistory) {
-                    Label("Scan history", systemImage: "clock.arrow.circlepath")
-                        .font(.subheadline.weight(.medium)).frame(minHeight: 44)
-                }.accessibilityLabel("View scan history").buttonStyle(.plain)
-            }
-        }
-    }
-
-    private func statusColor(_ status: AssessmentStatus) -> Color {
-        switch status {
-        case .urgentWarning: CarPalColor.danger
-        case .attentionRecommended, .serviceSoon: CarPalColor.warning
-        case .partial, .unableToAssess: CarPalColor.ink
-        case .excellent, .good: ice
-        }
     }
 
     private var diagnosticTools: some View {
@@ -278,5 +208,62 @@ private struct GarageActionStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(color, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+    }
+}
+
+private struct GarageTrips: View {
+    @Query private var records: [TripRecord]
+    let vehicle: VehicleDraft
+    let tireDemo: Bool
+    let status: String
+    let open: (UUID) -> Void
+    let history: () -> Void
+
+    init(vehicleID: UUID, simulated: Bool, vehicle: VehicleDraft, tireDemo: Bool,
+         status: String, open: @escaping (UUID) -> Void, history: @escaping () -> Void) {
+        self.vehicle = vehicle
+        self.tireDemo = tireDemo
+        self.status = status
+        self.open = open
+        self.history = history
+        var query = FetchDescriptor<TripRecord>(predicate: #Predicate {
+            $0.vehicleID == vehicleID && $0.simulated == simulated && $0.finished
+        }, sortBy: [SortDescriptor(\TripRecord.start, order: .reverse)])
+        query.fetchLimit = 1
+        _records = Query(query)
+    }
+
+    var body: some View {
+        let trip = records.first?.trip
+        NX300VehicleExploreView(vehicle: vehicle, tireDemo: tireDemo, trip: trip)
+        VStack(spacing: 12) {
+            Button(action: history) {
+                HStack {
+                    Label("Trip History", systemImage: "road.lanes").font(.headline)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                }.frame(minHeight: 44).contentShape(Rectangle())
+            }.accessibilityIdentifier("trips.open")
+            if let trip {
+                let brief = trip.brief
+                Divider()
+                Button { open(trip.id) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text((trip.simulated ? "Simulation · " : "") + "Last drive · " + trip.start.formatted())
+                                .font(.caption).foregroundStyle(.secondary)
+                            Label(brief.title, systemImage: brief.attention ? "exclamationmark.triangle.fill" : "waveform.path.ecg")
+                                .font(.headline).foregroundStyle(brief.attention ? CarPalColor.warning : CarPalColor.accent)
+                            Text(trip.detail).font(.subheadline)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                    }.contentShape(Rectangle())
+                }.accessibilityIdentifier("trip.latest")
+            }
+            Text(status).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }.buttonStyle(.plain).padding(16)
+            .background(CarPalColor.surface, in: RoundedRectangle(cornerRadius: 22))
+            .padding(.horizontal, 20)
     }
 }

@@ -3,30 +3,16 @@ import XCTest
 
 final class NX300Vehicle3DJourneyTests: XCTestCase {
     @MainActor
-    func testWarmUpSnapshot() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        _ = launchGarage(app, scenario: "warmUp")
-        scan(app, expecting: "Partial scan", returnToGarage: false)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "No confirmed fault codes")).firstMatch.exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "52")).firstMatch.exists)
-        attach("warm-up-snapshot")
-        tap(app.buttons["Export Quick Scan diagnostics"], in: app)
-        let filename = app.textFields["DOCPicker.filenameTextField"]
-        XCTAssertTrue(filename.waitForExistence(timeout: 10))
-        XCTAssertEqual(filename.value as? String, "CarPal-quick-scan")
-        attach("quick-scan-export")
-        app.buttons["Save"].tap()
-        if app.buttons["Keep Both"].waitForExistence(timeout: 2) { app.buttons["Keep Both"].tap() }
-        XCTAssertTrue(filename.waitForNonExistence(timeout: 10))
-        XCTAssertFalse(app.alerts["Unable to export diagnostics"].exists)
-        XCTAssertTrue(app.navigationBars["Quick Assessment"].waitForExistence(timeout: 5))
-    }
-
-    @MainActor
     func testTripReport() {
         let app = XCUIApplication()
         _ = launchGarage(app, scenario: "healthy", trip: true)
+        XCTAssertFalse(app.buttons["quickScan.open"].exists)
+        XCTAssertFalse(app.buttons["View scan history"].exists)
+        XCTAssertTrue(app.buttons["trip.latest"].waitForExistence(timeout: 8))
+        attach("garage")
+        tap(app.buttons["trip.latest"], in: app)
+        XCTAssertTrue(app.navigationBars["Trip Health Report"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
         tap(app.buttons["trips.open"], in: app)
         let row = app.buttons.matching(identifier: "trip.row").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
@@ -63,57 +49,6 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         row.tap()
         XCTAssertTrue(app.navigationBars["Trip Health Report"].waitForExistence(timeout: 5))
-    }
-
-    @MainActor
-    func testSavedWarningAndReplacementScan() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        let scene = launchGarage(app, scenario: "serviceSoon")
-        attach("01-garage")
-        XCTAssertTrue(app.buttons["Settings"].exists)
-        if app.buttons["Check"].exists {
-            XCTAssertFalse(app.buttons["quickScan.open"].exists)
-            app.buttons["Advanced Tools"].tap()
-            let troubleCodes = button("Trouble Codes", in: app)
-            XCTAssertTrue(troubleCodes.waitForExistence(timeout: 4))
-            XCTAssertFalse(troubleCodes.isEnabled)
-            attach("02-tools-offline")
-            app.buttons["Done"].tap()
-        }
-
-        scan(app, expecting: "Service soon")
-        app.buttons["Interactive"].tap()
-        attach("03-engine-warning")
-        scene.coordinate(withNormalizedOffset: CGVector(dx: 0.26, dy: 0.50)).tap()
-        let confirmed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "P0171")).firstMatch
-        XCTAssertTrue(confirmed.waitForExistence(timeout: 4), "Tap the visible 3D marker to inspect its finding")
-        attach("04-engine-detail")
-        XCTAssertTrue(app.staticTexts["Book a diagnostic inspection"].exists)
-        app.buttons["Done"].tap()
-        openSystem("Engine", in: app)
-        XCTAssertTrue(confirmed.waitForExistence(timeout: 4))
-        app.buttons["Done"].tap()
-        app.buttons["Advanced Tools"].tap()
-        for tool in ["Trouble Codes", "Freeze Frame", "Emissions Readiness", "Live Data", "ECU Self-Tests"] {
-            let entry = button(tool, in: app)
-            XCTAssertTrue(entry.waitForExistence(timeout: 4))
-            XCTAssertTrue(entry.isEnabled)
-        }
-        attach("05-tools-ready")
-        button("Trouble Codes", in: app).tap()
-        XCTAssertTrue(app.navigationBars["Trouble Codes"].waitForExistence(timeout: 8))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Garage"].waitForExistence(timeout: 5))
-
-        app.terminate()
-        _ = launchGarage(app, scenario: "healthy")
-        XCTAssertTrue(app.staticTexts["Service soon"].exists)
-        scan(app, expecting: "No issue detected")
-        attach("06-healthy")
-        XCTAssertTrue(app.staticTexts["No issue detected"].exists)
-        tap(app.buttons["View scan history"], in: app)
-        XCTAssertTrue(app.navigationBars["Scan History"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -158,22 +93,6 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Loading vehicle model"].waitForNonExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["3D model unavailable"].exists)
         return scene
-    }
-
-    @MainActor
-    private func scan(_ app: XCUIApplication, expecting status: String, returnToGarage: Bool = true) {
-        if app.buttons["Check"].exists { app.buttons["Check"].tap() }
-        let scan = app.buttons["quickScan.open"]
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: scan)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
-        tap(scan, in: app)
-        tap(app.buttons["quickScan.confirmStart"], in: app)
-        let result = app.staticTexts["quickAssessment.status"]
-        XCTAssertTrue(result.waitForExistence(timeout: 30))
-        XCTAssertEqual(result.label, status)
-        guard returnToGarage else { return }
-        app.navigationBars["Quick Assessment"].buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Garage"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -238,12 +157,6 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         app.buttons["Interactive"].tap()
         XCTAssertFalse(app.buttons["Reset view"].exists)
         if app.buttons["Check"].exists { app.buttons["Check"].tap() }
-        let scan = app.buttons["quickScan.open"]
-        XCTAssertTrue(scan.wait(for: \.isEnabled, toEqual: true, timeout: 15))
-        tap(scan, in: app)
-        tap(app.buttons["quickScan.confirmStart"], in: app)
-        XCTAssertTrue(app.staticTexts["TPMS demo · Simulated readings"].waitForExistence(timeout: 30))
-        attach("tpms-quick-scan")
         app.terminate()
         _ = launchGarage(app, scenario: "healthy")
         app.buttons["Interactive"].tap()

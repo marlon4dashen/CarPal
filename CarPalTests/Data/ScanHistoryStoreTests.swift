@@ -5,34 +5,6 @@ import Testing
 
 @MainActor
 struct ScanHistoryStoreTests {
-    @Test func exportSavedWarmUpWithoutIdentifiers() throws {
-        let details = QuickAssessmentDetails(policyVersion: "1.0.0", context: .warmUp, confidence: .low, evidence: [
-            .init(id: "stationary", title: "", detail: "The vehicle reported zero speed at the recorded checks."),
-            .init(id: "signal-0-coolantTemperature", title: "", detail: "54 °C"),
-            .init(id: "signal-1-engineRPM", title: "", detail: "856 rpm"),
-            .init(id: "signal-2-controlModuleVoltage", title: "", detail: "13.85 V"),
-            .init(id: "signal-3-shortTermFuelTrim", title: "", detail: "-1.6 %"),
-            .init(id: "signal-4-vehicleSpeed", title: "", detail: "0 km/h"),
-            .init(id: "codes-confirmed", title: "", detail: "None reported."),
-            .init(id: "codes-pending", title: "", detail: "P0171, P0300"),
-            .init(id: "readiness", title: "", detail: "MIL command off. Confirmed code count 0. Ready monitors 5 of 5 reported."),
-            .init(id: "signal-5-engineLoad", title: "", detail: "JTJYARBZ0L2000001"),
-            .init(id: "private", title: "", detail: "JTJYARBZ0L2000001")
-        ])
-        let result = makeResult(vehicleID: UUID(), scannedAt: .now, quickAssessment: details)
-        let entity = try ScanHistoryEntity(result: result)
-        let saved = try #require(entity.result)
-        let report = QuickScanDiagnostics(saved)
-        #expect(report.policy == "1.0.0" && report.source == "unknown")
-        #expect(report.checkEngineLightOn == false && report.readyMonitors == 5 && report.reportedMonitors == 5)
-        #expect(report.stationaryVerified == true && report.readings.count == 5)
-        #expect(report.faultCodes["confirmed"] == [] && report.faultCodes["permanent"] == nil)
-        #expect(report.faultCodes["pending"] == ["P0171", "P0300"])
-        let json = String(decoding: try report.data(), as: UTF8.self)
-        #expect(!json.contains("JTJYARBZ0L2000001") && !json.contains(saved.vehicleID.uuidString))
-        #expect(!json.contains(saved.id.uuidString) && !json.contains("scannedAt"))
-    }
-
     @Test
     func saveAndLoadPreserveStoredDecisionAndFindings() throws {
         let container = try makeContainer()
