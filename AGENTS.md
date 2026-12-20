@@ -13,3 +13,10 @@ full-screen simulator evidence for each and record per-page findings. Check
 layout balance across the entire viewport, including unused space below the
 last control. Address findings and repeat review on changed screens. Identify
 any unverified pages explicitly and keep their review open.
+
+## App messages
+
+Use `$convert-to-user-friendly-messages` when writing or changing user-facing
+copy. Have the UX Designer check the wording against the original evidence
+and the available space. If the skill is unavailable, follow the plain-language
+guidance in the project UX role. Keep developer diagnostics unchanged.

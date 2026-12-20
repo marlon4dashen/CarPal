@@ -90,3 +90,14 @@ coverage, acceptance criteria, unresolved product decisions, and Architect
 review status. The PM accepts product intent; the Architect signs off
 feasibility; Delivery records readiness. UX approval alone never authorizes
 implementation or release.
+
+## Plain-language copy review
+
+Apply `$convert-to-user-friendly-messages` to new or revised app messages,
+including notifications, permission explanations and accessibility labels.
+Read the result from the perspective of a driver with no mechanical training.
+Check what happened, what it means for this drive and whether the driver needs
+to act. Keep codes and optional measurements in detail views. Preserve urgency,
+uncertainty, units, time, placeholders and the distinction between recorded
+and live conditions. A missing reading cannot establish a healthy system.
+A low temperature reading says nothing about the amount of fluid in the car.
