@@ -106,7 +106,7 @@ struct TripReport: View {
     }
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var chart = "coolantTemperature"
-    private let labels = ["engineFuelRate": "Fuel use · L/h", "coolantTemperature": "Coolant · °C", "vehicleSpeed": "Speed · km/h",
+    private let labels = ["massAirFlow": "Air flow · g/s", "engineFuelRate": "Fuel use · L/h", "coolantTemperature": "Coolant · °C", "vehicleSpeed": "Speed · km/h",
                           "engineRPM": "Engine · rpm", "controlModuleVoltage": "Module · V",
                           "engineLoad": "Engine load · %", "shortTermFuelTrim": "Short trim · %",
                           "longTermFuelTrim": "Long trim · %", "throttlePosition": "Throttle · %"]
@@ -133,72 +133,167 @@ struct TripReport: View {
                     }.pickerStyle(.menu).accessibilityIdentifier("trip.travelMode")
                     if tagError { Text("Couldn’t save travel mode. Try again.") }
                 }
-                DriverBrief(trip: trip)
-                if trip.hasOBD {
-                    FuelCard(summary: FuelSummary(trip: trip), vehicle: trip.vehicleID, simulated: trip.simulated)
-                }
-                if let points = trip.route, points.count >= 2 {
-                    TripRouteMap(points: points)
-                } else {
-                    CarPalCard {
-                        Label("Route unavailable", systemImage: "map").font(.headline)
-                        Text(trip.missingRouteMessage).font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-                if trip.hasOBD {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
-                        ForEach(regions) { region in
-                            NavigationLink {
-                                TripInspection(trip: trip, supportsModel: supportsModel, selected: region)
-                            } label: {
-                                SystemTile(item: trip.assessment(region))
-                            }.buttonStyle(.plain).accessibilityIdentifier("trip." + region.rawValue)
-                        }
-                    }
-                }
-                HStack {
-                    speed(trip.usesGPS ? "GPS average" : "OBD average", trip.average)
-                    speed(trip.usesGPS ? "GPS peak" : "OBD peak", trip.usesGPS ? trip.phone?.peak : trip.stats["vehicleSpeed"]?.peak)
-                }
-                if trip.hasOBD {
-                    DisclosureGroup("Sensor details") {
-                        if selectedRole != .passenger && selectedRole != .transit && trip.vehicleID != TripMonitor.personalID {
-                            DriveComparisonView(trip: comparisonTrip).id(trip.id)
-                        }
-                        Text(trip.coverageSummary).font(.caption)
-                        if !trip.observations.isEmpty {
-                            CarPalCard {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    ForEach(trip.observations, id: \.self) { Text($0).font(.caption.monospacedDigit()) }
-                                }
-                            }
-                        }
-                        if !trip.stats.isEmpty {
-                            CarPalCard {
-                                Picker("Sensor", selection: $chart) {
-                                    ForEach(trip.stats.keys.sorted(), id: \.self) { key in
-                                        Text(labels[key] ?? key).tag(key)
-                                    }
-                                }
-                                Chart(trip.frames, id: \.time) { frame in
-                                    if let value = frame.values[chart] {
-                                        PointMark(x: .value("Time", frame.time), y: .value("Reading", value))
-                                            .foregroundStyle(CarPalColor.accent)
-                                    }
-                                }.frame(height: 155)
-                            }.onAppear {
-                                if trip.stats[chart] == nil { chart = trip.stats.keys.sorted().first ?? "vehicleSpeed" }
-                            }
-                        }
-                    }
-                    if !trip.events.isEmpty { Text("Detected events").font(.headline) }
-                    ForEach(trip.events) { event in
-                        CarPalCard { TripEvidence(event: event) }
+                Text(page.rawValue).font(.title2.bold())
+                switch page {
+                case .habits:
+                    habits
+                case .health:
+                    DriverBrief(trip: comparisonTrip)
+                    systems
+                case .efficiency:
+                    if trip.hasOBD {
+                        FuelCard(summary: FuelSummary(trip: comparisonTrip), vehicle: trip.vehicleID, simulated: trip.simulated)
+                    } else {
+                        Text(trip.tripLine(distance: true))
+                        Text("Your phone recorded this trip. Fuel use needs readings from the car.")
                     }
                 }
                 TripDebugExport(trip: trip)
             }.padding()
-        }.background(CarPalCanvas()).navigationTitle("Trip Health Report").navigationBarTitleDisplayMode(.inline)
+        }.id(page)
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .background(CarPalCanvas()).navigationTitle("Trip report").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private enum Page: String, CaseIterable {
+        case habits = "Driving habits", health = "Vehicle health", efficiency = "Ownership efficiency"
+        var label: String {
+            switch self {
+            case .habits: "Habits"
+            case .health: "Health"
+            case .efficiency: "Efficiency"
+            }
+        }
+        var icon: String {
+            switch self {
+            case .habits: "steeringwheel"
+            case .health: "heart.text.square"
+            case .efficiency: "fuelpump"
+            }
+        }
+    }
+    @State private var page = Page.habits
+
+    private var footer: some View {
+        HStack(spacing: 4) {
+            ForEach(Page.allCases, id: \.self) { item in
+                let warning = item == .health && !trip.events.isEmpty
+                Button { page = item } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: item.icon).font(.title3)
+                            .overlay(alignment: .topTrailing) {
+                                if warning { Circle().fill(CarPalColor.warning).frame(width: 9, height: 9).offset(x: 6) }
+                            }
+                        Text(item.label).font(.caption.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .foregroundStyle(page == item ? CarPalColor.accent : Color.primary)
+                    .background(page == item ? CarPalColor.accent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 14))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                .accessibilityLabel(item.rawValue + (warning ? ", warning" : ""))
+                .accessibilityIdentifier("report." + item.label)
+                .accessibilityAddTraits(page == item ? .isSelected : [])
+            }
+        }.padding(8).background(.regularMaterial)
+    }
+
+    @ViewBuilder private var habits: some View {
+        let driver = selectedRole == .driver
+        let events = driver ? trip.habits?.events ?? [] : []
+        Text(comparisonTrip.tripLine(distance: true)).font(.subheadline.bold())
+        if let points = trip.route, points.count >= 2 {
+            TripRouteMap(points: points, events: events)
+        } else {
+            CarPalCard {
+                Label("Route unavailable", systemImage: "map").font(.headline)
+                Text(trip.missingRouteMessage).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        if !driver {
+            Text(selectedRole == .unknown ? "If you drove, choose Driver above to see your driving habits." : "This trip doesn’t count toward your driving habits.")
+        } else if let data = trip.habits, data.seconds > 0 {
+            CarPalCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(DrivingHabits.Kind.allCases, id: \.self) { kind in
+                        HStack {
+                            Label(kind.rawValue, systemImage: kind.icon)
+                            Spacer()
+                            Text(kind == .stop && !data.hasRPM ? "—" : "\(events.filter { $0.kind == kind }.count)").bold()
+                        }
+                    }
+                    Text("Based on \(Int(data.seconds)) seconds of closely spaced speed readings. Long stops include traffic with the engine running for at least two minutes.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if !events.isEmpty {
+                        DisclosureGroup("When it happened") {
+                            ForEach(events) { event in
+                                HStack {
+                                    Text(event.kind.rawValue)
+                                    Spacer()
+                                    Text(event.time, style: .time)
+                                }.font(.subheadline).padding(.top, 6)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Text("This trip doesn’t have enough detail to count driving events.")
+        }
+        HStack {
+            speed(trip.usesGPS ? "GPS average" : "Average speed", trip.average)
+            speed(trip.usesGPS ? "GPS peak" : "Peak speed", trip.usesGPS ? trip.phone?.peak : trip.stats["vehicleSpeed"]?.peak)
+        }
+    }
+
+    @ViewBuilder private var systems: some View {
+        if trip.hasOBD {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
+                ForEach(regions) { region in
+                    NavigationLink {
+                        TripInspection(trip: trip, supportsModel: supportsModel, selected: region)
+                    } label: {
+                        SystemTile(item: trip.assessment(region))
+                    }.buttonStyle(.plain).accessibilityIdentifier("trip." + region.rawValue)
+                }
+            }
+        }
+        if trip.hasOBD {
+            DisclosureGroup("Sensor details") {
+                if selectedRole != .passenger && selectedRole != .transit && trip.vehicleID != TripMonitor.personalID {
+                    DriveComparisonView(trip: comparisonTrip).id(trip.id)
+                }
+                Text(trip.coverageSummary).font(.caption)
+                if !trip.observations.isEmpty {
+                    CarPalCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(trip.observations, id: \.self) { Text($0).font(.caption.monospacedDigit()) }
+                        }
+                    }
+                }
+                if !trip.stats.isEmpty {
+                    CarPalCard {
+                        Picker("Sensor", selection: $chart) {
+                            ForEach(trip.stats.keys.sorted(), id: \.self) { key in
+                                Text(labels[key] ?? key).tag(key)
+                            }
+                        }
+                        Chart(trip.frames, id: \.time) { frame in
+                            if let value = frame.values[chart] {
+                                PointMark(x: .value("Time", frame.time), y: .value("Reading", value))
+                                    .foregroundStyle(CarPalColor.accent)
+                            }
+                        }.frame(height: 155)
+                    }.onAppear {
+                        if trip.stats[chart] == nil { chart = trip.stats.keys.sorted().first ?? "vehicleSpeed" }
+                    }
+                }
+            }
+            if !trip.events.isEmpty { Text("Detected events").font(.headline) }
+            ForEach(trip.events) { event in
+                CarPalCard { TripEvidence(event: event) }
+            }
+        }
     }
 
     private func speed(_ title: String, _ value: Double?) -> some View {

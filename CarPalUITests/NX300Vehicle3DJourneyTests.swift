@@ -62,7 +62,7 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory",
                                    "-appearance.theme", full ? "dark" : "light"]
-            if full { app.launchArguments.append("-simulateInsights") }
+            if full { app.launchArguments += ["-simulateInsights", "-simulateHabits"] }
             app.launch()
             registerIfNeeded(app)
             app.buttons["garage.actions"].tap()
@@ -86,7 +86,7 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
             }
             app.navigationBars.buttons.firstMatch.tap()
             app.buttons["trip.latest"].tap()
-            XCTAssertTrue(app.navigationBars["Trip Health Report"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
             attach(full ? "weekly-trip" : "empty-trip")
             let mode = app.buttons["trip.travelMode"]
             XCTAssertTrue(mode.waitForExistence(timeout: 4))
@@ -94,7 +94,25 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
             attach(full ? "role-menu" : "light-role-menu")
             app.buttons["Driver"].tap()
             XCTAssertTrue(app.buttons["Driver"].waitForNonExistence(timeout: 4))
+            if full { XCTAssertTrue(app.staticTexts["2 of 2 events matched to nearby GPS readings"].waitForExistence(timeout: 4)) }
             attach(full ? "role-driver" : "light-role-driver")
+            if full {
+                let chip = app.buttons.matching(identifier: "trip.focusEvent").firstMatch
+                if !chip.isHittable {
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.75)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 0.2)
+                }
+                chip.tap()
+                XCTAssertTrue(app.buttons["Fit route"].waitForExistence(timeout: 4))
+                attach("focus")
+                app.buttons["Fit route"].tap()
+                XCTAssertTrue(app.buttons["Fit route"].waitForNonExistence(timeout: 4))
+                attach("restored")
+                app.navigationBars.buttons.firstMatch.tap()
+                entry.tap()
+                XCTAssertTrue(app.staticTexts["Total events"].waitForExistence(timeout: 6))
+                XCTAssertTrue(app.staticTexts["2"].exists)
+                attach("weekly-tagged")
+            }
             app.terminate()
         }
     }
@@ -144,7 +162,8 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         attach("week-details")
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["trip.latest"].tap()
-        XCTAssertTrue(app.navigationBars["Trip Health Report"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
+        app.buttons["report.Efficiency"].tap()
         attach("fuel-trip")
         let details = button("Fuel details", in: app)
         if !details.isHittable { app.swipeUp() }
@@ -176,6 +195,7 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         latest.tap()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.86))
         let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.34))
+        app.buttons["report.Health"].tap()
         let sensors = button("Sensor details", in: app)
         for _ in 0..<6 {
             if sensors.isHittable { break }
@@ -224,7 +244,7 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         attach("trip-history")
         row.tap()
-        XCTAssertTrue(app.navigationBars["Trip Health Report"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Trip route"].waitForExistence(timeout: 5))
         attach("trip-report")
         let map = app.descendants(matching: .any)["trip.routeMap"]
@@ -236,6 +256,10 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         attach("trip-pan")
         fit.tap()
         XCTAssertTrue(fit.waitForNonExistence(timeout: 4))
+        app.buttons["report.Efficiency"].tap()
+        attach("efficiency-empty")
+        app.buttons["report.Health"].tap()
+        attach("health")
         // Scroll outside the map, which owns camera gestures.
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.85))
         let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.35))
@@ -258,7 +282,7 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         let older = app.buttons.matching(identifier: "trip.row").firstMatch
         XCTAssertTrue(older.waitForExistence(timeout: 5))
         older.tap()
-        XCTAssertTrue(app.navigationBars["Trip Health Report"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Trip History"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()

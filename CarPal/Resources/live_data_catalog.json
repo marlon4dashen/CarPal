@@ -10,6 +10,7 @@
     {"id":"vehicleSpeed","pid":"0D","name":"Vehicle speed","unit":"km/h","byte_count":1,"transform":{"kind":"unsigned_8","scale":1,"offset":0},"precision":0,"poll_interval_ms":500,"profile_ids":[]},
     {"id":"throttlePosition","pid":"11","name":"Throttle position","unit":"%","byte_count":1,"transform":{"kind":"unsigned_8","scale":0.39215686274509803,"offset":0},"precision":1,"poll_interval_ms":500,"profile_ids":[]},
     {"id":"controlModuleVoltage","pid":"42","name":"Control-module voltage","unit":"V","byte_count":2,"transform":{"kind":"unsigned_16_be","scale":0.001,"offset":0},"precision":2,"poll_interval_ms":1000,"profile_ids":[]},
+    {"id":"massAirFlow","pid":"10","name":"Air flow","unit":"g/s","byte_count":2,"transform":{"kind":"unsigned_16_be","scale":0.01,"offset":0},"precision":2,"poll_interval_ms":1000,"profile_ids":[]},
     {"id":"engineFuelRate","pid":"5E","name":"Engine fuel rate","unit":"L/h","byte_count":2,"transform":{"kind":"unsigned_16_be","scale":0.05,"offset":0},"precision":2,"poll_interval_ms":1000,"profile_ids":[]}
   ]
 }

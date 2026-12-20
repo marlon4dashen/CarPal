@@ -248,7 +248,7 @@ final class TripMonitor {
     private static let units = [
         "vehicleSpeed": "km/h", "engineRPM": "rpm", "coolantTemperature": "°C",
         "controlModuleVoltage": "V", "engineLoad": "%", "shortTermFuelTrim": "%",
-        "longTermFuelTrim": "%", "throttlePosition": "%", "engineFuelRate": "L/h"
+        "longTermFuelTrim": "%", "throttlePosition": "%", "engineFuelRate": "L/h", "massAirFlow": "g/s"
     ]
     private var session = TripSession()
     private var checkpoint = Date.distantPast
@@ -469,7 +469,8 @@ final class TripMonitor {
                 var rotationWidth: Int?
                 // Capture movement before slow auxiliary reads. Rotate secondary PIDs within a short budget.
                 if monitoring || (values["vehicleSpeed"] ?? 0) > 0 {
-                    let core = ["engineRPM", "coolantTemperature", "engineFuelRate"]
+                    let fuelSignal = signals.contains { $0.id == "engineFuelRate" } ? "engineFuelRate" : "massAirFlow"
+                    let core = ["engineRPM", "coolantTemperature", fuelSignal]
                     let extras = signals.filter { !core.contains($0.id) && $0.id != speed.id }
                     var sweep = signals.filter { core.contains($0.id) && $0.id != speed.id }
                     if !extras.isEmpty {
@@ -498,6 +499,7 @@ final class TripMonitor {
                 pending = session.receive(frame, vehicle: id, name: name, simulated: simulated,
                                           combustion: combustion, background: background)
                 if !simulated, session.active?.vehicleID == id {
+                    session.active?.diagnostics?.airflowAdvertised = signals.contains { $0.id == "massAirFlow" }
                     session.active?.diagnostics?.fuelRateAdvertised = signals.contains { $0.id == "engineFuelRate" }
                 }
                 updateGPS()
@@ -611,6 +613,7 @@ final class TripMonitor {
                 "controlModuleVoltage": baseline ? 14.1 : (i.isMultiple(of: 2) ? 13.7 : 13.8),
                 "coolantTemperature": baseline ? 80 : ((12...16).contains(i) ? 113 : Double(75 + i))]
             let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-simulateHabits") && i == 8 { readings["vehicleSpeed"] = 90 }
             if arguments.contains("-simulateFuel") && !(arguments.contains("-fuelGap") && (8...11).contains(i)) {
                 readings["engineFuelRate"] = moving ? 4.8 : 0
             }

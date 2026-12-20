@@ -2,6 +2,14 @@
 
 CarPal is an iPhone app that turns drives into plain-language vehicle health reports. Review the latest drive in Trip History, follow the recorded route, and explore what the car reported through an interactive 3D model.
 
+Open **Trip History** and choose a report. **Habits** maps recorded speed changes and long stops when you select Driver. **Health** shows car warnings and 3D inspection. **Efficiency** shows distance and available fuel estimates. Driving insights compares confirmed driver events through the same time last week. Counts only cover observed intervals on newly recorded drives.
+
+<p align="center">
+  <img src="docs/screenshots/habits-map.png" width="30%" alt="Simulated driving events">
+  <img src="docs/screenshots/habits-focus.png" width="30%" alt="Focus on one event">
+  <img src="docs/screenshots/habits-week.png" width="30%" alt="Weekly event counts">
+</p>
+
 <p align="center">
   <img src="docs/screenshots/garage.png" width="30%" alt="Garage with the 3D NX 300 and monitoring readiness">
   <img src="docs/screenshots/trip-report.png" width="30%" alt="Simulated trip with an engine temperature warning and route">
@@ -58,7 +66,7 @@ For a temporary Debug preview use `-useMockAdapter -simulateTrip -simulateInsigh
 
 ## Comparing drives
 
-In **Trip History**, open a vehicle report and expand **Sensor details → Compare drives** below the speed cards. Choose the preceding 7, 30, 90 or 365 days. An old report uses the date of that drive. The feature reads saved data locally and leaves live warnings unchanged.
+In **Trip History**, open a vehicle report and select **Health → Sensor details → Compare drives**. Choose the preceding 7, 30, 90 or 365 days. An old report uses the date of that drive. The feature reads saved data locally and leaves live warnings unchanged.
 
 CarPal compares moving, warm-engine readings in the same speed range. Coolant temperature, running voltage, engine load and short- and long-term fuel adjustments qualify separately. Each metric needs at least three earlier comparable drives. Each drive contributes one median, so a long drive cannot dominate the comparison. Passenger, transit and phone-only trips are excluded. A change from usual is descriptive and cannot establish a fault. [Comparison rules](documents/Impl/M2.md)
 

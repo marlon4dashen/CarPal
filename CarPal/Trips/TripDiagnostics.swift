@@ -18,6 +18,7 @@ struct TripDiagnostics: Codable {
     var phoneDetection = false
     var routeEnabled = false
     var fuelRateAdvertised: Bool?
+    var airflowAdvertised: Bool?
     var adapterGaps = 0
     // Optional for reports created before background sweep counters were added.
     var firstOBDSecond: Int?

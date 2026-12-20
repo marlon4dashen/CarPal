@@ -6,6 +6,8 @@ struct DrivingInsightsView: View {
     let simulated: Bool
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
+    @State private var thisWeek = HabitWeek()
+    @State private var lastWeek = HabitWeek()
     @State private var week: FuelSummary?
     @State private var summary: DrivingInsights?
     @State private var route: (days: Int, medianMinutes: Int, km: Double)?
@@ -25,6 +27,7 @@ struct DrivingInsightsView: View {
                     if let week {
                         FuelCard(summary: week, vehicle: vehicle, simulated: simulated, weekly: true)
                     }
+                    weeklyHabits
                     VStack(alignment: .leading, spacing: 5) {
                         Text("30-day trends").font(.headline)
                         Text(period(data.start, data.anchor) + " · Updated weekly")
@@ -73,6 +76,50 @@ struct DrivingInsightsView: View {
                 do { try await load() }
                 catch { if !Task.isCancelled { failed = true } }
             }
+    }
+
+    private var weeklyHabits: some View {
+        CarPalCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Driving habits", systemImage: "steeringwheel").font(.headline)
+                if thisWeek.drives + lastWeek.drives == 0 {
+                    Text("Choose Driver on a trip with recent speed readings to see your weekly counts.")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
+                        GridRow {
+                            Text("Recorded").gridColumnAlignment(.leading)
+                            Text("This week").gridColumnAlignment(.trailing)
+                            Text("Last week").gridColumnAlignment(.trailing)
+                        }.font(.caption).foregroundStyle(.secondary)
+                        GridRow {
+                            Text("Drives checked")
+                            Text(thisWeek.drives.formatted())
+                            Text(lastWeek.drives.formatted())
+                        }
+                        ForEach(DrivingHabits.Kind.allCases, id: \.self) { kind in
+                            GridRow {
+                                Label(kind.rawValue, systemImage: kind.icon)
+                                Text(habitCount(thisWeek, kind))
+                                Text(habitCount(lastWeek, kind))
+                            }
+                        }
+                        GridRow {
+                            Text("Total events")
+                            Text(habitCount(thisWeek))
+                            Text(habitCount(lastWeek))
+                        }.bold()
+                    }.font(.subheadline).monospacedDigit()
+                    Text("Through this time each week. Counts cover recorded parts of drives marked Driver. A dash means no readings to compare.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func habitCount(_ week: HabitWeek, _ kind: DrivingHabits.Kind? = nil) -> String {
+        guard week.drives > 0, kind != .stop || week.rpmDrives > 0 else { return "—" }
+        return (kind.map { week.counts[$0, default: 0] } ?? week.total).formatted()
     }
 
     private func date(_ value: Date) -> String {
@@ -145,6 +192,11 @@ struct DrivingInsightsView: View {
         let now = Date.now
         var data = DrivingInsights(vehicle: vehicle, simulated: simulated, now: now)
         var ownership = FuelSummary(vehicle: vehicle, simulated: simulated, now: now)
+        var current = HabitWeek(), prior = HabitWeek()
+        let calendar = Calendar.current
+        let previousStart = calendar.date(byAdding: .weekOfYear, value: -1, to: ownership.start)
+        let previousEnd = calendar.date(byAdding: .weekOfYear, value: -1, to: now)
+        var seen = Set<UUID>()
         var paths = RepeatedRoute()
         var name = "Vehicle history"
         let id = vehicle, demo = simulated, from = data.priorStart, until = now
@@ -159,11 +211,18 @@ struct DrivingInsightsView: View {
             try Task.checkCancellation()
             guard let trip = row.trip, trip.id == row.id, trip.vehicleID == id, trip.simulated == demo else { missing = true; continue }
             if name == "Vehicle history" { name = trip.name }
+            guard seen.insert(trip.id).inserted else { continue }
+            current.include(trip, from: ownership.start, until: now)
+            if let previousStart, let previousEnd {
+                prior.include(trip, from: previousStart, until: previousEnd)
+            }
             ownership.include(trip)
             if data.include(trip) { paths.include(trip) }
         }
         try Task.checkCancellation()
         vehicleName = name
+        thisWeek = current
+        lastWeek = prior
         week = ownership
         summary = data
         route = paths.result

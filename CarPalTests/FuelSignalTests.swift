@@ -8,7 +8,8 @@ struct FuelSignalTests {
         let response: String?
         func execute(_ request: ELMCommandRequest) async throws -> String {
             switch request.command {
-            case "0100": return "41 00 00 08 00 01"
+            case "0100": return response == "air" ? "41 00 00 09 00 00" : "41 00 00 08 00 01"
+            case "0110": return "41 10 04 D2"
             case "0120": return "41 20 00 00 00 01"
             case "0140": return response == nil ? "41 40 00 00 00 00" : "41 40 00 00 00 04"
             case "015E": if let response { return response }
@@ -23,6 +24,15 @@ struct FuelSignalTests {
             scheduler: OBDCommandScheduler(executor: Adapter(response: response)),
             diagnosticParsingClient: LocalDiagnosticParsingClient()
         )
+    }
+
+    @Test func airFlowWithoutDirectFuel() async throws {
+        let reader = service("air")
+        let manifest = try await reader.readLiveDataManifest()
+        let signal = try #require(manifest.signals.first { $0.id == "massAirFlow" })
+        let sample = try await reader.readLiveDataSample(for: signal)
+        #expect(sample.value == 12.34)
+        #expect(!manifest.signals.contains { $0.id == "engineFuelRate" })
     }
 
     @Test func missingFuelSupportStillAllowsSpeed() async throws {

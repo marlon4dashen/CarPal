@@ -84,6 +84,7 @@ struct Trip: Codable, Identifiable {
     var route: [RoutePoint]?
     var frames = [TripFrame]()
     var fuel: FuelTotals?
+    var habits: DrivingHabits?
     var stats = [String: TripStat]()
     var events = [TripEvent]()
     var observedSeconds = 0.0
@@ -162,6 +163,8 @@ struct Trip: Codable, Identifiable {
     }
 
     mutating func record(_ frame: TripFrame, background: Bool? = nil) {
+        if habits == nil { habits = DrivingHabits() }
+        habits?.observe(last, frame, interrupted: interrupted)
         FuelTotals.integrate(previous: last, current: frame, interrupted: interrupted, into: &fuel)
         let delta = frame.time.timeIntervalSince(last.time)
         if !simulated {

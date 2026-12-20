@@ -137,7 +137,7 @@ struct FuelCard: View {
                             }
                         }
                     } else {
-                        Label("No fuel readings recorded.", systemImage: "fuelpump")
+                        Label(summary.missingFuel, systemImage: "fuelpump")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }

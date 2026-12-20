@@ -28,6 +28,7 @@ nonisolated struct FuelPrice: Codable, Sendable {
 
 @MainActor
 struct FuelSummary {
+    var missingFuel = "No fuel readings recorded."
     let start: Date
     private let end: Date
     private let vehicle: UUID
@@ -52,6 +53,11 @@ struct FuelSummary {
         end = trip.endTime
         vehicle = trip.vehicleID
         simulated = trip.simulated
+        if trip.diagnostics?.fuelRateAdvertised == false {
+            missingFuel = "Your car didn’t share its fuel use on this drive. We can still show distance."
+        } else if trip.diagnostics?.fuelRateAdvertised == true {
+            missingFuel = "There weren’t enough fuel readings close together to estimate litres used."
+        }
         add(trip)
     }
 

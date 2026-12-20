@@ -171,6 +171,8 @@ final class TripGPS: NSObject, CLLocationManagerDelegate {
 
 struct TripRouteMap: View {
     let points: [RoutePoint]
+    var events: [DrivingHabits.Event] = []
+    @State private var focused: Date?
     @State private var camera: MapCameraPosition = .automatic
     private var segments: [[RoutePoint]] {
         var groups = [[RoutePoint]]()
@@ -190,21 +192,60 @@ struct TripRouteMap: View {
                         MapPolyline(coordinates: segment.map(\.coordinate)).stroke(.blue, lineWidth: 5)
                     }
                 }
-                if let first = points.first, let last = points.last {
+                ForEach(events) { event in
+                    if focused == nil || focused == event.time, let point = event.nearby(points) {
+                        Annotation(event.kind.rawValue, coordinate: point.coordinate, anchor: event.kind == .acceleration ? .top : .bottom) {
+                            Image(systemName: event.kind.icon).font(.title3.bold())
+                                .foregroundStyle(.black).padding(4).background(.yellow, in: Circle())
+                                .accessibilityLabel(event.kind.rawValue + " " + event.time.formatted(date: .omitted, time: .standard))
+                        }.annotationTitles(.hidden)
+                    }
+                }
+                if focused == nil, let first = points.first, let last = points.last {
                     Marker("First fix", coordinate: first.coordinate).tint(.green)
                     Marker("Last fix", coordinate: last.coordinate).tint(.red)
                 }
             }.frame(height: 230).clipShape(RoundedRectangle(cornerRadius: 18))
             .accessibilityIdentifier("trip.routeMap")
             .overlay(alignment: .bottomTrailing) {
-                if camera.positionedByUser {
-                    Button { withAnimation { camera = .automatic } } label: {
+                if camera.positionedByUser || focused != nil {
+                    Button { withAnimation { focused = nil; camera = .automatic } } label: {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
                     }
                     .accessibilityLabel("Fit route")
                     .padding(10)
                 }
+            }
+            .onChange(of: events.map(\.time)) { _, _ in
+                focused = nil
+                camera = .automatic
+            }
+            if !events.isEmpty {
+                let mapped = events.filter { $0.nearby(points) != nil }.count
+                if mapped > 0 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(events) { event in
+                                if let point = event.nearby(points) {
+                                    Button {
+                                        focused = event.time
+                                        camera = .region(MKCoordinateRegion(center: point.coordinate,
+                                                                            latitudinalMeters: 180, longitudinalMeters: 180))
+                                    } label: {
+                                        Label(event.time.formatted(date: .omitted, time: .standard), systemImage: event.kind.icon)
+                                            .font(.subheadline).padding(.horizontal, 10).frame(minHeight: 44)
+                                            .background(CarPalColor.accent.opacity(focused == event.time ? 0.25 : 0.08), in: Capsule())
+                                    }
+                                    .accessibilityLabel(event.kind.rawValue + " " + event.time.formatted(date: .omitted, time: .standard))
+                                    .accessibilityIdentifier("trip.focusEvent")
+                                    .accessibilityAddTraits(focused == event.time ? .isSelected : [])
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("\(mapped) of \(events.count) events matched to nearby GPS readings").font(.caption)
             }
             Text("First and last GPS readings • Gaps may occur").font(.caption).foregroundStyle(.secondary)
         }
