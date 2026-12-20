@@ -4,11 +4,13 @@ import Charts
 
 struct TripHistory: View {
     @Query private var rows: [TripRecord]
+    let vehicle: UUID
     let simulated: Bool
     let monitor: TripMonitor
     let open: (UUID) -> Void
 
     init(vehicle: UUID, simulated: Bool, monitor: TripMonitor, open: @escaping (UUID) -> Void) {
+        self.vehicle = vehicle
         self.simulated = simulated
         self.monitor = monitor
         self.open = open
@@ -38,6 +40,20 @@ struct TripHistory: View {
                 } else if rows.isEmpty {
                     ContentUnavailableView("No trips yet", systemImage: "car.side",
                         description: Text("Enable phone detection in Settings or drive with a verified adapter."))
+                }
+                if vehicle != TripMonitor.personalID {
+                    NavigationLink {
+                        DrivingInsightsView(vehicle: vehicle, simulated: simulated)
+                    } label: {
+                        CarPalCard {
+                            HStack {
+                                Label("Driving insights", systemImage: "chart.xyaxis.line")
+                                    .font(.headline)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption.bold())
+                            }.foregroundStyle(CarPalColor.accent)
+                        }
+                    }.buttonStyle(.plain).accessibilityIdentifier("trip.insights")
                 }
                 ForEach(rows) { row in
                     let latest = row.id == rows.first?.id
@@ -104,7 +120,7 @@ struct TripReport: View {
                 Text((trip.simulated ? "Simulation • " : "") + trip.identity).font(.headline)
                 Text(trip.start.formatted() + " – " + trip.endTime.formatted(date: .omitted, time: .standard))
                     .font(.subheadline)
-                if trip.phone != nil {
+                if trip.phone != nil || trip.hasOBD {
                     Text("How did you travel?").font(.subheadline)
                     Picker("Travel mode", selection: Binding(get: { selectedRole }, set: { value in
                         do {
@@ -114,7 +130,7 @@ struct TripReport: View {
                         } catch { tagError = true }
                     })) {
                         ForEach(TravelRole.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.menu)
+                    }.pickerStyle(.menu).accessibilityIdentifier("trip.travelMode")
                     if tagError { Text("Couldn’t save travel mode. Try again.") }
                 }
                 DriverBrief(trip: trip)

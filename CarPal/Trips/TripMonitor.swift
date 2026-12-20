@@ -43,7 +43,7 @@ final class TripRecord {
         let id = trip.id
         guard let row = try context.fetch(FetchDescriptor<TripRecord>(predicate: #Predicate { $0.id == id })).first,
               row.finished, row.vehicleID == trip.vehicleID, row.simulated == trip.simulated,
-              var stored = row.trip, stored.phone != nil else { throw CocoaError(.fileReadCorruptFile) }
+              var stored = row.trip, stored.phone != nil || stored.hasOBD else { throw CocoaError(.fileReadCorruptFile) }
         stored.role = role
         row.payload = try JSONEncoder().encode(stored)
         row.detail = stored.detail
@@ -336,7 +336,7 @@ final class TripMonitor {
         }
         #if DEBUG
         if simulated && seedDemo, let context {
-            guard !seeded else { return }
+            guard id != Self.personalID, !seeded else { return }
             seeded = true
             do { try Self.simulate(id, name, context) } catch { status = "Simulation failed" }
             return
@@ -542,6 +542,9 @@ final class TripMonitor {
     #if DEBUG
     static func simulate(_ id: UUID, _ name: String, _ context: ModelContext) throws {
         let start = Date.now.addingTimeInterval(-120)
+        if ProcessInfo.processInfo.arguments.contains("-simulateInsights") {
+            try simulateHistory(id, name, context)
+        }
         if ProcessInfo.processInfo.arguments.contains("-simulateBaseline") {
             let midnight = Calendar.current.startOfDay(for: start)
             for age in [9, 14, 21, 26] {
@@ -555,6 +558,42 @@ final class TripMonitor {
             }
         }
         try simulateDrive(id, name, context, start: start, baseline: false)
+    }
+
+    private static func simulateHistory(_ id: UUID, _ name: String, _ context: ModelContext) throws {
+        let calendar = Calendar.current
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: .now)?.start else { return }
+        for age in [2, 4, 7, 9, 13, 16, 20, 23, 32, 35, 40, 43, 48, 50, 54, 58] {
+            guard let day = calendar.date(byAdding: .day, value: -age, to: week) else { continue }
+            let start = day.addingTimeInterval(8 * 3600)
+            let query = FetchDescriptor<TripRecord>(predicate: #Predicate {
+                $0.vehicleID == id && $0.simulated && $0.start == start
+            })
+            guard try context.fetchCount(query) == 0 else { continue }
+            let steps = age <= 30 && age.isMultiple(of: 2) ? 96 : 180
+            var trip = Trip(id: UUID(), vehicleID: id, name: name, simulated: true,
+                            start: start, last: TripFrame(time: start, values: [:]))
+            trip.role = .driver
+            for step in 0...steps {
+                let stopped = (36...48).contains(step)
+                trip.record(TripFrame(time: start.addingTimeInterval(Double(step * 5)),
+                                      values: ["vehicleSpeed": stopped ? 0 : 45,
+                                               "engineRPM": stopped ? 800 : 1700]))
+            }
+            if steps == 96 {
+                trip.route = (0...48).map { i in
+                    RoutePoint(time: start.addingTimeInterval(Double(i * 10)),
+                               latitude: 43.65 + Double(i) * 0.00097, longitude: -79.40)
+                }
+            }
+            trip.codeChecks = 1
+            if [4, 9, 16].contains(age) {
+                trip.events.append(TripEvent(time: trip.last.time, region: .emissions,
+                    evidence: "P0420 · Confirmed — Simulated reading", action: "Review the stored warning."))
+            }
+            trip.finish(incomplete: false)
+            try TripRecord.save(trip, in: context)
+        }
     }
 
     private static func simulateDrive(_ id: UUID, _ name: String, _ context: ModelContext,

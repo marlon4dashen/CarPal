@@ -56,6 +56,50 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
     }
 
     @MainActor
+    func testDrivingInsights() {
+        continueAfterFailure = false
+        for full in [true, false] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory",
+                                   "-appearance.theme", full ? "dark" : "light"]
+            if full { app.launchArguments.append("-simulateInsights") }
+            app.launch()
+            registerIfNeeded(app)
+            app.buttons["garage.actions"].tap()
+            app.buttons["Trip History"].tap()
+            let entry = app.buttons["trip.insights"]
+            XCTAssertTrue(entry.waitForExistence(timeout: 8))
+            attach(full ? "weekly-history" : "empty-history")
+            entry.tap()
+            let text = full ? "Drives under 10 minutes" : "No driver trips in this period"
+            XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 8))
+            attach(full ? "weekly" : "weekly-empty")
+            if full {
+                XCTAssertTrue(app.staticTexts["This period · 4 of 8"].exists)
+                app.swipeUp()
+                let details = app.buttons["Warning details"]
+                XCTAssertTrue(details.waitForExistence(timeout: 4))
+                details.tap()
+                app.swipeUp()
+                XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'P0420'")).firstMatch.exists)
+                attach("weekly-warning")
+            }
+            app.navigationBars.buttons.firstMatch.tap()
+            app.buttons["trip.latest"].tap()
+            XCTAssertTrue(app.navigationBars["Trip Health Report"].waitForExistence(timeout: 5))
+            attach(full ? "weekly-trip" : "empty-trip")
+            let mode = app.buttons["trip.travelMode"]
+            XCTAssertTrue(mode.waitForExistence(timeout: 4))
+            mode.tap()
+            attach(full ? "role-menu" : "light-role-menu")
+            app.buttons["Driver"].tap()
+            XCTAssertTrue(app.buttons["Driver"].waitForNonExistence(timeout: 4))
+            attach(full ? "role-driver" : "light-role-driver")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testCompareDrives() {
         continueAfterFailure = false
         let app = XCUIApplication()

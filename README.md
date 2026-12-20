@@ -24,6 +24,20 @@ CarPal is an iPhone app that turns drives into plain-language vehicle health rep
 
 Trip reports replace Quick Scan and its history screen. Older saved scan records remain local and are excluded from trip assessments.
 
+## Weekly driving insights
+
+Open **••• → Trip History → Driving insights**. In each vehicle report, choose **Driver** if you drove. The summary covers the 30 days ending at the start of this local week. The share of drives under ten minutes appears alongside the previous 30 days once each period has five driver trips. Changing a travel label updates the next view.
+
+CarPal groups repeat warnings across checked drives even when the driver is unknown. One stored warning may appear more than once. Phone-only, passenger and transit trips are excluded. Closely spaced readings can show time stopped with the engine running. Recording usually starts after movement, so pre-drive waiting may be unavailable. With saved routes, the app can show typical duration for a repeated journey on at least three days. All comparisons stay on the phone.
+
+For a temporary Debug preview use `-useMockAdapter -simulateTrip -simulateInsights -temporaryHistory`. The temporary store starts empty on each launch. Register the simulated car once per preview. Omit `-simulateInsights` to see sparse history.
+
+<p align="center">
+  <img src="docs/screenshots/driving-insights.png" width="30%" alt="30-day profile with a repeated warning">
+  <img src="docs/screenshots/insights-warning.png" width="30%" alt="Warning dates and estimated stops on a compact screen">
+  <img src="docs/screenshots/insights-empty.png" width="30%" alt="Light theme before the first eligible drive">
+</p>
+
 ## Comparing drives
 
 In **Trip History**, open a vehicle report and expand **Compare drives** below the speed cards. Choose the preceding 7, 30, 90 or 365 days. An old report uses the date of that drive. The feature reads saved data locally and leaves live warnings unchanged.
@@ -100,5 +114,3 @@ xcodebuild -project CarPal.xcodeproj -scheme CarPal-UI-QA -destination 'platform
 CarPal supports one registered vehicle. Trips and optional GPS routes are stored locally. Unregistering removes the vehicle's trips and saved diagnostics. Phone-only travel records are separate. Background execution, poor GPS reception and interrupted adapter connections can leave gaps. Phone motion cannot establish vehicle health. Available sensors vary by vehicle, and the tire pressure demo uses simulated values.
 
 See [automatic trip reports](documents/Impl/Automatic_Trip_Reports.md) and [trip assessment](documents/Impl/Trip_Assessment_V2.md) for implementation notes.
-
-[Proposed M2.2 design](documents/DD/M2.md#m22-design--fuel-per-drive-and-periodic-insights) covers trip fuel estimates and a weekly driving summary. These are planned features.
