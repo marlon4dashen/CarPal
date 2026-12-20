@@ -200,7 +200,7 @@ extension Trip {
         if let heat = events.first(where: { $0.region == .engine && $0.duration >= 10 }) {
             let elapsed = Duration.seconds(heat.duration).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated))
             return Brief(title: "Engine ran hot",
-                finding: "At \(heat.time.formatted(date: .omitted, time: .shortened)), coolant readings stayed at or above 110°C for \(elapsed).",
+                finding: "At \(heat.time.formatted(date: .omitted, time: .shortened)), coolant readings stayed at or above 110°C for \(elapsed.trimmingCharacters(in: CharacterSet(charactersIn: "."))).",
                 next: heat.action, attention: true)
         }
         if readiness?.lightOn == true || events.contains(where: { $0.evidence.contains("check engine light") }) {

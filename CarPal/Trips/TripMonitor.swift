@@ -71,12 +71,14 @@ final class TripRecord {
 }
 
 extension Trip {
-    var detail: String {
+    var detail: String { tripLine(distance: true) }
+
+    func tripLine(distance: Bool) -> String {
         let elapsed = Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
         let km = average == nil ? "Distance unavailable" : String(format: "≈ %.2f km", estimatedDistance)
         let prefix = phone == nil ? "" : (role ?? .unknown).rawValue + " · "
         let suffix = endReason == .readingsLost && continuousToLastReading ? " · Estimated end" : partial ? " · Incomplete" : ""
-        return prefix + elapsed + " · " + km + suffix
+        return prefix + elapsed + (distance ? " · " + km : "") + suffix
     }
 }
 
@@ -246,7 +248,7 @@ final class TripMonitor {
     private static let units = [
         "vehicleSpeed": "km/h", "engineRPM": "rpm", "coolantTemperature": "°C",
         "controlModuleVoltage": "V", "engineLoad": "%", "shortTermFuelTrim": "%",
-        "longTermFuelTrim": "%", "throttlePosition": "%"
+        "longTermFuelTrim": "%", "throttlePosition": "%", "engineFuelRate": "L/h"
     ]
     private var session = TripSession()
     private var checkpoint = Date.distantPast
@@ -466,8 +468,8 @@ final class TripMonitor {
                 var scheduledExtra: String?
                 var rotationWidth: Int?
                 // Capture movement before slow auxiliary reads. Rotate secondary PIDs within a short budget.
-                if monitoring {
-                    let core = ["engineRPM", "coolantTemperature"]
+                if monitoring || (values["vehicleSpeed"] ?? 0) > 0 {
+                    let core = ["engineRPM", "coolantTemperature", "engineFuelRate"]
                     let extras = signals.filter { !core.contains($0.id) && $0.id != speed.id }
                     var sweep = signals.filter { core.contains($0.id) && $0.id != speed.id }
                     if !extras.isEmpty {
@@ -495,6 +497,9 @@ final class TripMonitor {
                 let frame = TripFrame(time: timestamp, values: values, scheduledExtra: scheduledExtra, rotationWidth: rotationWidth)
                 pending = session.receive(frame, vehicle: id, name: name, simulated: simulated,
                                           combustion: combustion, background: background)
+                if !simulated, session.active?.vehicleID == id {
+                    session.active?.diagnostics?.fuelRateAdvertised = signals.contains { $0.id == "engineFuelRate" }
+                }
                 updateGPS()
                 if pending != nil || !wasActive || previouslyStopped != session.active?.shutdownCandidate || Date.now.timeIntervalSince(checkpoint) >= 30 {
                     saveCheckpoint()
@@ -601,10 +606,15 @@ final class TripMonitor {
         var demo = TripSession(stopDelay: 15)
         for i in 0...24 {
             let moving = i < 21
-            let frame = TripFrame(time: start.addingTimeInterval(Double(i * 5)), values: [
+            var readings: [String: Double] = [
                 "vehicleSpeed": moving ? Double(25 + i) : 0, "engineRPM": moving ? 1800 : 0,
                 "controlModuleVoltage": baseline ? 14.1 : (i.isMultiple(of: 2) ? 13.7 : 13.8),
-                "coolantTemperature": baseline ? 80 : ((12...16).contains(i) ? 113 : Double(75 + i))])
+                "coolantTemperature": baseline ? 80 : ((12...16).contains(i) ? 113 : Double(75 + i))]
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-simulateFuel") && !(arguments.contains("-fuelGap") && (8...11).contains(i)) {
+                readings["engineFuelRate"] = moving ? 4.8 : 0
+            }
+            let frame = TripFrame(time: start.addingTimeInterval(Double(i * 5)), values: readings)
             if var trip = demo.receive(frame, vehicle: id, name: name, simulated: true, combustion: true) {
                 trip.route = (0...21).map { index in
                     let step = Double(index)

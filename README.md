@@ -24,9 +24,27 @@ CarPal is an iPhone app that turns drives into plain-language vehicle health rep
 
 Trip reports replace Quick Scan and its history screen. Older saved scan records remain local and are excluded from trip assessments.
 
+## Distance and fuel costs
+
+Open **Trip History → Driving insights → This week** for the local calendar week so far. Finished trips count by start date, including unconfirmed trips with vehicle readings. Passenger, transit and phone-only trips stay out. Open an individual trip to see its own recorded distance and any available fuel estimates.
+
+Choose **Set fuel price → Regional average** once when fuel readings are available. Select the Ontario market and fuel grade you use. CarPal downloads the same [Ontario weekly survey](https://data.ontario.ca/en/dataset/fuels-price-survey-information) for all regions and matches prices to trip dates locally. No route, VIN or trip date is sent. Estimates use a survey no more than eight days old at the time of the drive, with two years of history. Cached prices can work offline. Changing market or grade updates the estimates across history. Contains information licensed under the Open Government Licence – Ontario.
+
+Alternatively choose **My price**. Enter Canadian dollars per litre, such as 1.659, and the first date it applies. Prices stay on-device per vehicle. A new entry applies until the next dated price. The estimate values the fuel used, regardless of when it was purchased. A missing applicable price hides the cost. Incomplete estimates cover only sampled sections.
+
+The vehicle must advertise and return engine fuel rate (Mode 01 PID 5E). Earlier trips have no fuel history to recover. To verify a vehicle after a drive, export trip diagnostics and check `capture.fuelRateAdvertised` and `sampleCounts.engineFuelRate`. Missing fields are inconclusive. Canadian 2020 NX 300 support and accuracy still need a physical trial.
+
+Debug preview: `-useMockAdapter -temporaryHistory -simulateTrip -simulateFuel`. Add `-fuelGap` to simulate missing readings. Simulated prices and history are separate from real vehicles.
+
+<p align="center">
+  <img src="docs/screenshots/fuel-week.png" width="30%" alt="This week with a saved manual price">
+  <img src="docs/screenshots/regional.png" width="30%" alt="Automatic Ontario fuel price selection">
+  <img src="docs/screenshots/automatic-price.png" width="30%" alt="Trip estimate from a dated regional price">
+</p>
+
 ## Weekly driving insights
 
-Open **••• → Trip History → Driving insights**. In each vehicle report, choose **Driver** if you drove. The summary covers the 30 days ending at the start of this local week. The share of drives under ten minutes appears alongside the previous 30 days once each period has five driver trips. Changing a travel label updates the next view.
+Open **••• → Trip History → Driving insights**. In each vehicle report, choose **Driver** if you drove. The 30-day trends section covers the 30 days ending at the start of this local week. The share of drives under ten minutes appears alongside the previous 30 days once each period has five driver trips. Changing a travel label updates the next view.
 
 CarPal groups repeat warnings across checked drives even when the driver is unknown. One stored warning may appear more than once. Phone-only, passenger and transit trips are excluded. Closely spaced readings can show time stopped with the engine running. Recording usually starts after movement, so pre-drive waiting may be unavailable. With saved routes, the app can show typical duration for a repeated journey on at least three days. All comparisons stay on the phone.
 
@@ -40,13 +58,13 @@ For a temporary Debug preview use `-useMockAdapter -simulateTrip -simulateInsigh
 
 ## Comparing drives
 
-In **Trip History**, open a vehicle report and expand **Compare drives** below the speed cards. Choose the preceding 7, 30, 90 or 365 days. An old report uses the date of that drive. The feature reads saved data locally and leaves live warnings unchanged.
+In **Trip History**, open a vehicle report and expand **Sensor details → Compare drives** below the speed cards. Choose the preceding 7, 30, 90 or 365 days. An old report uses the date of that drive. The feature reads saved data locally and leaves live warnings unchanged.
 
 CarPal compares moving, warm-engine readings in the same speed range. Coolant temperature, running voltage, engine load and short- and long-term fuel adjustments qualify separately. Each metric needs at least three earlier comparable drives. Each drive contributes one median, so a long drive cannot dominate the comparison. Passenger, transit and phone-only trips are excluded. A change from usual is descriptive and cannot establish a fault. [Comparison rules](documents/Impl/M2.md)
 
 <p align="center">
   <img src="docs/screenshots/baseline-closed.png" width="30%" alt="Comparison with a separate high temperature warning">
-  <img src="docs/screenshots/baseline-open.png" width="30%" alt="Simulated 30-day comparison on iPhone SE">
+  <img src="docs/screenshots/baseline-open.png" width="30%" alt="Simulated 30-day comparison in Sensor details">
   <img src="docs/screenshots/baseline-week.png" width="30%" alt="Insufficient earlier drives in the 7-day window">
 </p>
 

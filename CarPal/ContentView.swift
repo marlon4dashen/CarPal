@@ -280,6 +280,9 @@ private struct VehicleAppFlow: View {
         try context.delete(model: TripRecord.self, where: #Predicate { $0.vehicleID == vehicleID })
         try historyStore.clear(vehicleID: vehicleID)
         try store.unregister()
+        for demo in [false, true] {
+            UserDefaults.standard.removeObject(forKey: FuelCard.key(vehicleID, demo))
+        }
         monitor.forget()
         if simulated { vehicleIntegration.sessionManager.disconnect() }
         else { vehicleIntegration.sessionManager.forgetAdapter() }

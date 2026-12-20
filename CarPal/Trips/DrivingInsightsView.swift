@@ -6,6 +6,7 @@ struct DrivingInsightsView: View {
     let simulated: Bool
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
+    @State private var week: FuelSummary?
     @State private var summary: DrivingInsights?
     @State private var route: (days: Int, medianMinutes: Int, km: Double)?
     @State private var vehicleName = ""
@@ -20,6 +21,12 @@ struct DrivingInsightsView: View {
                 if let data = summary {
                     VStack(alignment: .leading, spacing: 5) {
                         Text((simulated ? "Simulation · " : "") + vehicleName).font(.headline)
+                    }
+                    if let week {
+                        FuelCard(summary: week, vehicle: vehicle, simulated: simulated, weekly: true)
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("30-day trends").font(.headline)
                         Text(period(data.start, data.anchor) + " · Updated weekly")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -43,7 +50,7 @@ struct DrivingInsightsView: View {
                         }
                     }
                     if data.current.count == 0 {
-                        ContentUnavailableView("No driver trips in this period", systemImage: "steeringwheel",
+                        ContentUnavailableView("No driver trips in the previous 30 days", systemImage: "steeringwheel",
                             description: Text("Open a trip with car readings and choose Driver if you drove. New trips appear next week."))
                     }
                     if let route {
@@ -135,10 +142,12 @@ struct DrivingInsightsView: View {
     }
 
     private func load() async throws {
-        var data = DrivingInsights(vehicle: vehicle, simulated: simulated)
+        let now = Date.now
+        var data = DrivingInsights(vehicle: vehicle, simulated: simulated, now: now)
+        var ownership = FuelSummary(vehicle: vehicle, simulated: simulated, now: now)
         var paths = RepeatedRoute()
         var name = "Vehicle history"
-        let id = vehicle, demo = simulated, from = data.priorStart, until = data.anchor
+        let id = vehicle, demo = simulated, from = data.priorStart, until = now
         var query = FetchDescriptor<TripRecord>(predicate: #Predicate {
             $0.vehicleID == id && $0.simulated == demo && $0.finished && $0.start >= from && $0.start < until
         }, sortBy: [SortDescriptor(\.start, order: .reverse)])
@@ -150,10 +159,12 @@ struct DrivingInsightsView: View {
             try Task.checkCancellation()
             guard let trip = row.trip, trip.id == row.id, trip.vehicleID == id, trip.simulated == demo else { missing = true; continue }
             if name == "Vehicle history" { name = trip.name }
+            ownership.include(trip)
             if data.include(trip) { paths.include(trip) }
         }
         try Task.checkCancellation()
         vehicleName = name
+        week = ownership
         summary = data
         route = paths.result
         failed = missing

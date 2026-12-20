@@ -71,7 +71,7 @@ struct DriverBrief: View {
                 }.tint(CarPalColor.secondaryInk)
             }
             Divider()
-            Text(trip.detail).font(.subheadline.bold())
+            Text(trip.tripLine(distance: !trip.hasOBD)).font(.subheadline.bold())
             if let note = trip.coverageNote {
                 Label(note, systemImage: "clock").font(.caption).foregroundStyle(.secondary)
             }

@@ -106,7 +106,7 @@ struct TripReport: View {
     }
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var chart = "coolantTemperature"
-    private let labels = ["coolantTemperature": "Coolant · °C", "vehicleSpeed": "Speed · km/h",
+    private let labels = ["engineFuelRate": "Fuel use · L/h", "coolantTemperature": "Coolant · °C", "vehicleSpeed": "Speed · km/h",
                           "engineRPM": "Engine · rpm", "controlModuleVoltage": "Module · V",
                           "engineLoad": "Engine load · %", "shortTermFuelTrim": "Short trim · %",
                           "longTermFuelTrim": "Long trim · %", "throttlePosition": "Throttle · %"]
@@ -134,6 +134,9 @@ struct TripReport: View {
                     if tagError { Text("Couldn’t save travel mode. Try again.") }
                 }
                 DriverBrief(trip: trip)
+                if trip.hasOBD {
+                    FuelCard(summary: FuelSummary(trip: trip), vehicle: trip.vehicleID, simulated: trip.simulated)
+                }
                 if let points = trip.route, points.count >= 2 {
                     TripRouteMap(points: points)
                 } else {
@@ -158,10 +161,10 @@ struct TripReport: View {
                     speed(trip.usesGPS ? "GPS peak" : "OBD peak", trip.usesGPS ? trip.phone?.peak : trip.stats["vehicleSpeed"]?.peak)
                 }
                 if trip.hasOBD {
-                    if selectedRole != .passenger && selectedRole != .transit && trip.vehicleID != TripMonitor.personalID {
-                        DriveComparisonView(trip: comparisonTrip).id(trip.id)
-                    }
                     DisclosureGroup("Sensor details") {
+                        if selectedRole != .passenger && selectedRole != .transit && trip.vehicleID != TripMonitor.personalID {
+                            DriveComparisonView(trip: comparisonTrip).id(trip.id)
+                        }
                         Text(trip.coverageSummary).font(.caption)
                         if !trip.observations.isEmpty {
                             CarPalCard {

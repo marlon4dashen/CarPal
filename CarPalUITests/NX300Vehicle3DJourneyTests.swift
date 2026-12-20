@@ -71,7 +71,7 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
             XCTAssertTrue(entry.waitForExistence(timeout: 8))
             attach(full ? "weekly-history" : "empty-history")
             entry.tap()
-            let text = full ? "Drives under 10 minutes" : "No driver trips in this period"
+            let text = full ? "Drives under 10 minutes" : "No driver trips in the previous 30 days"
             XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 8))
             attach(full ? "weekly" : "weekly-empty")
             if full {
@@ -100,6 +100,69 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
     }
 
     @MainActor
+    func testFuel() { verifyFuel(partial: false) }
+
+    @MainActor
+    func testPartialFuel() { verifyFuel(partial: true) }
+
+    @MainActor
+    private func verifyFuel(partial: Bool) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory", "-simulateFuel",
+                               "-appearance.theme", partial ? "light" : "dark"]
+        if partial { app.launchArguments.append("-fuelGap") }
+        app.launch()
+        registerIfNeeded(app)
+        app.buttons["garage.actions"].tap()
+        app.buttons["Trip History"].tap()
+        let insights = app.buttons["trip.insights"]
+        XCTAssertTrue(insights.waitForExistence(timeout: 6))
+        insights.tap()
+        let price = app.buttons["fuel.price"]
+        XCTAssertTrue(price.waitForExistence(timeout: 6))
+        attach("fuel-week")
+        price.tap()
+        XCTAssertTrue(app.buttons["My price"].waitForExistence(timeout: 5))
+        _ = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Survey ")).firstMatch.waitForExistence(timeout: 10)
+        attach("regional")
+        app.buttons["My price"].tap()
+        let field = app.textFields["fuel.amount"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        attach("price-sheet")
+        field.tap()
+        field.typeText("1.659")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts[partial ? "Est. partial cost" : "Est. cost"].waitForExistence(timeout: 4))
+        attach("fuel-cost")
+        price.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        attach("price-edited")
+        app.buttons["Cancel"].tap()
+        button("Fuel details", in: app).tap()
+        attach("week-details")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["trip.latest"].tap()
+        XCTAssertTrue(app.navigationBars["Trip Health Report"].waitForExistence(timeout: 5))
+        attach("fuel-trip")
+        let details = button("Fuel details", in: app)
+        if !details.isHittable { app.swipeUp() }
+        details.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Estimates cover'")).firstMatch.waitForExistence(timeout: 5))
+        attach("fuel-details")
+        price.tap()
+        let regional = app.buttons["Regional average"]
+        XCTAssertTrue(regional.waitForExistence(timeout: 5))
+        regional.tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(regional.waitForNonExistence(timeout: 5))
+        let quote = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Survey ' OR label CONTAINS 'Regional price unavailable'")).firstMatch
+        XCTAssertTrue(quote.waitForExistence(timeout: 20))
+        attach("automatic-price")
+    }
+
+    @MainActor
     func testCompareDrives() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -113,6 +176,12 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         latest.tap()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.86))
         let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.34))
+        let sensors = button("Sensor details", in: app)
+        for _ in 0..<6 {
+            if sensors.isHittable { break }
+            edge.press(forDuration: 0.1, thenDragTo: up, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        sensors.tap()
         let compare = button("Compare drives", in: app)
         XCTAssertTrue(compare.waitForExistence(timeout: 6))
         func frameCard() {
