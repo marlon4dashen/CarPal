@@ -56,6 +56,46 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
     }
 
     @MainActor
+    func testCompareDrives() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-simulateBaseline"]
+        app.launch()
+        registerIfNeeded(app)
+        app.buttons["garage.actions"].tap()
+        app.buttons["Trip History"].tap()
+        let latest = app.buttons["trip.latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 8))
+        latest.tap()
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.86))
+        let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.34))
+        let compare = button("Compare drives", in: app)
+        XCTAssertTrue(compare.waitForExistence(timeout: 6))
+        func frameCard() {
+            for _ in 0..<5 {
+                let delta = compare.frame.minY - app.frame.height * 0.20
+                if delta < 26 { break }
+                let destination = edge.withOffset(CGVector(dx: 0, dy: -min(delta, app.frame.height * 0.57)))
+                edge.press(forDuration: 0.1, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.3)
+            }
+        }
+        frameCard()
+        attach("baseline-closed")
+        compare.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Running voltage")).firstMatch.waitForExistence(timeout: 5))
+        frameCard()
+        attach("baseline-open")
+        let picker = app.segmentedControls.firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 3))
+        picker.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(picker.buttons.element(boundBy: 0).isSelected)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "7 days")).firstMatch.waitForExistence(timeout: 5))
+        attach("baseline-week")
+        edge.press(forDuration: 0.1, thenDragTo: up)
+        attach("baseline-details")
+    }
+
+    @MainActor
     func testTripReport() {
         let app = XCUIApplication()
         _ = launchGarage(app, scenario: "healthy", trip: true)

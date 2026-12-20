@@ -83,6 +83,11 @@ struct TripReport: View {
     @State private var role: TravelRole?
     @State private var tagError = false
     private var selectedRole: TravelRole { role ?? trip.role ?? .unknown }
+    private var comparisonTrip: Trip {
+        var snapshot = trip
+        snapshot.role = selectedRole
+        return snapshot
+    }
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var chart = "coolantTemperature"
     private let labels = ["coolantTemperature": "Coolant · °C", "vehicleSpeed": "Speed · km/h",
@@ -137,6 +142,9 @@ struct TripReport: View {
                     speed(trip.usesGPS ? "GPS peak" : "OBD peak", trip.usesGPS ? trip.phone?.peak : trip.stats["vehicleSpeed"]?.peak)
                 }
                 if trip.hasOBD {
+                    if selectedRole != .passenger && selectedRole != .transit && trip.vehicleID != TripMonitor.personalID {
+                        DriveComparisonView(trip: comparisonTrip).id(trip.id)
+                    }
                     DisclosureGroup("Sensor details") {
                         Text(trip.coverageSummary).font(.caption)
                         if !trip.observations.isEmpty {

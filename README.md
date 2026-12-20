@@ -24,6 +24,18 @@ CarPal is an iPhone app that turns drives into plain-language vehicle health rep
 
 Trip reports replace Quick Scan and its history screen. Older saved scan records remain local and are excluded from trip assessments.
 
+## Comparing drives
+
+In **Trip History**, open a vehicle report and expand **Compare drives** below the speed cards. Choose the preceding 7, 30, 90 or 365 days. An old report uses the date of that drive. The feature reads saved data locally and leaves live warnings unchanged.
+
+CarPal compares moving, warm-engine readings in the same speed range. Coolant temperature, running voltage, engine load and short- and long-term fuel adjustments qualify separately. Each metric needs at least three earlier comparable drives. Each drive contributes one median, so a long drive cannot dominate the comparison. Passenger, transit and phone-only trips are excluded. A change from usual is descriptive and cannot establish a fault. [Comparison rules](documents/Impl/M2.md)
+
+<p align="center">
+  <img src="docs/screenshots/baseline-closed.png" width="30%" alt="Comparison with a separate high temperature warning">
+  <img src="docs/screenshots/baseline-open.png" width="30%" alt="Simulated 30-day comparison on iPhone SE">
+  <img src="docs/screenshots/baseline-week.png" width="30%" alt="Insufficient earlier drives in the 7-day window">
+</p>
+
 ## Run locally
 
 Open CarPal.xcodeproj in Xcode, resolve Swift package dependencies and run the CarPal scheme on an iPhone or simulator. The app uses SwiftUI, SwiftData, Core Bluetooth, Core Motion and MapKit. The Python prototype is optional.
@@ -34,6 +46,7 @@ Use a dedicated simulator. Under **Product → Scheme → Edit Scheme → Run �
 
 - `-useMockAdapter` enables the simulated adapter and vehicle registration.
 - `-simulateTrip` adds a simulated trip with a temperature warning.
+- Add `-simulateBaseline` alongside `-useMockAdapter -simulateTrip` for four simulated earlier drives in the 30-day window. These never contribute to real reports.
 - Optionally add `-mockScanScenario` followed by `lowTirePressure` to exercise the tire demo.
 
 Complete registration with the simulated Lexus, then open Trip History. Disable the demo arguments before testing with a real vehicle.

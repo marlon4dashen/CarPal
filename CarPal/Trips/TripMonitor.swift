@@ -541,14 +541,31 @@ final class TripMonitor {
 
     #if DEBUG
     static func simulate(_ id: UUID, _ name: String, _ context: ModelContext) throws {
-        var demo = TripSession(stopDelay: 15)
         let start = Date.now.addingTimeInterval(-120)
+        if ProcessInfo.processInfo.arguments.contains("-simulateBaseline") {
+            let midnight = Calendar.current.startOfDay(for: start)
+            for age in [9, 14, 21, 26] {
+                let earlier = midnight.addingTimeInterval(-Double(age) * 86400)
+                let query = FetchDescriptor<TripRecord>(predicate: #Predicate {
+                    $0.vehicleID == id && $0.simulated && $0.start == earlier
+                })
+                if try context.fetchCount(query) == 0 {
+                    try simulateDrive(id, name, context, start: earlier, baseline: true)
+                }
+            }
+        }
+        try simulateDrive(id, name, context, start: start, baseline: false)
+    }
+
+    private static func simulateDrive(_ id: UUID, _ name: String, _ context: ModelContext,
+                                      start: Date, baseline: Bool) throws {
+        var demo = TripSession(stopDelay: 15)
         for i in 0...24 {
             let moving = i < 21
             let frame = TripFrame(time: start.addingTimeInterval(Double(i * 5)), values: [
                 "vehicleSpeed": moving ? Double(25 + i) : 0, "engineRPM": moving ? 1800 : 0,
-                "controlModuleVoltage": i.isMultiple(of: 2) ? 13.7 : 13.8,
-                "coolantTemperature": (12...16).contains(i) ? 113 : Double(75 + i)])
+                "controlModuleVoltage": baseline ? 14.1 : (i.isMultiple(of: 2) ? 13.7 : 13.8),
+                "coolantTemperature": baseline ? 80 : ((12...16).contains(i) ? 113 : Double(75 + i))])
             if var trip = demo.receive(frame, vehicle: id, name: name, simulated: true, combustion: true) {
                 trip.route = (0...21).map { index in
                     let step = Double(index)
