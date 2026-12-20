@@ -100,3 +100,5 @@ xcodebuild -project CarPal.xcodeproj -scheme CarPal-UI-QA -destination 'platform
 CarPal supports one registered vehicle. Trips and optional GPS routes are stored locally. Unregistering removes the vehicle's trips and saved diagnostics. Phone-only travel records are separate. Background execution, poor GPS reception and interrupted adapter connections can leave gaps. Phone motion cannot establish vehicle health. Available sensors vary by vehicle, and the tire pressure demo uses simulated values.
 
 See [automatic trip reports](documents/Impl/Automatic_Trip_Reports.md) and [trip assessment](documents/Impl/Trip_Assessment_V2.md) for implementation notes.
+
+[Proposed M2.2 design](documents/DD/M2.md#m22-design--fuel-per-drive-and-periodic-insights) covers trip fuel estimates and a weekly driving summary. These are planned features.
