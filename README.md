@@ -151,3 +151,7 @@ xcodebuild -project CarPal.xcodeproj -scheme CarPal-UI-QA -destination 'platform
 CarPal supports one registered vehicle. Trips and optional GPS routes are stored locally. Unregistering removes the vehicle's trips and saved diagnostics. Phone-only travel records are separate. Background execution, poor GPS reception and interrupted adapter connections can leave gaps. Phone motion cannot establish vehicle health. Available sensors vary by vehicle, and the tire pressure demo uses simulated values.
 
 See [automatic trip reports](documents/Impl/Automatic_Trip_Reports.md) and [trip assessment](documents/Impl/Trip_Assessment_V2.md) for implementation notes.
+
+### Testing driving events in Debug builds
+
+In a saved vehicle trip marked **Driver**, open **Habits → Preview more events** to try more sensitive checks on saved readings. [Preview example](docs/screenshots/preview-counts.png). Switch it off or leave Habits to return to normal. The preview never changes recorded events or weekly comparisons.

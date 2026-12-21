@@ -194,7 +194,8 @@ struct TripRouteMap: View {
                 }
                 ForEach(events) { event in
                     if focused == nil || focused == event.time, let point = event.nearby(points) {
-                        Annotation(event.kind.rawValue, coordinate: point.coordinate, anchor: event.kind == .acceleration ? .top : .bottom) {
+                        let endpoint = point.time == points.first?.time || point.time == points.last?.time
+                        Annotation(event.kind.rawValue, coordinate: point.coordinate, anchor: endpoint || event.kind == .acceleration ? .top : .bottom) {
                             Image(systemName: event.kind.icon).font(.title3.bold())
                                 .foregroundStyle(.black).padding(4).background(.yellow, in: Circle())
                                 .accessibilityLabel(event.kind.rawValue + " " + event.time.formatted(date: .omitted, time: .standard))
@@ -245,7 +246,11 @@ struct TripRouteMap: View {
                         }
                     }
                 }
-                Text("\(mapped) of \(events.count) events matched to nearby GPS readings").font(.caption)
+                if events.count == 1 {
+                    Text(mapped == 1 ? "1 event matched to a nearby GPS reading" : "No nearby GPS reading for this event").font(.caption)
+                } else {
+                    Text("\(mapped) of \(events.count) events matched to nearby GPS readings").font(.caption)
+                }
             }
             Text("First and last GPS readings • Gaps may occur").font(.caption).foregroundStyle(.secondary)
         }

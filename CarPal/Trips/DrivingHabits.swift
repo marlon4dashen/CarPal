@@ -29,10 +29,18 @@ struct DrivingHabits: Codable {
     private var stopped = 0.0
     private var previousKind: Kind?
 
+    struct Criteria {
+        let maxInterval, acceleration, speedDelta, stopSeconds: Double
+        static let standard = Self(maxInterval: 5, acceleration: 3, speedDelta: 12, stopSeconds: 120)
+        #if DEBUG
+        static let preview = Self(maxInterval: 12, acceleration: 0.5, speedDelta: 5, stopSeconds: 15)
+        #endif
+    }
+
     // Process full-resolution readings before chart compaction.
-    mutating func observe(_ a: TripFrame, _ b: TripFrame, interrupted: Bool) {
+    mutating func observe(_ a: TripFrame, _ b: TripFrame, interrupted: Bool, criteria: Criteria = .standard) {
         let dt = b.time.timeIntervalSince(a.time)
-        guard !interrupted, (0.5...5).contains(dt), let u = a.speed, let v = b.speed,
+        guard !interrupted, (0.5...criteria.maxInterval).contains(dt), let u = a.speed, let v = b.speed,
               (0...255).contains(u), (0...255).contains(v) else {
             stopped = 0
             previousKind = nil
@@ -47,8 +55,8 @@ struct DrivingHabits: Codable {
             stopped += dt
         } else { stopped = 0 }
         var kind: Kind?
-        if stopped >= 120 { kind = .stop }
-        if abs(change) >= 3, abs(v - u) >= 12 {
+        if stopped >= criteria.stopSeconds { kind = .stop }
+        if abs(change) >= criteria.acceleration, abs(v - u) >= criteria.speedDelta {
             kind = change > 0 ? .acceleration : .slowdown
         }
         if let kind, previousKind != kind {
@@ -66,14 +74,14 @@ extension Trip {
     }
 
     /// Use the same per-interval rules as live capture, without replacing live results.
-    func replaySavedHabits() -> DrivingHabits? {
+    func replaySavedHabits(criteria: DrivingHabits.Criteria = .standard) -> DrivingHabits? {
         guard finished, hasOBD, duration > 0 else { return nil }
         var result = DrivingHabits()
         let cutoff = endTime
         for (previous, frame) in zip(frames, frames.dropFirst()) {
             guard frame.time > previous.time else { return nil }
             guard previous.time >= start, frame.time <= cutoff else { continue }
-            result.observe(previous, frame, interrupted: previous.recordingSegment != frame.recordingSegment)
+            result.observe(previous, frame, interrupted: previous.recordingSegment != frame.recordingSegment, criteria: criteria)
         }
         return result.seconds > 0 ? result : nil
     }

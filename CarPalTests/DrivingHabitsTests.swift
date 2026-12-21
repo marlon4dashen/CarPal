@@ -148,4 +148,19 @@ struct DrivingHabitsTests {
         #expect(speeds.resolvedHabits?.hasRPM == false)
         #expect(speeds.resolvedHabits?.events.isEmpty == true)
     }
+    #if DEBUG
+    @Test func previewReplaysGentleChangesAndShortStopsWithoutSaving() throws {
+        var trip = try legacy([frame(0, 0), frame(3, 6), frame(6, 0), frame(11, 0), frame(16, 0), frame(21, 0)])
+        trip.habits = trip.resolvedHabits
+        let preview = try #require(trip.replaySavedHabits(criteria: .preview))
+        #expect(preview.events.map(\.kind) == [.acceleration, .slowdown, .stop])
+        #expect(trip.resolvedHabits?.events.isEmpty == true)
+        var week = HabitWeek()
+        week.include(trip, from: start, until: trip.endTime)
+        #expect(week.drives == 1 && week.total == 0)
+        let sparse = try legacy([frame(0, 0), frame(10, 20), frame(23, 0)])
+        #expect(sparse.resolvedHabits == nil)
+        #expect(sparse.replaySavedHabits(criteria: .preview)?.events.map(\.kind) == [.acceleration])
+    }
+    #endif
 }

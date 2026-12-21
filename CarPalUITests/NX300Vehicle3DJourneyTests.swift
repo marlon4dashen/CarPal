@@ -564,3 +564,44 @@ extension NX300Vehicle3DJourneyTests {
         }
     }
 }
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testEventPreview() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory", "-legacyHabits"]
+        app.launch()
+        registerIfNeeded(app)
+        app.buttons["garage.actions"].tap()
+        app.buttons["Trip History"].tap()
+        let latest = app.buttons["trip.latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 10))
+        latest.tap()
+        let toggle = app.switches["habits.preview"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 6))
+        let chip = app.buttons.matching(identifier: "trip.focusEvent").firstMatch
+        XCTAssertFalse(chip.exists)
+        attach("preview-off")
+        let control = toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5))
+        control.tap()
+        XCTAssertTrue(chip.waitForExistence(timeout: 4))
+        attach("preview-on")
+        control.tap()
+        XCTAssertTrue(chip.waitForNonExistence(timeout: 4))
+        control.tap()
+        XCTAssertTrue(chip.waitForExistence(timeout: 4))
+        app.buttons["trip.travelMode"].tap()
+        app.buttons["Passenger"].tap()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout: 4))
+        app.buttons["trip.travelMode"].tap()
+        app.buttons["Driver"].tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 4))
+        XCTAssertFalse(chip.exists)
+        control.tap()
+        XCTAssertTrue(chip.waitForExistence(timeout: 4))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.8)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(app.staticTexts["Preview counts"].exists)
+        attach("preview-counts")
+    }
+}

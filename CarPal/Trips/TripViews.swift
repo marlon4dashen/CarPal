@@ -198,13 +198,38 @@ struct TripReport: View {
         }.padding(8).background(.regularMaterial)
     }
 
+    #if DEBUG
+    @State private var previewEvents = false
+    #else
+    private var previewEvents: Bool { false }
+    #endif
+
+    private var displayedHabits: DrivingHabits? {
+        #if DEBUG
+        if previewEvents { return trip.replaySavedHabits(criteria: .preview) }
+        #endif
+        return trip.resolvedHabits
+    }
+
     @ViewBuilder private var habits: some View {
         let driver = selectedRole == .driver
-        let analysis = driver ? trip.resolvedHabits : nil
+        let analysis = driver ? displayedHabits : nil
         let events = analysis?.events ?? []
         Text(comparisonTrip.tripLine(distance: true)).font(.subheadline.bold())
+        #if DEBUG
+        if driver && trip.hasOBD {
+            Toggle("Preview more events", isOn: $previewEvents)
+                .accessibilityIdentifier("habits.preview")
+                .onDisappear { previewEvents = false }
+            if previewEvents {
+                Label("Preview · More sensitive checks. Saved results and weekly counts stay the same.", systemImage: "eye")
+                    .font(.callout).foregroundStyle(CarPalColor.accent)
+                    .accessibilityIdentifier("habits.previewNote")
+            }
+        }
+        #endif
         if let points = trip.route, points.count >= 2 {
-            TripRouteMap(points: points, events: events)
+            TripRouteMap(points: points, events: events).id(previewEvents)
         } else {
             CarPalCard {
                 Label("Route unavailable", systemImage: "map").font(.headline)
@@ -216,6 +241,9 @@ struct TripReport: View {
         } else if let data = analysis, data.seconds > 0 {
             CarPalCard {
                 VStack(alignment: .leading, spacing: 12) {
+                    if previewEvents {
+                        Label("Preview counts", systemImage: "eye").foregroundStyle(CarPalColor.accent)
+                    }
                     ForEach(DrivingHabits.Kind.allCases, id: \.self) { kind in
                         HStack {
                             Label(kind.rawValue, systemImage: kind.icon)
@@ -223,7 +251,7 @@ struct TripReport: View {
                             Text(kind == .stop && !data.hasRPM ? "—" : "\(events.filter { $0.kind == kind }.count)").bold()
                         }
                     }
-                    if trip.habits == nil {
+                    if previewEvents || trip.habits == nil {
                         let checked = Duration.seconds(data.seconds.rounded(.down)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
                         let total = Duration.seconds(trip.duration.rounded(.up)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
                         Text("Checked \(checked) of \(total) using saved speeds. Some events may be missing.")
@@ -234,10 +262,11 @@ struct TripReport: View {
                         Text("Based on \(Int(data.seconds)) seconds of closely spaced speed readings.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    Text(data.hasRPM ? "Long stops include traffic with the engine running for at least two minutes." : "We couldn’t tell when the engine was running.")
+                    let stopTime = previewEvents ? "15 seconds" : "two minutes"
+                    Text(data.hasRPM ? "Long stops include traffic with the engine running for at least \(stopTime)." : "We couldn’t tell when the engine was running.")
                         .font(.caption).foregroundStyle(.secondary)
                     if !events.isEmpty {
-                        DisclosureGroup("When it happened") {
+                        DisclosureGroup(previewEvents ? "Preview times" : "When it happened") {
                             ForEach(events) { event in
                                 HStack {
                                     Text(event.kind.rawValue)
@@ -248,7 +277,7 @@ struct TripReport: View {
                         }
                     }
                 }
-            }
+            }.id(previewEvents)
         } else {
             Text(trip.frames.filter { $0.speed != nil }.count < 2
                  ? "Too few speed readings were saved to check driving events."
