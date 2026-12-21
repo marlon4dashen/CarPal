@@ -16,6 +16,9 @@ struct DrivingHabits: Codable {
     struct Event: Codable, Identifiable {
         let kind: Kind
         let time: Date
+        var fromSpeed: Double?
+        var toSpeed: Double?
+        var seconds: Double?
         var id: Date { time }
         func nearby(_ points: [RoutePoint]) -> RoutePoint? {
             let point = points.min { abs($0.time.timeIntervalSince(time)) < abs($1.time.timeIntervalSince(time)) }
@@ -60,7 +63,11 @@ struct DrivingHabits: Codable {
             kind = change > 0 ? .acceleration : .slowdown
         }
         if let kind, previousKind != kind {
-            events.append(Event(kind: kind, time: b.time))
+            events.append(Event(kind: kind, time: b.time, fromSpeed: u, toSpeed: v,
+                                seconds: kind == .stop ? stopped : dt))
+        } else if let kind, let last = events.indices.last, events[last].kind == kind, events[last].seconds != nil {
+            events[last].toSpeed = v
+            events[last].seconds? += dt
         }
         previousKind = kind
     }

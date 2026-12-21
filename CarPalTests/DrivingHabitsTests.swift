@@ -19,6 +19,8 @@ struct DrivingHabitsTests {
         }
         #expect(h.events.map(\.kind) == [.acceleration, .slowdown, .acceleration])
         let e = try #require(h.events.first)
+        #expect(e.fromSpeed == 10 && e.toSpeed == 40 && e.seconds == 2)
+        #expect(h.events[1].fromSpeed == 40 && h.events[1].toSpeed == 10 && h.events[1].seconds == 2)
         let far = RoutePoint(time: e.time.addingTimeInterval(4), latitude: 0, longitude: 0)
         let near = RoutePoint(time: e.time.addingTimeInterval(-2), latitude: 1, longitude: 1)
         #expect(e.nearby([]) == nil)
@@ -46,6 +48,7 @@ struct DrivingHabitsTests {
             h.observe(frame(i - 1, 0), frame(i, 0), interrupted: false)
         }
         #expect(h.events.map(\.kind) == [.stop])
+        #expect(h.events.first?.seconds == 125)
         #expect(h.events.first?.time == frame(140, 0).time)
     }
 

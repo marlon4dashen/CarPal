@@ -172,6 +172,7 @@ final class TripGPS: NSObject, CLLocationManagerDelegate {
 struct TripRouteMap: View {
     let points: [RoutePoint]
     var events: [DrivingHabits.Event] = []
+    let onSelect: (DrivingHabits.Event) -> Void
     @State private var focused: Date?
     @State private var camera: MapCameraPosition = .automatic
     private var segments: [[RoutePoint]] {
@@ -196,8 +197,11 @@ struct TripRouteMap: View {
                     if focused == nil || focused == event.time, let point = event.nearby(points) {
                         let endpoint = point.time == points.first?.time || point.time == points.last?.time
                         Annotation(event.kind.rawValue, coordinate: point.coordinate, anchor: endpoint || event.kind == .acceleration ? .top : .bottom) {
-                            Image(systemName: event.kind.icon).font(.title3.bold())
-                                .foregroundStyle(.black).padding(4).background(.yellow, in: Circle())
+                            Button { onSelect(event) } label: {
+                                Image(systemName: event.kind.icon).font(.title3.bold())
+                                    .foregroundStyle(.black).padding(4).background(.yellow, in: Circle())
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityIdentifier("trip.eventPin")
                                 .accessibilityLabel(event.kind.rawValue + " " + event.time.formatted(date: .omitted, time: .standard))
                         }.annotationTitles(.hidden)
                     }

@@ -587,6 +587,12 @@ extension NX300Vehicle3DJourneyTests {
         control.tap()
         XCTAssertTrue(chip.waitForExistence(timeout: 4))
         attach("preview-on")
+        let pin = app.buttons["trip.eventPin"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        pin.tap()
+        XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForExistence(timeout: 5))
+        attach("event-detail")
+        app.buttons["Close"].tap()
         control.tap()
         XCTAssertTrue(chip.waitForNonExistence(timeout: 4))
         control.tap()
