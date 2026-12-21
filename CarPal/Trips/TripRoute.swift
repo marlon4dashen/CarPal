@@ -221,7 +221,15 @@ struct TripRouteMap: View {
         let mapped = locations.compactMap { $0 }
         let selectedPoint = events.firstIndex { $0.time == focused }.flatMap { locations[$0]?.point }
         VStack(alignment: .leading) {
-            Text("Trip route").font(.headline)
+            HStack {
+                Text("Trip route").font(.headline)
+                if mapped.contains(where: { $0.estimated }) {
+                    Text("Estimated stops").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                let summary = events.isEmpty ? "" : "\n\n\(mapped.count) of \(events.count) events have locations. Tap a dot to zoom in, then tap the icon for details. Tap a time to see an event without GPS."
+                CarPalInfo(title: "About the route", message: "The pins show the first and last recorded locations. Gaps can occur. Nearby locations may help estimate where you stopped." + summary)
+            }
             Map(position: $camera, interactionModes: .all) {
                 ForEach(segments, id: \.first?.time) { segment in
                     if segment.count > 1 {
@@ -298,16 +306,7 @@ struct TripRouteMap: View {
                         }
                     }
                 }
-                if locations.contains(where: { $0?.estimated == true }) {
-                    Text("Some stop locations are estimated from nearby readings.").font(.caption)
-                }
-                if events.count == 1 {
-                    Text(mapped.count == 1 ? "1 event matched to a nearby GPS reading" : "No nearby GPS reading for this event").font(.caption)
-                } else {
-                    Text("\(mapped.count) of \(events.count) events matched to nearby GPS readings").font(.caption)
-                }
             }
-            Text("First and last GPS readings • Gaps may occur").font(.caption).foregroundStyle(.secondary)
         }
     }
 }

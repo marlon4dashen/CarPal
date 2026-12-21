@@ -101,3 +101,7 @@ to act. Keep codes and optional measurements in detail views. Preserve urgency,
 uncertainty, units, time, placeholders and the distinction between recorded
 and live conditions. A missing reading cannot establish a healthy system.
 A low temperature reading says nothing about the amount of fluid in the car.
+
+## Results first
+
+Show the result and any action the driver needs to take. Keep warnings, missing data, meaningful uncertainty, privacy and consent visible. Move sampling counts, inspection steps, calculation rules and optional instructions into a CarPalInfo tooltip next to the feature. Give the icon a specific accessible name and a 44-point target. Review both the default view and the open tooltip.

@@ -18,6 +18,7 @@ struct DiagnosticExportButton: View {
     let title: String
     let caption: String
     let filename: String
+    var help: String? = nil
     let makeData: () throws -> Data
     @State private var exporting = false
     @State private var document: DiagnosticJSONFile?
@@ -25,12 +26,17 @@ struct DiagnosticExportButton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button {
-                do {
-                    document = DiagnosticJSONFile(data: try makeData())
-                    exporting = true
-                } catch { failed = true }
-            } label: { Label(title, systemImage: "square.and.arrow.up") }
+            HStack {
+                Button {
+                    do {
+                        document = DiagnosticJSONFile(data: try makeData())
+                        exporting = true
+                    } catch { failed = true }
+                } label: { Label(title, systemImage: "square.and.arrow.up") }
+                if let help {
+                    CarPalInfo(title: "What’s in the export", message: help)
+                }
+            }
             Text(caption)
                 .font(.caption).foregroundStyle(.secondary)
         }

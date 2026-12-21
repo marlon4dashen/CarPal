@@ -81,7 +81,11 @@ struct DrivingInsightsView: View {
     private var weeklyHabits: some View {
         CarPalCard {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Driving habits", systemImage: "steeringwheel").font(.headline)
+                HStack {
+                    Label("Driving habits", systemImage: "steeringwheel").font(.headline)
+                    Spacer()
+                    CarPalInfo(title: "About weekly counts", message: "Both weeks end at the same day and time. Only recorded parts of trips marked Driver count. A dash means there’s no data to compare.")
+                }
                 if thisWeek.drives + lastWeek.drives == 0 {
                     Text("Choose Driver on a trip with recent speed readings to see your weekly counts.")
                         .font(.callout).foregroundStyle(.secondary)
@@ -112,14 +116,9 @@ struct DrivingInsightsView: View {
                     }.font(.subheadline).monospacedDigit()
                     let replayed = thisWeek.replayed + lastWeek.replayed
                     if replayed > 0 {
-                        Text(replayed == 1
-                             ? "Includes one drive checked from saved readings. Some events may be missing."
-                             : "Includes \(replayed) drives checked from saved readings. Some events may be missing.")
-                            .font(.caption).foregroundStyle(CarPalColor.secondaryInk)
+                        Text("Some events may be missing").font(.caption).foregroundStyle(.secondary)
                             .accessibilityIdentifier("habits.weekReplay")
                     }
-                    Text("Through this time each week. Counts cover recorded parts of drives marked Driver. A dash means no readings to compare.")
-                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -180,13 +179,16 @@ struct DrivingInsightsView: View {
     private func stops(_ p: DrivingInsights.Profile) -> some View {
         CarPalCard {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Stopped with the engine running", systemImage: "pause.circle").font(.headline)
+                HStack {
+                    Label("Estimated time stopped", systemImage: "pause.circle").font(.headline)
+                    Spacer()
+                    CarPalInfo(title: "About stopped time", message: "This includes time stopped with the engine running, even at traffic lights. Gaps in readings are excluded.")
+                }
                 if p.beforeCount > 0 {
                     stopLine("Before moving", p.beforeSeconds, p.beforeCount)
                 }
                 stopLine("During the drive", p.duringSeconds, p.stopsCount)
-                Text("Estimates from closely spaced readings. Stops can include traffic lights.")
-                    .font(.caption).foregroundStyle(.secondary)
+
             }
         }
     }

@@ -220,6 +220,14 @@ struct TripReport: View {
         return trip.reportHabits
     }
 
+    private func eventHelp(_ data: DrivingHabits) -> String {
+        let duration = Duration.seconds(data.seconds.rounded(.down)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+        let preview = previewEvents ? "Preview uses more sensitive checks. Your saved counts stay the same.\n\n" : ""
+        let limit = previewEvents ? "15 seconds" : "2 minutes"
+        let stops = data.hasRPM ? "Long stops include time in traffic with the engine running for at least \(limit)." : "Long stops are unavailable because engine activity is missing."
+        return preview + "Speed readings cover \(duration). Rapid changes in speed count as events.\n\n" + stops
+    }
+
     @ViewBuilder private var habits: some View {
         let driver = selectedRole == .driver
         let analysis = driver ? displayedHabits : nil
@@ -230,11 +238,6 @@ struct TripReport: View {
             Toggle("Preview more events", isOn: $previewEvents)
                 .accessibilityIdentifier("habits.preview")
                 .onDisappear { previewEvents = false }
-            if previewEvents {
-                Label("Preview · More sensitive checks. Saved results and weekly counts stay the same.", systemImage: "eye")
-                    .font(.callout).foregroundStyle(CarPalColor.accent)
-                    .accessibilityIdentifier("habits.previewNote")
-            }
         }
         #endif
         if let points = trip.route, points.count >= 2 {
@@ -250,8 +253,12 @@ struct TripReport: View {
         } else if let data = analysis, data.seconds > 0 {
             CarPalCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    if previewEvents {
-                        Label("Preview counts", systemImage: "eye").foregroundStyle(CarPalColor.accent)
+                    HStack {
+                        Label(previewEvents ? "Preview counts" : "Driving events", systemImage: previewEvents ? "eye" : "steeringwheel")
+                            .foregroundStyle(CarPalColor.accent)
+                        Spacer()
+                        CarPalInfo(title: "How events are counted", message: eventHelp(data))
+                            .accessibilityIdentifier("habits.replay")
                     }
                     ForEach(DrivingHabits.Kind.allCases, id: \.self) { kind in
                         HStack {
@@ -260,20 +267,9 @@ struct TripReport: View {
                             Text(kind == .stop && !data.hasRPM ? "—" : "\(events.filter { $0.kind == kind }.count)").bold()
                         }
                     }
-                    if previewEvents || trip.habits == nil {
-                        let checked = Duration.seconds(data.seconds.rounded(.down)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
-                        let total = Duration.seconds(trip.duration.rounded(.up)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
-                        Text("Checked \(checked) of \(total) using saved speeds. Some events may be missing.")
-                            .font(.callout).foregroundStyle(CarPalColor.secondaryInk)
-                            .accessibilityIdentifier("habits.replay")
-                        if events.isEmpty { Text("No events found in the parts we checked.").font(.callout) }
-                    } else {
-                        Text("Based on \(Int(data.seconds)) seconds of closely spaced speed readings.")
-                            .font(.caption).foregroundStyle(.secondary)
+                    if data.seconds + 1 < trip.duration {
+                        Text("Partial trip · Some events may be missing").font(.caption).foregroundStyle(.secondary)
                     }
-                    let stopTime = previewEvents ? "15 seconds" : "two minutes"
-                    Text(data.hasRPM ? "Long stops include traffic with the engine running for at least \(stopTime)." : "We couldn’t tell when the engine was running.")
-                        .font(.caption).foregroundStyle(.secondary)
                     if !events.isEmpty {
                         DisclosureGroup(previewEvents ? "Preview times" : "When it happened") {
                             ForEach(events) { event in

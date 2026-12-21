@@ -50,30 +50,38 @@ struct DriverBrief: View {
     let trip: Trip
     @State private var selectedFact: String?
 
+    private var checkDetails: String {
+        var details = [String]()
+        if trip.events.contains(where: { $0.region == .engine && $0.duration >= 10 }) {
+            details.append("The engine stayed hot across several readings. CarPal flags temperatures of 110°C or higher for at least 10 seconds. Your car’s limit may differ.")
+        } else if !trip.brief.attention, let fact = selectedFact ?? trip.supportingFacts.first {
+            details.append(fact)
+        }
+        details.append(trip.codeChecks == 0 ? "No fault code check was recorded on this drive." : "Fault code checks · \(trip.codeChecks)")
+        if let note = trip.coverageNote { details.append(note) }
+        return details.joined(separator: "\n\n")
+    }
+
     var body: some View {
         let brief = trip.brief
         let tint = brief.attention ? CarPalColor.warning : CarPalColor.accent
         VStack(alignment: .leading, spacing: 12) {
-            Label(brief.title, systemImage: brief.attention ? "exclamationmark.triangle.fill" : "waveform.path.ecg")
-                .font(.title2.bold()).foregroundStyle(tint)
+            HStack {
+                Label(brief.title, systemImage: brief.attention ? "exclamationmark.triangle.fill" : "waveform.path.ecg")
+                    .font(.title2.bold()).foregroundStyle(tint)
+                Spacer()
+                if trip.hasOBD {
+                    CarPalInfo(title: "About this check", message: checkDetails)
+                }
+            }
             Text(brief.finding)
             Label(brief.next, systemImage: "arrow.right.circle.fill")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(tint)
-            if !brief.attention, let fact = selectedFact ?? trip.supportingFacts.first {
-                DisclosureGroup {
-                    Text(fact).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 6)
-                } label: {
-                    Label(selectedFact == nil ? "More from this drive" : "Selected by Apple Intelligence",
-                          systemImage: selectedFact == nil ? "info.circle" : "sparkles")
-                        .font(.subheadline)
-                }.tint(CarPalColor.secondaryInk)
-            }
             Divider()
             Text(trip.tripLine(distance: !trip.hasOBD)).font(.subheadline.bold())
-            if let note = trip.coverageNote {
-                Label(note, systemImage: "clock").font(.caption).foregroundStyle(.secondary)
+            if trip.coverageNote != nil {
+                Label(trip.partial ? "Partial trip" : "Estimated end", systemImage: "clock").font(.caption).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(18)
@@ -125,8 +133,11 @@ struct SystemEvidence: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(item.message)
                 Label(item.coverage, systemImage: "clock")
-                Label("Confidence · " + item.confidence.rawValue, systemImage: "chart.bar.fill")
-                Text(item.basis).font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Label("Confidence · " + item.confidence.rawValue, systemImage: "chart.bar.fill")
+                    Spacer()
+                    CarPalInfo(title: "About confidence", message: item.basis)
+                }
                 if item.region == .engine || item.region == .electrical {
                     let engine = item.region == .engine
                     let key = engine ? "coolantTemperature" : "controlModuleVoltage"

@@ -152,13 +152,13 @@ struct TripAssessmentTests {
 
     @Test func briefUsesActualChecksAndSeparatesMissingData() {
         var trip = drive(samples: 13)
-        #expect(trip.brief.finding.contains("didn’t check"))
+        #expect(trip.brief.finding.contains("weren’t checked"))
         trip.readiness = TripReadiness(time: base, completed: 5, total: 5, lightOn: false, confirmed: 0, checks: 1)
         #expect(trip.brief.title == "Engine light was off")
         trip.recordCodes(TroubleCodeReport(), at: base)
         trip.recordCodes(TroubleCodeReport(), at: base.addingTimeInterval(50))
         #expect(trip.brief.title == "No fault codes found")
-        #expect(trip.brief.finding.contains("2 times"))
+        #expect(trip.brief.finding == "The check engine light was off at the last check.")
         #expect(trip.supportingFacts.first?.contains("all 5") == true)
         trip.readiness?.completed = 3
         #expect(trip.brief.finding.contains("3 of 5"))

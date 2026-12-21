@@ -27,3 +27,7 @@ Keep the UI simple and visual. Prefer recognizable icons and images over explana
 - Review README.md each iteration. Update descriptions, setup steps and limitations when behavior changes. Refresh representative screenshots in docs/screenshots when visible flows change. Use simulated data and exclude private routes, VINs, credentials and personal files.
 - Verify the remote branch contains the commit. Report the commit ID, tests, evidence and any unresolved issues. If the push fails, preserve local commits and explain the blocker. Never force-push to bypass divergence.
 - After each tested and pushed iOS milestone, automatically build and install CarPal in place on the owner’s paired iPhone 17 Pro (你说是就是) using Xcode. Verify installation and report the result. If unavailable, report deployment pending. Never uninstall, erase data, or substitute another device.
+
+## Results first
+
+Show the result and any action the driver needs to take. Keep warnings, missing data, meaningful uncertainty, privacy and consent visible. Move sampling counts, inspection steps, calculation rules and optional instructions into a CarPalInfo tooltip next to the feature. Give the icon a specific accessible name and a 44-point target. Review both the default view and the open tooltip.

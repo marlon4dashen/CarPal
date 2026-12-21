@@ -103,3 +103,34 @@ struct CarPalQuietButtonStyle: ButtonStyle {
             }
     }
 }
+
+struct CarPalInfo: View {
+    let title: String
+    let message: String
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: {
+            Image(systemName: "info.circle").font(.body)
+                .foregroundStyle(CarPalColor.accent)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .popover(isPresented: $showing) {
+            ViewThatFits(in: .vertical) {
+                explanation.fixedSize(horizontal: false, vertical: true)
+                ScrollView { explanation }
+            }
+            .frame(idealWidth: 270, maxWidth: 300)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private var explanation: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            Text(message).font(.subheadline)
+        }.padding()
+    }
+}

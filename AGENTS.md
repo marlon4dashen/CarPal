@@ -20,3 +20,7 @@ Use `$convert-to-user-friendly-messages` when writing or changing user-facing
 copy. Have the UX Designer check the wording against the original evidence
 and the available space. If the skill is unavailable, follow the plain-language
 guidance in the project UX role. Keep developer diagnostics unchanged.
+
+## Results first
+
+Show the result and any action the driver needs to take. Keep warnings, missing data, meaningful uncertainty, privacy and consent visible. Move sampling counts, inspection steps, calculation rules and optional instructions into a CarPalInfo tooltip next to the feature. Give the icon a specific accessible name and a 44-point target. Review both the default view and the open tooltip.

@@ -226,19 +226,16 @@ extension Trip {
                          next: "Look for progress in the next trip report.")
         }
         if codeChecks > 0 || readiness != nil {
-            let codes = codeChecks == 1 ? "CarPal checked once during this drive." : "CarPal checked \(codeChecks) times during this drive."
-            let light = "The check engine light was off at the last check."
-            let finding = codeChecks == 0
-                ? "CarPal checked the light but didn’t read individual fault codes."
-                : codes + (readiness == nil ? "" : " " + light)
+            let finding = codeChecks == 0 ? "Fault codes unavailable." :
+                readiness == nil ? "Check engine light status unavailable." : "The check engine light was off at the last check."
             return Brief(title: codeChecks > 0 ? "No fault codes found" : "Engine light was off",
                          finding: finding,
                          next: codeChecks == 0 ? "For a fault code check, open Advanced Tools when parked." : engine.confidence == .low || engine.confidence == .unknown
                             ? "Keep the adapter connected on your next drive for a clearer picture of engine temperature."
-                            : "These checks suggest no extra action. Keep your usual service schedule.")
+                            : "Keep your usual service schedule.")
         }
         if engine.confidence == .high || engine.confidence == .moderate {
-            return Brief(title: "No high temperature recorded", finding: "CarPal sampled engine temperature but didn’t check for fault codes.",
+            return Brief(title: "No high temperature recorded", finding: "Fault codes weren’t checked.",
                          next: "For a fault code check, open Advanced Tools when parked.")
         }
         return Brief(title: "Limited vehicle data",

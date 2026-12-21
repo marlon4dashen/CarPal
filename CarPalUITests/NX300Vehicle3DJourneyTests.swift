@@ -94,7 +94,7 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
             attach(full ? "role-menu" : "light-role-menu")
             app.buttons["Driver"].tap()
             XCTAssertTrue(app.buttons["Driver"].waitForNonExistence(timeout: 4))
-            if full { XCTAssertTrue(app.staticTexts["2 of 2 events matched to nearby GPS readings"].waitForExistence(timeout: 4)) }
+            if full { XCTAssertTrue(app.buttons["trip.focusEvent"].firstMatch.waitForExistence(timeout: 4)) }
             attach(full ? "role-driver" : "light-role-driver")
             if full {
                 let chip = app.buttons.matching(identifier: "trip.focusEvent").firstMatch
@@ -168,7 +168,7 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         let details = button("Fuel details", in: app)
         if !details.isHittable { app.swipeUp() }
         details.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Estimates cover'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["About this estimate"].firstMatch.waitForExistence(timeout: 5))
         attach("fuel-details")
         price.tap()
         let regional = app.buttons["Regional average"]
@@ -539,7 +539,7 @@ extension NX300Vehicle3DJourneyTests {
             latest.tap()
             XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
             if !sparse {
-                XCTAssertTrue(app.staticTexts["2 of 2 events matched to nearby GPS readings"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["trip.focusEvent"].firstMatch.waitForExistence(timeout: 5))
                 attach("legacy-habits-map")
             }
             let evidence = app.descendants(matching: .any)[sparse ? "habits.unavailable" : "habits.replay"]
@@ -653,11 +653,52 @@ extension NX300Vehicle3DJourneyTests {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.8)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.2)
         XCTAssertTrue(app.staticTexts["Preview counts"].exists)
         attach("preview-counts")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'using saved speeds'")).firstMatch.exists)
+        app.buttons["habits.replay"].tap()
+        XCTAssertTrue(app.staticTexts["How events are counted"].waitForExistence(timeout: 4))
+        attach("counts-help")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.15)).tap()
         app.buttons["Preview times"].firstMatch.tap()
         let row = app.buttons["trip.eventRow"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 4))
         row.tap()
         XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForExistence(timeout: 5))
         attach("row-tooltip")
+    }
+}
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testReportHelp() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory", "-legacyHabits",
+                               "-simulateFuel", "-fuelGap", "-appearance.theme", "light"]
+        app.launch()
+        registerIfNeeded(app)
+        func help(_ title: String, _ name: String) {
+            let control = app.buttons[title].firstMatch
+            XCTAssertTrue(control.waitForExistence(timeout: 6))
+            if !control.isHittable { app.swipeUp() }
+            control.tap()
+            XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 4))
+            attach(name)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.12)).tap()
+            XCTAssertTrue(app.staticTexts[title].firstMatch.waitForNonExistence(timeout: 4))
+        }
+        app.buttons["garage.actions"].tap()
+        app.buttons["Trip History"].tap()
+        app.buttons["trip.insights"].tap()
+        help("About weekly counts", "weekly-help")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["trip.latest"].tap()
+        help("About the route", "route-help")
+        app.buttons["report.Efficiency"].tap()
+        attach("fuel")
+        help("About this estimate", "fuel-help")
+        help("What’s in the export", "export-help")
+        app.buttons["report.Health"].tap()
+        attach("health-light")
+        help("About this check", "health-help")
     }
 }

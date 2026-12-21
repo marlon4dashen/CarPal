@@ -158,4 +158,4 @@ Tap a yellow [route dot](docs/screenshots/stop-overview.png) or a time chip to z
 
 Long stops use the first fix during the stop or a fix up to three seconds before it. If neither exists, CarPal can estimate the location from two fixes within 12 seconds on either side of the stop and within 30 metres of each other. Older trips need enough saved readings to recover the stop interval. Posted speed limits are unavailable.
 
-In a saved vehicle trip marked **Driver**, open **Habits → Preview more events** to try more sensitive checks on saved readings. [Preview example](docs/screenshots/preview-counts.png). Switch it off or leave Habits to return to normal. The preview never changes recorded events or weekly comparisons.
+In a saved vehicle trip marked **Driver**, open **Habits → Preview more events** to try more sensitive checks on saved readings. [Preview counts](docs/screenshots/preview-counts.png) show events first. Tap ⓘ for [counting rules and coverage](docs/screenshots/counts-help.png). Switch it off or leave Habits to return to normal. The preview never changes recorded events or weekly comparisons.

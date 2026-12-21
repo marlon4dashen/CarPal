@@ -52,8 +52,11 @@ struct DriveComparisonView: View {
                             Divider()
                             comparison(item, showCount: baseline.comparisons.contains { $0.count > 0 })
                         }
-                        Text("Each drive counts once. Usual is the middle of at least 3 earlier drive medians. Limited readings are excluded. Differences alone don’t indicate a fault.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                        HStack {
+                            Text("A difference alone doesn’t indicate a fault.").font(.footnote)
+                            Spacer()
+                            CarPalInfo(title: "How drives are compared", message: "Your usual value comes from at least three similar drives. Each drive contributes one typical reading. Drives with too little data are skipped.")
+                        }
                     } else if failed {
                         Text("Couldn’t load earlier drives. Reopen the report to try again.")
                     } else if baseline != nil {

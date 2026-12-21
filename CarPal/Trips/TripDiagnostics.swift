@@ -103,7 +103,7 @@ struct TripDebugExport: View {
     let trip: Trip
     var body: some View {
         DiagnosticExportButton(title: "Export trip diagnostics",
-            caption: "Includes recording counts, timing, last OBD speed and RPM. No coordinates or VIN.",
-            filename: "CarPal-trip-diagnostics") { try TripDebugReport(trip).data() }
+            caption: "Excludes your location and VIN.",
+            filename: "CarPal-trip-diagnostics", help: "The file includes recording times, reading counts, and the last vehicle and engine speeds. It can help troubleshoot a missing trip or route.") { try TripDebugReport(trip).data() }
     }
 }

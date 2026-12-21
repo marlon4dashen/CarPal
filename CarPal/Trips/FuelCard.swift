@@ -90,20 +90,19 @@ struct FuelCard: View {
                         VStack(alignment: .leading, spacing: 10) { metrics }
                     }
                     if summary.distancePartial && summary.km != nil {
-                        Text("Distance covers recorded sections only.").font(.caption)
+                        Text("Partial distance").font(.caption)
                     }
                     if let first = summary.firstFuelDate {
-                        if summary.partial {
-                            Label(coverage,
-                                  systemImage: "clock.badge.exclamationmark")
-                                .font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            Text(summary.partial ? "Partial fuel estimate" : "Fuel estimate").font(.subheadline)
+                            Spacer()
+                            CarPalInfo(title: "About this estimate", message: (summary.partial ? coverage + " " : "") + "Only sections with both speed and fuel readings count.")
                         }
                         DisclosureGroup("Fuel details") {
                             VStack(alignment: .leading, spacing: 8) {
                                 if let rate = summary.per100 {
                                     Text("≈ \(rate.formatted(.number.precision(.fractionLength(1)))) L/100 km")
                                 }
-                                Text("Estimates cover only sections with both speed and fuel readings.")
                                 if let settings, settings.automatic {
                                     Text(settings.label)
                                     if resolved == request {
