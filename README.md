@@ -32,6 +32,17 @@ Open **Trip History** and choose a report. **Habits** maps recorded speed change
 
 Trip reports replace Quick Scan and its history screen. Older saved scan records remain local and are excluded from trip assessments.
 
+## Vehicle Capability Scan
+
+With the adapter connected and the car parked, open **••• → Advanced Tools → Vehicle Capability Scan → Start scan**. The scan checks all eight standard live-data support pages, tries each listed reading, and makes additional fuel checks. Open **All readings** for individual results. A reply means the car answered during this check. Some responses still need interpretation before CarPal can use them on trips.
+
+Choose **Export scan** before leaving to save a local JSON file with the scan time, discovery pages, requests and matching response bytes. The file excludes vehicle identity and GPS. The scan does not send commands that change the car or probe manufacturer-specific services.
+
+<p align="center">
+  <img src="docs/screenshots/capability-complete.png" width="30%" alt="Simulated fuel and capability results">
+  <img src="docs/screenshots/capability-expanded.png" width="30%" alt="Listed readings and extra fuel checks">
+</p>
+
 ## Distance and fuel costs
 
 Open **Trip History → Driving insights → This week** for the local calendar week so far. Finished trips count by start date, including unconfirmed trips with vehicle readings. Passenger, transit and phone-only trips stay out. Open an individual trip to see its own recorded distance and any available fuel estimates.

@@ -1,7 +1,7 @@
 import Foundation
 import OSLog
 
-actor StandardOBDDiagnosticService: OBDCapabilityDiscovering, OBDSessionInitializing,
+actor StandardOBDDiagnosticService: CapabilityScanning, OBDCapabilityDiscovering, OBDSessionInitializing,
     VehicleIdentityReading, TroubleCodeReading, ReadinessReading, FreezeFrameReading,
     LiveDataReading, Mode06Reading, DiagnosticProfileContextConfiguring {
     nonisolated private static let logger = Logger(
@@ -52,6 +52,12 @@ actor StandardOBDDiagnosticService: OBDCapabilityDiscovering, OBDSessionInitiali
     func setDiagnosticProfile(id: String?, version: String?) async {
         diagnosticProfileID = id
         diagnosticProfileVersion = version
+    }
+
+    func scanCapabilities(simulated: Bool, update: @escaping @Sendable (CapabilityScan) async -> Void) async throws -> CapabilityScan {
+        try await scheduler.withExclusiveLease(named: "Vehicle capability scan") { session in
+            await CapabilityScan.run(in: session, simulated: simulated, update: update)
+        }
     }
 
     func discoverSupport() async throws -> OBDSupportReport {

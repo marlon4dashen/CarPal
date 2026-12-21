@@ -393,6 +393,8 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ELMCommandExecuting,
         case "0107": "41 07 8B"
         case "010C": nextScriptedRPM()
         case "010D": scenario == .moving ? "41 0D 16" : "41 0D 00"
+        case "0110": "41 10 01 A4"
+        case "012F": "41 2F 80"
         case "0111": "41 11 2B"
         case "0142": "41 42 37 78"
         case "0900": "49 00 50 40 00 00"

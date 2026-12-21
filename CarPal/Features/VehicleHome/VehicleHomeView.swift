@@ -16,6 +16,7 @@ struct VehicleHomeView: View {
     let onTroubleCodes: () -> Void
     let onReadiness: () -> Void
     let onFreezeFrame: () -> Void
+    let onCapabilities: () -> Void
     let onLiveData: () -> Void
     let onMode06: () -> Void
     let onSettings: () -> Void
@@ -120,6 +121,12 @@ struct VehicleHomeView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 12)
             }
 
+            diagnosticToolButton(
+                title: "Vehicle Capability Scan",
+                detail: "Find out which readings your car can share",
+                systemImage: "dot.radiowaves.left.and.right",
+                action: onCapabilities
+            )
             diagnosticToolButton(
                 title: "Trouble Codes",
                 detail: "Start here to see which codes the vehicle reported",

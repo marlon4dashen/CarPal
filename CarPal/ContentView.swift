@@ -56,8 +56,9 @@ private struct VehicleAppFlow: View {
     @AppStorage("automaticTrips") private var automatic = false
     @AppStorage("phoneTrips") private var phoneEnabled = false
     private var simulated: Bool { DebugLaunchConfiguration.usesMockAdapter }
+    @State private var checkingCapabilities = false
     private var blocked: Bool {
-        path.contains { [.liveData, .troubleCodes, .mode06, .freezeFrame, .readiness].contains($0) }
+        checkingCapabilities || path.contains { [.liveData, .troubleCodes, .mode06, .freezeFrame, .readiness].contains($0) }
     }
 
     @State private var path: [VehicleAppRoute] = []
@@ -94,6 +95,7 @@ private struct VehicleAppFlow: View {
                         onTroubleCodes: { openDiagnosticTool(.troubleCodes) },
                         onReadiness: { openDiagnosticTool(.readiness) },
                         onFreezeFrame: { openDiagnosticTool(.freezeFrame) },
+                        onCapabilities: { openDiagnosticTool(.capabilities) },
                         onLiveData: { openDiagnosticTool(.liveData) },
                         onMode06: { openDiagnosticTool(.mode06) },
                         onSettings: { showsSettings = true }
@@ -199,6 +201,10 @@ private struct VehicleAppFlow: View {
             ReadinessView(reader: vehicleIntegration.readinessReader)
         case .freezeFrame:
             FreezeFrameView(reader: vehicleIntegration.freezeFrameReader)
+        case .capabilities:
+            if let vehicle = store.vehicle {
+                CapabilityScanView(integration: vehicleIntegration, vehicle: vehicle.draft, vin: vehicle.vin, simulated: simulated, scanning: $checkingCapabilities)
+            }
         case .liveData:
             LiveDataView(reader: vehicleIntegration.liveDataReader)
         case .mode06:
@@ -462,6 +468,7 @@ private enum VehicleAppRoute: Hashable {
     case troubleCodes
     case readiness
     case freezeFrame
+    case capabilities
     case liveData
     case mode06
 }

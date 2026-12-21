@@ -461,3 +461,63 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         add(attachment)
     }
 }
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testVehicleCapabilityScan() { verifyCapabilities(moving: false) }
+
+    @MainActor
+    func testCapabilityMoving() { verifyCapabilities(moving: true) }
+
+    @MainActor
+    private func verifyCapabilities(moving: Bool) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        _ = launchGarage(app, scenario: moving ? "moving" : "healthy")
+        app.buttons["Settings"].tap()
+        let connect = app.buttons["adapter.connect"]
+        if connect.waitForExistence(timeout: 3) {
+            tap(connect, in: app)
+            XCTAssertTrue(connect.waitForNonExistence(timeout: 6))
+        }
+        app.buttons["Done"].tap()
+        app.buttons["garage.actions"].tap()
+        app.buttons["Advanced Tools"].tap()
+        let tool = button("Vehicle Capability Scan", in: app)
+        XCTAssertTrue(tool.waitForExistence(timeout: 5))
+        XCTAssertTrue(tool.wait(for: \.isEnabled, toEqual: true, timeout: 8))
+        attach("capability-tools")
+        tool.tap()
+        let start = app.buttons["capability.start"]
+        let stop = app.buttons["capability.stop"]
+        XCTAssertTrue(start.waitForExistence(timeout: 6))
+        attach("capability-ready")
+        tap(start, in: app)
+        if moving {
+            XCTAssertTrue(app.staticTexts["Scan stopped. Park before trying again."].waitForExistence(timeout: 6))
+            XCTAssertFalse(app.buttons["capability.export"].exists)
+            attach("capability-moving")
+            return
+        }
+        XCTAssertTrue(stop.waitForExistence(timeout: 3))
+        attach("capability-progress")
+        tap(stop, in: app)
+        XCTAssertTrue(app.staticTexts["Scan stopped"].waitForExistence(timeout: 6))
+        attach("capability-stopped")
+        tap(start, in: app)
+        XCTAssertTrue(app.staticTexts["Scan complete"].waitForExistence(timeout: 20))
+        attach("capability-complete")
+        tap(app.buttons["capability.list"], in: app)
+        app.swipeUp()
+        attach("capability-expanded")
+        app.swipeDown()
+        tap(app.buttons["capability.list"], in: app)
+        let export = app.buttons["capability.export"]
+        XCTAssertTrue(export.waitForExistence(timeout: 4))
+        XCTAssertTrue(export.label.contains("Export scan"))
+        tap(export, in: app)
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 6)
+                      || app.buttons["Copy"].exists || app.buttons["Save to Files"].exists)
+        attach("capability-export")
+    }
+}
