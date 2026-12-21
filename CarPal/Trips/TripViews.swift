@@ -151,9 +151,6 @@ struct TripReport: View {
                 TripDebugExport(trip: trip)
             }.padding()
         }.id(page)
-        .sheet(item: $selectedEvent) { event in
-            DrivingEventDetail(event: event, preview: previewEvents)
-        }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .background(CarPalCanvas()).navigationTitle("Trip report").navigationBarTitleDisplayMode(.inline)
     }
@@ -207,14 +204,12 @@ struct TripReport: View {
     private var previewEvents: Bool { false }
     #endif
 
-    @State private var selectedEvent: DrivingHabits.Event?
-
-    private func showEvent(_ event: DrivingHabits.Event) {
+    private func resolveEvent(_ event: DrivingHabits.Event) -> DrivingHabits.Event {
         if event.seconds == nil, !previewEvents,
            let match = trip.replaySavedHabits()?.events.first(where: { $0.time == event.time && $0.kind == event.kind }) {
-            selectedEvent = match
+            return match
         } else {
-            selectedEvent = event
+            return event
         }
     }
 
@@ -243,7 +238,7 @@ struct TripReport: View {
         }
         #endif
         if let points = trip.route, points.count >= 2 {
-            TripRouteMap(points: points, events: events, onSelect: showEvent).id(previewEvents)
+            TripRouteMap(points: points, events: events, preview: previewEvents, resolve: resolveEvent).id(previewEvents)
         } else {
             CarPalCard {
                 Label("Route unavailable", systemImage: "map").font(.headline)
@@ -282,14 +277,14 @@ struct TripReport: View {
                     if !events.isEmpty {
                         DisclosureGroup(previewEvents ? "Preview times" : "When it happened") {
                             ForEach(events) { event in
-                                Button { showEvent(event) } label: {
+                                EventTooltipButton(event: event, preview: previewEvents, resolve: resolveEvent) {
                                     HStack {
                                         Label(event.kind.rawValue, systemImage: event.kind.icon)
                                         Spacer()
                                         Text(event.time.formatted(date: .omitted, time: .standard))
                                         Image(systemName: "chevron.right")
                                     }.font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
-                                }.buttonStyle(.plain)
+                                }.buttonStyle(.plain).accessibilityIdentifier("trip.eventRow")
                             }
                         }
                     }
@@ -410,12 +405,25 @@ private struct TripInspection: View {
     }
 }
 
+struct EventTooltipButton<Content: View>: View {
+    let event: DrivingHabits.Event
+    let preview: Bool
+    let resolve: (DrivingHabits.Event) -> DrivingHabits.Event
+    @ViewBuilder let content: () -> Content
+    @State private var selection: DrivingHabits.Event?
+
+    var body: some View {
+        Button { selection = resolve(event) } label: { content() }
+            .popover(item: $selection) { selected in
+                DrivingEventDetail(event: selected, preview: preview)
+                    .presentationCompactAdaptation(.popover)
+            }
+    }
+}
+
 private struct DrivingEventDetail: View {
     let event: DrivingHabits.Event
     let preview: Bool
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var size
-
     private var detail: String {
         guard let seconds = event.seconds else { return "This drive saved only the event type and time." }
         let duration = seconds.formatted(.number.precision(.fractionLength(0...1))) + " s"
@@ -426,23 +434,18 @@ private struct DrivingEventDetail: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Label(event.kind.rawValue, systemImage: event.kind.icon).font(.headline)
-                    Spacer()
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark.circle.fill").font(.title2).frame(width: 44, height: 44)
-                    }.accessibilityLabel("Close")
-                }
-                Text(detail).font(.title2.bold()).accessibilityIdentifier("trip.eventDetail")
-                Text((preview ? "Preview · " : "") + "Detected at " + event.time.formatted(date: .omitted, time: .standard))
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if event.kind != .stop {
-                    Label("Speed limit unavailable", systemImage: "speedometer").font(.callout).foregroundStyle(.secondary)
-                }
-            }.padding(20)
-        }.background(CarPalCanvas()).presentationDragIndicator(.visible)
-            .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(260), .large])
+        VStack(alignment: .leading, spacing: 6) {
+            Label(event.kind.rawValue, systemImage: event.kind.icon).font(.headline)
+            Text(detail).font(.subheadline).accessibilityIdentifier("trip.eventDetail")
+            Text((preview ? "Preview · " : "") + event.time.formatted(date: .omitted, time: .standard))
+                .font(.caption).foregroundStyle(.secondary)
+            if event.kind != .stop {
+                Label("Speed limit unavailable", systemImage: "speedometer")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: 245, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(16)
     }
 }

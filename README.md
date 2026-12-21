@@ -154,6 +154,6 @@ See [automatic trip reports](documents/Impl/Automatic_Trip_Reports.md) and [trip
 
 ### Testing driving events in Debug builds
 
-Tap a yellow map pin or an event in the expanded time list to see [event details](docs/screenshots/event-detail.png). Saved readings can show speed changes and stop duration. Posted speed limits are unavailable.
+Tap a yellow map pin or an event in the expanded time list to see [event details](docs/screenshots/event-detail.png) in a tooltip. Tap outside to dismiss it. Saved readings can show speed changes and stop duration. Posted speed limits are unavailable.
 
 In a saved vehicle trip marked **Driver**, open **Habits → Preview more events** to try more sensitive checks on saved readings. [Preview example](docs/screenshots/preview-counts.png). Switch it off or leave Habits to return to normal. The preview never changes recorded events or weekly comparisons.

@@ -591,8 +591,9 @@ extension NX300Vehicle3DJourneyTests {
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         pin.tap()
         XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForExistence(timeout: 5))
-        attach("event-detail")
-        app.buttons["Close"].tap()
+        attach("event-tooltip")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.2)).tap()
+        XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForNonExistence(timeout: 4))
         control.tap()
         XCTAssertTrue(chip.waitForNonExistence(timeout: 4))
         control.tap()
@@ -609,5 +610,11 @@ extension NX300Vehicle3DJourneyTests {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.8)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.2)
         XCTAssertTrue(app.staticTexts["Preview counts"].exists)
         attach("preview-counts")
+        app.buttons["Preview times"].firstMatch.tap()
+        let row = app.buttons["trip.eventRow"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForExistence(timeout: 5))
+        attach("row-tooltip")
     }
 }
