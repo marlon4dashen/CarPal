@@ -7,6 +7,8 @@ struct TripFrame: Codable {
     // One auxiliary PID is scheduled per sweep. Keep the slot even on failure.
     var scheduledExtra: String?
     var rotationWidth: Int?
+    // Keep recording boundaries even when intermediate chart points are dropped.
+    var recordingSegment: Int?
     var speed: Double? { values["vehicleSpeed"] }
     var rpm: Double? { values["engineRPM"] }
 }
@@ -188,10 +190,12 @@ struct Trip: Codable, Identifiable {
             let continuous = !interrupted && last.values[key] != nil && delta <= Self.sampleWindow
             stats[key, default: TripStat()].add(value, interval: continuous ? max(0, delta) : 0)
         }
+        let segment = interrupted ? count : last.recordingSegment
         interrupted = false
         last = frame
+        last.recordingSegment = segment
         if count % strideSize == 0 {
-            frames.append(frame)
+            frames.append(last)
             if frames.count >= 600 {
                 frames = frames.enumerated().compactMap { $0.offset.isMultiple(of: 2) ? $0.element : nil }
                 strideSize *= 2

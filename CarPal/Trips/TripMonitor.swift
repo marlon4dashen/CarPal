@@ -619,6 +619,15 @@ final class TripMonitor {
             }
             let frame = TripFrame(time: start.addingTimeInterval(Double(i * 5)), values: readings)
             if var trip = demo.receive(frame, vehicle: id, name: name, simulated: true, combustion: true) {
+                if arguments.contains("-legacyHabits") {
+                    trip.habits = nil
+                    trip.role = .driver
+                    if arguments.contains("-sparseHabits") {
+                        trip.frames = trip.frames.enumerated().compactMap { $0.offset.isMultiple(of: 2) ? $0.element : nil }
+                    } else {
+                        trip.frames.removeAll { $0.time.timeIntervalSince(start) < 15 }
+                    }
+                }
                 trip.route = (0...21).map { index in
                     let step = Double(index)
                     return RoutePoint(time: start.addingTimeInterval(step * 5),

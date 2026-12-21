@@ -521,3 +521,46 @@ extension NX300Vehicle3DJourneyTests {
         attach("capability-export")
     }
 }
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testHistoricalHabits() {
+        continueAfterFailure = false
+        for sparse in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory", "-legacyHabits",
+                                   sparse ? "-sparseHabits" : "-simulateHabits", "-appearance.theme", sparse ? "light" : "dark"]
+            app.launch()
+            registerIfNeeded(app)
+            app.buttons["garage.actions"].tap()
+            app.buttons["Trip History"].tap()
+            let latest = app.buttons["trip.latest"]
+            XCTAssertTrue(latest.waitForExistence(timeout: 8))
+            latest.tap()
+            XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
+            if !sparse {
+                XCTAssertTrue(app.staticTexts["2 of 2 events matched to nearby GPS readings"].waitForExistence(timeout: 5))
+                attach("legacy-habits-map")
+            }
+            let evidence = app.descendants(matching: .any)[sparse ? "habits.unavailable" : "habits.replay"]
+            for _ in 0..<4 {
+                if evidence.isHittable && evidence.frame.maxY < app.frame.height * 0.82 { break }
+                let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.78))
+                edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.39)),
+                           withVelocity: .slow, thenHoldForDuration: 0.2)
+            }
+            XCTAssertTrue(evidence.isHittable)
+            attach(sparse ? "legacy-habits-unavailable" : "legacy-habits-coverage")
+            if !sparse {
+                app.navigationBars.buttons.firstMatch.tap()
+                app.buttons["trip.insights"].tap()
+                let weekly = app.descendants(matching: .any)["habits.weekReplay"]
+                XCTAssertTrue(weekly.waitForExistence(timeout: 8))
+                if !weekly.isHittable { app.swipeUp() }
+                XCTAssertTrue(weekly.isHittable)
+                attach("legacy-habits-week")
+            }
+            app.terminate()
+        }
+    }
+}

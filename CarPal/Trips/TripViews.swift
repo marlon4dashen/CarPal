@@ -200,7 +200,8 @@ struct TripReport: View {
 
     @ViewBuilder private var habits: some View {
         let driver = selectedRole == .driver
-        let events = driver ? trip.habits?.events ?? [] : []
+        let analysis = driver ? trip.resolvedHabits : nil
+        let events = analysis?.events ?? []
         Text(comparisonTrip.tripLine(distance: true)).font(.subheadline.bold())
         if let points = trip.route, points.count >= 2 {
             TripRouteMap(points: points, events: events)
@@ -212,7 +213,7 @@ struct TripReport: View {
         }
         if !driver {
             Text(selectedRole == .unknown ? "If you drove, choose Driver above to see your driving habits." : "This trip doesn’t count toward your driving habits.")
-        } else if let data = trip.habits, data.seconds > 0 {
+        } else if let data = analysis, data.seconds > 0 {
             CarPalCard {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(DrivingHabits.Kind.allCases, id: \.self) { kind in
@@ -222,7 +223,18 @@ struct TripReport: View {
                             Text(kind == .stop && !data.hasRPM ? "—" : "\(events.filter { $0.kind == kind }.count)").bold()
                         }
                     }
-                    Text("Based on \(Int(data.seconds)) seconds of closely spaced speed readings. Long stops include traffic with the engine running for at least two minutes.")
+                    if trip.habits == nil {
+                        let checked = Duration.seconds(data.seconds.rounded(.down)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+                        let total = Duration.seconds(trip.duration.rounded(.up)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+                        Text("Checked \(checked) of \(total) using saved speeds. Some events may be missing.")
+                            .font(.callout).foregroundStyle(CarPalColor.secondaryInk)
+                            .accessibilityIdentifier("habits.replay")
+                        if events.isEmpty { Text("No events found in the parts we checked.").font(.callout) }
+                    } else {
+                        Text("Based on \(Int(data.seconds)) seconds of closely spaced speed readings.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text(data.hasRPM ? "Long stops include traffic with the engine running for at least two minutes." : "We couldn’t tell when the engine was running.")
                         .font(.caption).foregroundStyle(.secondary)
                     if !events.isEmpty {
                         DisclosureGroup("When it happened") {
@@ -238,7 +250,10 @@ struct TripReport: View {
                 }
             }
         } else {
-            Text("This trip doesn’t have enough detail to count driving events.")
+            Text(trip.frames.filter { $0.speed != nil }.count < 2
+                 ? "Too few speed readings were saved to check driving events."
+                 : "We couldn’t find reliable speed readings close enough together to check this drive.")
+                .accessibilityIdentifier("habits.unavailable")
         }
         HStack {
             speed(trip.usesGPS ? "GPS average" : "Average speed", trip.average)

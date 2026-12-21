@@ -110,6 +110,14 @@ struct DrivingInsightsView: View {
                             Text(habitCount(lastWeek))
                         }.bold()
                     }.font(.subheadline).monospacedDigit()
+                    let replayed = thisWeek.replayed + lastWeek.replayed
+                    if replayed > 0 {
+                        Text(replayed == 1
+                             ? "Includes one drive checked from saved readings. Some events may be missing."
+                             : "Includes \(replayed) drives checked from saved readings. Some events may be missing.")
+                            .font(.caption).foregroundStyle(CarPalColor.secondaryInk)
+                            .accessibilityIdentifier("habits.weekReplay")
+                    }
                     Text("Through this time each week. Counts cover recorded parts of drives marked Driver. A dash means no readings to compare.")
                         .font(.caption).foregroundStyle(.secondary)
                 }

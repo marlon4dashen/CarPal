@@ -41,8 +41,9 @@ struct DrivingHabits: Codable {
         let change = (v - u) / (3.6 * dt)
         guard abs(change) <= 10 else { stopped = 0; previousKind = nil; return }
         seconds += dt
-        if a.rpm != nil && b.rpm != nil { hasRPM = true }
-        if u == 0, v == 0, (a.rpm ?? 0) > 0, (b.rpm ?? 0) > 0 {
+        let validRPM = (0...16383.75).contains(a.rpm ?? -1) && (0...16383.75).contains(b.rpm ?? -1)
+        if validRPM { hasRPM = true }
+        if validRPM, u == 0, v == 0, (a.rpm ?? 0) > 0, (b.rpm ?? 0) > 0 {
             stopped += dt
         } else { stopped = 0 }
         var kind: Kind?
@@ -57,14 +58,37 @@ struct DrivingHabits: Codable {
     }
 }
 
+extension Trip {
+    /// Prefer the full-resolution result, including an intentionally empty one.
+    /// A legacy replay never changes the saved trip or synthesizes missing samples.
+    var resolvedHabits: DrivingHabits? {
+        habits ?? replaySavedHabits()
+    }
+
+    /// Use the same per-interval rules as live capture, without replacing live results.
+    func replaySavedHabits() -> DrivingHabits? {
+        guard finished, hasOBD, duration > 0 else { return nil }
+        var result = DrivingHabits()
+        let cutoff = endTime
+        for (previous, frame) in zip(frames, frames.dropFirst()) {
+            guard frame.time > previous.time else { return nil }
+            guard previous.time >= start, frame.time <= cutoff else { continue }
+            result.observe(previous, frame, interrupted: previous.recordingSegment != frame.recordingSegment)
+        }
+        return result.seconds > 0 ? result : nil
+    }
+}
+
 struct HabitWeek {
+    var replayed = 0
     var drives = 0
     var rpmDrives = 0
     var counts = [DrivingHabits.Kind: Int]()
     var total: Int { counts.values.reduce(0, +) }
     mutating func include(_ trip: Trip, from: Date, until: Date) {
         guard trip.start >= from, trip.endTime <= until, trip.finished, trip.role == .driver,
-              let habits = trip.habits, habits.seconds > 0 else { return }
+              let habits = trip.resolvedHabits, habits.seconds > 0 else { return }
+        if trip.habits == nil { replayed += 1 }
         drives += 1
         if habits.hasRPM { rpmDrives += 1 }
         for event in habits.events { counts[event.kind, default: 0] += 1 }

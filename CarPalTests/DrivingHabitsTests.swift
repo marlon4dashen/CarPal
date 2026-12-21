@@ -68,6 +68,7 @@ struct DrivingHabitsTests {
         week.include(saved, from: start, until: end.addingTimeInterval(-1))
         t.role = .driver
         t.habits = nil
+        t.frames = [t.last]
         week.include(t, from: start, until: end)
         #expect(week.drives == 0)
         week.include(saved, from: start, until: end)
@@ -75,5 +76,76 @@ struct DrivingHabitsTests {
         #expect(week.total == 2)
         #expect(week.counts[.slowdown] == 1)
         #expect(week.counts[.acceleration] == 1)
+    }
+
+    private func legacy(_ samples: [TripFrame]) throws -> Trip {
+        let first = try #require(samples.first)
+        var t = Trip(id: UUID(), vehicleID: UUID(), name: "Saved", simulated: true, start: start, last: first)
+        for sample in samples { t.record(sample) }
+        t.finish(incomplete: false)
+        t.habits = nil
+        t.role = .driver
+        let payload = try JSONEncoder().encode(t)
+        #expect(!String(decoding: payload, as: UTF8.self).contains("\"habits\""))
+        return try JSONDecoder().decode(Trip.self, from: payload)
+    }
+
+    @Test func historicalReplayUsesOriginalTimesAndNeverWritesBack() throws {
+        var old = try legacy([frame(0, 10), frame(1, 25), frame(2, 40), frame(3, 25), frame(14, 0)])
+        let data = try #require(old.resolvedHabits)
+        #expect(data.events.map(\.kind) == [.acceleration, .slowdown])
+        #expect(data.events.map(\.time) == [frame(1, 0).time, frame(3, 0).time])
+        #expect(data.seconds == 3)
+        #expect(old.resolvedHabits?.events.count == 2)
+        #expect(old.habits == nil)
+        #expect(data.events[0].nearby(old.route ?? []) == nil)
+        var week = HabitWeek()
+        for role in [TravelRole.unknown, .passenger, .transit, .driver] {
+            old.role = role
+            week.include(old, from: start, until: old.endTime)
+        }
+        #expect(week.total == 2 && week.replayed == 1 && week.drives == 1)
+        old.habits = DrivingHabits()
+        #expect(old.resolvedHabits?.events.isEmpty == true)
+        var recent = Trip(id: UUID(), vehicleID: old.vehicleID, name: "New", simulated: true,
+                          start: start, last: frame(0, 0))
+        recent.record(frame(1, 19))
+        recent.role = .driver
+        recent.finish(incomplete: false)
+        week.include(recent, from: start, until: old.endTime)
+        #expect(week.total == 3 && week.drives == 2 && week.replayed == 1)
+    }
+
+    @Test func sparseHistoryCannotBridgeMissingSamplesOrInterruptions() throws {
+        let missing = TripFrame(time: frame(1, 0).time, values: [:])
+        var trip = try legacy([frame(0, 10), missing, frame(2, 40), frame(10, 0)])
+        #expect(trip.resolvedHabits == nil)
+        var interrupted = Trip(id: UUID(), vehicleID: UUID(), name: "Gap", simulated: true,
+                               start: start, last: frame(0, 10))
+        for i in 0...600 {
+            if i == 1 { interrupted.interrupt() }
+            interrupted.record(frame(i, i == 0 ? 10 : 40))
+        }
+        interrupted.finish(incomplete: false)
+        interrupted.habits = nil
+        #expect(interrupted.strideSize == 2)
+        #expect(interrupted.resolvedHabits?.events.isEmpty == true)
+        #expect(interrupted.resolvedHabits?.seconds == 598)
+        trip.frames = [frame(0, 10), frame(2, 10), frame(1, 30)]
+        #expect(trip.resolvedHabits == nil)
+        trip.frames = [frame(0, 10), frame(1, 10)]
+        #expect(trip.resolvedHabits?.events.isEmpty == true)
+        trip.finished = false
+        #expect(trip.resolvedHabits == nil)
+    }
+
+    @Test func longStopNeedsSavedRunningEvidence() throws {
+        let stopped = try legacy((0...24).map { frame(5 * $0, 0) })
+        #expect(stopped.resolvedHabits?.events.map(\.kind) == [.stop])
+        let speeds = try legacy((0...24).map {
+            TripFrame(time: frame(5 * $0, 0).time, values: ["vehicleSpeed": 0])
+        })
+        #expect(speeds.resolvedHabits?.hasRPM == false)
+        #expect(speeds.resolvedHabits?.events.isEmpty == true)
     }
 }
