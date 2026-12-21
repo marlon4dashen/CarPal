@@ -585,9 +585,21 @@ extension NX300Vehicle3DJourneyTests {
         let control = toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5))
         control.tap()
         XCTAssertTrue(chip.waitForExistence(timeout: 4))
+        let noGPS = app.buttons["trip.unmappedEvent"].firstMatch
+        XCTAssertTrue(noGPS.waitForExistence(timeout: 4))
         attach("stop-pin")
+        noGPS.tap()
+        XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["trip.eventDetail"].label.contains("15"))
+        attach("no-gps")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.2)).tap()
+        XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForNonExistence(timeout: 4))
+        let dot = app.buttons["trip.eventDot"].firstMatch
+        XCTAssertTrue(dot.waitForExistence(timeout: 4))
+        dot.tap()
         let pin = app.buttons["trip.eventPin"].firstMatch
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        attach("stop-focus")
         pin.tap()
         XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["trip.eventDetail"].label.contains("25"))
@@ -615,6 +627,9 @@ extension NX300Vehicle3DJourneyTests {
         control.tap()
         XCTAssertTrue(chip.waitForExistence(timeout: 4))
         attach("preview-on")
+        let dot = app.buttons["trip.eventDot"].firstMatch
+        XCTAssertTrue(dot.waitForExistence(timeout: 4))
+        dot.tap()
         let pin = app.buttons["trip.eventPin"].firstMatch
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         pin.tap()

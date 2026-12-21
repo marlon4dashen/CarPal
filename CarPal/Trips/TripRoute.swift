@@ -44,8 +44,13 @@ extension Trip {
             return
         }
         if let previous = route?.last {
+            // Retain an already-delivered stationary fix even inside the
+            // distance filter, at most once per 10 s at the same location.
+            let stationary = last.speed == 0 && (last.rpm ?? 0) > 0
+                && abs(fix.timestamp.timeIntervalSince(last.time)) <= 5
+                && fix.timestamp.timeIntervalSince(previous.time) >= 10
             guard fix.timestamp > previous.time,
-                  fix.distance(from: CLLocation(latitude: previous.latitude, longitude: previous.longitude)) >= 10 else {
+                  stationary || fix.distance(from: CLLocation(latitude: previous.latitude, longitude: previous.longitude)) >= 10 else {
                 diagnostics?.filtered += 1
                 return
             }
@@ -185,7 +190,36 @@ struct TripRouteMap: View {
         }
         return groups
     }
+    private func focus(_ event: DrivingHabits.Event, at point: RoutePoint) {
+        focused = event.time
+        camera = .region(MKCoordinateRegion(center: point.coordinate,
+                                             latitudinalMeters: 180, longitudinalMeters: 180))
+    }
+
+    @MapContentBuilder
+    private func endpoint(_ title: String, at point: RoutePoint, color: Color, shared: Bool) -> some MapContent {
+        if shared {
+            Annotation(title, coordinate: point.coordinate, anchor: .bottom) {
+                Image(systemName: "mappin.circle.fill").font(.title)
+                    .symbolRenderingMode(.palette).foregroundStyle(.white, color)
+                    .padding(.bottom, 10).allowsHitTesting(false).accessibilityLabel(title)
+            }.annotationTitles(.hidden)
+        } else {
+            Marker(title, coordinate: point.coordinate).tint(color)
+        }
+    }
+
+    private func chip(_ event: DrivingHabits.Event, missingGPS: Bool = false) -> some View {
+        let time = event.displayTime.formatted(date: .omitted, time: .standard)
+        return Label(missingGPS ? time + " · No GPS" : time, systemImage: event.kind.icon)
+            .font(.subheadline).padding(.horizontal, 10).frame(minHeight: 44)
+            .background(CarPalColor.accent.opacity(focused == event.time ? 0.25 : 0.08), in: Capsule())
+    }
+
     var body: some View {
+        let locations = events.map { $0.location(in: points) }
+        let mapped = locations.compactMap { $0 }
+        let selectedPoint = events.firstIndex { $0.time == focused }.flatMap { locations[$0]?.point }
         VStack(alignment: .leading) {
             Text("Trip route").font(.headline)
             Map(position: $camera, interactionModes: .all) {
@@ -194,24 +228,41 @@ struct TripRouteMap: View {
                         MapPolyline(coordinates: segment.map(\.coordinate)).stroke(.blue, lineWidth: 5)
                     }
                 }
-                ForEach(events) { event in
-                    if focused == nil || focused == event.time, let point = event.nearby(points) {
-                        let endpoint = point.time == points.first?.time || point.time == points.last?.time
-                        Annotation(event.kind.rawValue, coordinate: point.coordinate, anchor: endpoint || event.kind == .acceleration ? .top : .bottom) {
-                            EventTooltipButton(event: event, preview: preview, resolve: resolve) {
-                                Image(systemName: event.kind.icon).font(.title3.bold())
-                                    .foregroundStyle(.black).padding(4).background(.yellow, in: Circle())
-                                    .frame(width: 44, height: 44).contentShape(Rectangle())
-                            }.buttonStyle(.plain).accessibilityIdentifier("trip.eventPin")
+                ForEach(events.indices, id: \.self) { index in
+                    let event = events[index]
+                    if let location = locations[index], event.time == focused || selectedPoint?.time != location.point.time {
+                        let point = location.point
+                        let selected = focused == event.time
+                        Annotation(event.kind.rawValue, coordinate: point.coordinate, anchor: .center) {
+                            Group {
+                                if selected {
+                                    EventTooltipButton(event: event, preview: preview, resolve: resolve) {
+                                        Image(systemName: event.kind.icon).font(.title3.bold())
+                                            .foregroundStyle(.black).padding(4).background(.yellow, in: Circle())
+                                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                                    }.accessibilityIdentifier("trip.eventPin")
+                                } else {
+                                    Button { focus(event, at: point) } label: {
+                                        Circle().fill(.yellow).frame(width: 11, height: 11)
+                                            .overlay(Circle().stroke(.black, lineWidth: 1.5))
+                                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                                    }.accessibilityIdentifier("trip.eventDot")
+                                }
+                            }.buttonStyle(.plain)
                                 .accessibilityLabel(event.kind.rawValue + " " + event.displayTime.formatted(date: .omitted, time: .standard))
                         }.annotationTitles(.hidden)
                     }
                 }
                 if focused == nil, let first = points.first, let last = points.last {
-                    Marker("First fix", coordinate: first.coordinate).tint(.green)
-                    Marker("Last fix", coordinate: last.coordinate).tint(.red)
+                    endpoint("First fix", at: first, color: .green, shared: mapped.contains { $0.point.time == first.time })
+                    endpoint("Last fix", at: last, color: .red, shared: mapped.contains { $0.point.time == last.time })
                 }
             }.frame(height: 230).clipShape(RoundedRectangle(cornerRadius: 18))
+            .onMapCameraChange(frequency: .onEnd) { context in
+                if focused != nil && camera.positionedByUser && context.region.span.latitudeDelta > 0.004 {
+                    focused = nil
+                }
+            }
             .accessibilityIdentifier("trip.routeMap")
             .overlay(alignment: .bottomTrailing) {
                 if camera.positionedByUser || focused != nil {
@@ -228,33 +279,32 @@ struct TripRouteMap: View {
                 camera = .automatic
             }
             if !events.isEmpty {
-                let mapped = events.filter { $0.nearby(points) != nil }.count
-                if mapped > 0 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(events) { event in
-                                if let point = event.nearby(points) {
-                                    Button {
-                                        focused = event.time
-                                        camera = .region(MKCoordinateRegion(center: point.coordinate,
-                                                                            latitudinalMeters: 180, longitudinalMeters: 180))
-                                    } label: {
-                                        Label(event.displayTime.formatted(date: .omitted, time: .standard), systemImage: event.kind.icon)
-                                            .font(.subheadline).padding(.horizontal, 10).frame(minHeight: 44)
-                                            .background(CarPalColor.accent.opacity(focused == event.time ? 0.25 : 0.08), in: Capsule())
-                                    }
-                                    .accessibilityLabel(event.kind.rawValue + " " + event.displayTime.formatted(date: .omitted, time: .standard))
-                                    .accessibilityIdentifier("trip.focusEvent")
-                                    .accessibilityAddTraits(focused == event.time ? .isSelected : [])
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(events.indices, id: \.self) { index in
+                            let event = events[index]
+                            if let location = locations[index] {
+                                Button { focus(event, at: location.point) } label: {
+                                    chip(event)
                                 }
+                                .accessibilityLabel(event.kind.rawValue + " " + event.displayTime.formatted(date: .omitted, time: .standard))
+                                .accessibilityIdentifier("trip.focusEvent")
+                                .accessibilityAddTraits(focused == event.time ? .isSelected : [])
+                            } else {
+                                EventTooltipButton(event: event, preview: preview, resolve: resolve) {
+                                    chip(event, missingGPS: true)
+                                }.accessibilityIdentifier("trip.unmappedEvent")
                             }
                         }
                     }
                 }
+                if locations.contains(where: { $0?.estimated == true }) {
+                    Text("Some stop locations are estimated from nearby readings.").font(.caption)
+                }
                 if events.count == 1 {
-                    Text(mapped == 1 ? "1 event matched to a nearby GPS reading" : "No nearby GPS reading for this event").font(.caption)
+                    Text(mapped.count == 1 ? "1 event matched to a nearby GPS reading" : "No nearby GPS reading for this event").font(.caption)
                 } else {
-                    Text("\(mapped) of \(events.count) events matched to nearby GPS readings").font(.caption)
+                    Text("\(mapped.count) of \(events.count) events matched to nearby GPS readings").font(.caption)
                 }
             }
             Text("First and last GPS readings • Gaps may occur").font(.caption).foregroundStyle(.secondary)

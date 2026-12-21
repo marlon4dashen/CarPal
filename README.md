@@ -154,6 +154,8 @@ See [automatic trip reports](documents/Impl/Automatic_Trip_Reports.md) and [trip
 
 ### Testing driving events in Debug builds
 
-Tap a yellow map pin or an event in the expanded time list to see [event details](docs/screenshots/event-detail.png) in a tooltip. Tap outside to dismiss it. Saved readings can show speed changes and stop duration. Posted speed limits are unavailable. [Long stops](docs/screenshots/stop-tooltip.png) use the first GPS point during the recorded stop or a point up to three seconds before it. Older trips can recover stop times from matching saved readings.
+Tap a yellow [route dot](docs/screenshots/stop-overview.png) or a time chip to zoom to an event. Tap the enlarged icon for [details](docs/screenshots/stop-tooltip.png). **Fit route** restores the overview. Events at the same location may share a dot. Select their individual times to inspect them. **No GPS** opens details without moving the map.
+
+Long stops use the first fix during the stop or a fix up to three seconds before it. If neither exists, CarPal can estimate the location from two fixes within 12 seconds on either side of the stop and within 30 metres of each other. Older trips need enough saved readings to recover the stop interval. Posted speed limits are unavailable.
 
 In a saved vehicle trip marked **Driver**, open **Habits → Preview more events** to try more sensitive checks on saved readings. [Preview example](docs/screenshots/preview-counts.png). Switch it off or leave Habits to return to normal. The preview never changes recorded events or weekly comparisons.

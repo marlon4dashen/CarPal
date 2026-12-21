@@ -153,7 +153,11 @@ struct DrivingHabitsTests {
         }
         #expect(event.nearby([fix(0), fix(120)])?.time == start)
         #expect(event.nearby([fix(-2)])?.time == fix(-2).time)
-        #expect(event.nearby([fix(-8), fix(136)]) == nil)
+        #expect(event.location(in: [fix(-8), fix(136)])?.estimated == true)
+        #expect(event.nearby([fix(-8)]) == nil)
+        #expect(event.nearby([fix(-13), fix(136)]) == nil)
+        #expect(event.nearby([fix(-8), fix(150)]) == nil)
+        #expect(event.nearby([fix(-8), RoutePoint(time: fix(136).time, latitude: 43.002, longitude: -79)]) == nil)
         #expect(event.nearby([fix(35)])?.time == fix(35).time)
         trip.habits = trip.reportHabits
         trip.habits?.events[0].stopStart = nil

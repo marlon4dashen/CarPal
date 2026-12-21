@@ -262,6 +262,19 @@ struct TripTests {
         #expect(trip.coverageNote?.contains("continuous") == true)
     }
 
+    @Test func stationaryFixSurvivesDistanceFilteringWithoutSavingEveryUpdate() {
+        var trip = Trip(id: UUID(), vehicleID: car, name: "Test", simulated: false,
+                        start: base, last: TripFrame(time: base, values: ["vehicleSpeed": 20]))
+        for second in [0, 10, 11, 21] {
+            let time = base.addingTimeInterval(Double(second))
+            if second == 10 { trip.record(TripFrame(time: time, values: ["vehicleSpeed": 0, "engineRPM": 800])) }
+            let point = CLLocation(coordinate: .init(latitude: 43, longitude: -79),
+                                   altitude: 0, horizontalAccuracy: 10, verticalAccuracy: 10, timestamp: time)
+            trip.appendLocation(point, now: time)
+        }
+        #expect(trip.route?.map(\.time) == [base, base.addingTimeInterval(10)])
+    }
+
     @Test func routeUsesOnlyAccurateOrderedTripFixes() throws {
         let first = TripFrame(time: base, values: ["vehicleSpeed": 20])
         var trip = Trip(id: UUID(), vehicleID: car, name: "Test", simulated: false,

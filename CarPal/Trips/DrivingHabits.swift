@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 struct DrivingHabits: Codable {
     enum Kind: String, Codable, CaseIterable {
@@ -27,17 +28,33 @@ struct DrivingHabits: Codable {
             return stopStart.addingTimeInterval(seconds)
         }
         var id: Date { time }
-        func nearby(_ points: [RoutePoint]) -> RoutePoint? {
+        struct Location {
+            let point: RoutePoint
+            var estimated = false
+        }
+
+        func nearby(_ points: [RoutePoint]) -> RoutePoint? { location(in: points)?.point }
+
+        func location(in points: [RoutePoint]) -> Location? {
             if let stopStart, let stopEnd {
-                // GPS can be silent throughout a stop. Prefer fixes inside it.
                 if let fix = points.first(where: { $0.time >= stopStart && $0.time <= stopEnd }) {
-                    return fix
+                    return Location(point: fix)
                 }
-                return points.last { (0...3).contains(stopStart.timeIntervalSince($0.time)) }
+                guard let before = points.last(where: { $0.time < stopStart }) else { return nil }
+                let age = stopStart.timeIntervalSince(before.time)
+                if age <= 3 { return Location(point: before) }
+                // Route filtering can drop stationary fixes. Require both edges
+                // of the stop to place the car in the same small area.
+                guard age <= 12, let after = points.first(where: { $0.time > stopEnd }),
+                      after.time.timeIntervalSince(stopEnd) <= 12,
+                      CLLocation(latitude: before.latitude, longitude: before.longitude)
+                        .distance(from: CLLocation(latitude: after.latitude, longitude: after.longitude)) <= 30
+                else { return nil }
+                return Location(point: before, estimated: true)
             }
             let point = points.min { abs($0.time.timeIntervalSince(time)) < abs($1.time.timeIntervalSince(time)) }
             guard let point, abs(point.time.timeIntervalSince(time)) <= 3 else { return nil }
-            return point
+            return Location(point: point)
         }
     }
     var events = [Event]()
