@@ -105,3 +105,7 @@ A low temperature reading says nothing about the amount of fluid in the car.
 ## Results first
 
 Show the result and any action the driver needs to take. Keep warnings, missing data, meaningful uncertainty, privacy and consent visible. Move sampling counts, inspection steps, calculation rules and optional instructions into a CarPalInfo tooltip next to the feature. Give the icon a specific accessible name and a 44-point target. Review both the default view and the open tooltip.
+
+## Milestone design cycle
+
+Create and test an interactive prototype mapped to AC IDs. Compare the built experience against the frozen prototype per row and document differences. Use the [workflow and tables](../DesignCycle.md).

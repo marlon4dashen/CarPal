@@ -24,3 +24,7 @@ guidance in the project UX role. Keep developer diagnostics unchanged.
 ## Results first
 
 Show the result and any action the driver needs to take. Keep warnings, missing data, meaningful uncertainty, privacy and consent visible. Move sampling counts, inspection steps, calculation rules and optional instructions into a CarPalInfo tooltip next to the feature. Give the icon a specific accessible name and a 44-point target. Review both the default view and the open tooltip.
+
+## Factory milestone design cycle
+
+Start every proposed or resumed milestone with the [design cycle](documents/Impl/DesignCycle.md). Show the verified interactive prototype and PM workflow table before building. Require independent QA and UX evidence against the same revision for each row before delivery.
