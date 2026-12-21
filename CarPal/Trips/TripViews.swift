@@ -217,7 +217,7 @@ struct TripReport: View {
         #if DEBUG
         if previewEvents { return trip.replaySavedHabits(criteria: .preview) }
         #endif
-        return trip.resolvedHabits
+        return trip.reportHabits
     }
 
     @ViewBuilder private var habits: some View {
@@ -281,7 +281,7 @@ struct TripReport: View {
                                     HStack {
                                         Label(event.kind.rawValue, systemImage: event.kind.icon)
                                         Spacer()
-                                        Text(event.time.formatted(date: .omitted, time: .standard))
+                                        Text(event.displayTime.formatted(date: .omitted, time: .standard))
                                         Image(systemName: "chevron.right")
                                     }.font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
                                 }.buttonStyle(.plain).accessibilityIdentifier("trip.eventRow")
@@ -424,10 +424,21 @@ struct EventTooltipButton<Content: View>: View {
 private struct DrivingEventDetail: View {
     let event: DrivingHabits.Event
     let preview: Bool
+    private var timing: String {
+        let start = event.displayTime.formatted(date: .omitted, time: .standard)
+        if let end = event.stopEnd {
+            return start + " – " + end.formatted(date: .omitted, time: .standard)
+        }
+        return event.kind == .stop ? "Detected at " + start : start
+    }
+
     private var detail: String {
         guard let seconds = event.seconds else { return "This drive saved only the event type and time." }
         let duration = seconds.formatted(.number.precision(.fractionLength(0...1))) + " s"
-        if event.kind == .stop { return "Stopped with the engine running for \(duration)." }
+        if event.kind == .stop {
+            let elapsed = Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide))
+            return "Stopped with the engine running for \(elapsed)."
+        }
         guard let from = event.fromSpeed, let to = event.toSpeed else { return "Speed readings unavailable." }
         let verb = event.kind == .slowdown ? "Slowed" : "Sped up"
         return "\(verb) from \(from.formatted()) to \(to.formatted()) km/h in \(duration)."
@@ -437,7 +448,7 @@ private struct DrivingEventDetail: View {
         VStack(alignment: .leading, spacing: 6) {
             Label(event.kind.rawValue, systemImage: event.kind.icon).font(.headline)
             Text(detail).font(.subheadline).accessibilityIdentifier("trip.eventDetail")
-            Text((preview ? "Preview · " : "") + event.time.formatted(date: .omitted, time: .standard))
+            Text((preview ? "Preview · " : "") + timing)
                 .font(.caption).foregroundStyle(.secondary)
             if event.kind != .stop {
                 Label("Speed limit unavailable", systemImage: "speedometer")

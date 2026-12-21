@@ -567,6 +567,34 @@ extension NX300Vehicle3DJourneyTests {
 
 extension NX300Vehicle3DJourneyTests {
     @MainActor
+    func testLongStopTooltip() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory", "-legacyHabits", "-simulateStop"]
+        app.launch()
+        registerIfNeeded(app)
+        app.buttons["garage.actions"].tap()
+        app.buttons["Trip History"].tap()
+        let latest = app.buttons["trip.latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 10))
+        latest.tap()
+        let toggle = app.switches["habits.preview"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 6))
+        let chip = app.buttons.matching(identifier: "trip.focusEvent").firstMatch
+        XCTAssertFalse(chip.exists)
+        let control = toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5))
+        control.tap()
+        XCTAssertTrue(chip.waitForExistence(timeout: 4))
+        attach("stop-pin")
+        let pin = app.buttons["trip.eventPin"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        pin.tap()
+        XCTAssertTrue(app.staticTexts["trip.eventDetail"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["trip.eventDetail"].label.contains("25"))
+        attach("stop-tooltip")
+    }
+
+    @MainActor
     func testEventPreview() {
         continueAfterFailure = false
         let app = XCUIApplication()

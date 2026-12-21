@@ -142,6 +142,29 @@ struct DrivingHabitsTests {
         #expect(trip.resolvedHabits == nil)
     }
 
+    @Test func stopUsesStationaryFixEvenWhenDetectionComesMinutesLater() throws {
+        var trip = try legacy((0...27).map { frame(5 * $0, 0) })
+        let event = try #require(trip.reportHabits?.events.first)
+        #expect(event.time == frame(120, 0).time)
+        #expect(event.displayTime == start)
+        #expect(event.stopEnd == frame(135, 0).time)
+        func fix(_ second: Int) -> RoutePoint {
+            RoutePoint(time: start.addingTimeInterval(Double(second)), latitude: 43, longitude: -79)
+        }
+        #expect(event.nearby([fix(0), fix(120)])?.time == start)
+        #expect(event.nearby([fix(-2)])?.time == fix(-2).time)
+        #expect(event.nearby([fix(-8), fix(136)]) == nil)
+        #expect(event.nearby([fix(35)])?.time == fix(35).time)
+        trip.habits = trip.reportHabits
+        trip.habits?.events[0].stopStart = nil
+        let restored = try JSONDecoder().decode(Trip.self, from: JSONEncoder().encode(trip))
+        #expect(restored.reportHabits?.events.first?.stopStart == start)
+        #expect(restored.habits?.events.first?.stopStart == nil)
+        trip.frames = [frame(0, 0), frame(135, 0)]
+        #expect(trip.reportHabits?.events.first?.stopStart == nil)
+        #expect(trip.reportHabits?.events.first?.nearby([fix(0)]) == nil)
+    }
+
     @Test func longStopNeedsSavedRunningEvidence() throws {
         let stopped = try legacy((0...24).map { frame(5 * $0, 0) })
         #expect(stopped.resolvedHabits?.events.map(\.kind) == [.stop])

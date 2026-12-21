@@ -19,8 +19,22 @@ struct DrivingHabits: Codable {
         var fromSpeed: Double?
         var toSpeed: Double?
         var seconds: Double?
+        // Keep the threshold crossing as the stable identity of a saved event.
+        var stopStart: Date?
+        var displayTime: Date { stopStart ?? time }
+        var stopEnd: Date? {
+            guard let stopStart, let seconds else { return nil }
+            return stopStart.addingTimeInterval(seconds)
+        }
         var id: Date { time }
         func nearby(_ points: [RoutePoint]) -> RoutePoint? {
+            if let stopStart, let stopEnd {
+                // GPS can be silent throughout a stop. Prefer fixes inside it.
+                if let fix = points.first(where: { $0.time >= stopStart && $0.time <= stopEnd }) {
+                    return fix
+                }
+                return points.last { (0...3).contains(stopStart.timeIntervalSince($0.time)) }
+            }
             let point = points.min { abs($0.time.timeIntervalSince(time)) < abs($1.time.timeIntervalSince(time)) }
             guard let point, abs(point.time.timeIntervalSince(time)) <= 3 else { return nil }
             return point
@@ -64,7 +78,8 @@ struct DrivingHabits: Codable {
         }
         if let kind, previousKind != kind {
             events.append(Event(kind: kind, time: b.time, fromSpeed: u, toSpeed: v,
-                                seconds: kind == .stop ? stopped : dt))
+                                seconds: kind == .stop ? stopped : dt,
+                                stopStart: kind == .stop ? b.time.addingTimeInterval(-stopped) : nil))
         } else if let kind, let last = events.indices.last, events[last].kind == kind, events[last].seconds != nil {
             events[last].toSpeed = v
             events[last].seconds? += dt
@@ -78,6 +93,22 @@ extension Trip {
     /// A legacy replay never changes the saved trip or synthesizes missing samples.
     var resolvedHabits: DrivingHabits? {
         habits ?? replaySavedHabits()
+    }
+
+    // Reconstruct missing stop boundaries only for a matching saved event.
+    // Weekly counts and the persisted full-resolution record stay untouched.
+    var reportHabits: DrivingHabits? {
+        guard var saved = habits else { return replaySavedHabits() }
+        guard saved.events.contains(where: { $0.kind == .stop && $0.stopStart == nil }),
+              let replay = replaySavedHabits() else { return saved }
+        for i in saved.events.indices {
+            let event = saved.events[i]
+            guard event.kind == .stop, event.stopStart == nil,
+                  let match = replay.events.first(where: { $0.kind == .stop && $0.time == event.time }),
+                  event.seconds == nil || event.seconds == match.seconds else { continue }
+            saved.events[i] = match
+        }
+        return saved
     }
 
     /// Use the same per-interval rules as live capture, without replacing live results.

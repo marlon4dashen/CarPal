@@ -613,6 +613,9 @@ final class TripMonitor {
                 "controlModuleVoltage": baseline ? 14.1 : (i.isMultiple(of: 2) ? 13.7 : 13.8),
                 "coolantTemperature": baseline ? 80 : ((12...16).contains(i) ? 113 : Double(75 + i))]
             let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-simulateStop"), moving {
+                readings["vehicleSpeed"] = (8...13).contains(i) ? 0 : 8
+            }
             if arguments.contains("-simulateHabits") && i == 8 { readings["vehicleSpeed"] = 90 }
             if arguments.contains("-simulateFuel") && !(arguments.contains("-fuelGap") && (8...11).contains(i)) {
                 readings["engineFuelRate"] = moving ? 4.8 : 0
@@ -628,7 +631,8 @@ final class TripMonitor {
                         trip.frames.removeAll { $0.time.timeIntervalSince(start) < 15 }
                     }
                 }
-                trip.route = (0...21).map { index in
+                let stops = arguments.contains("-simulateStop")
+                trip.route = (0...21).filter { !stops || !(9...13).contains($0) }.map { index in
                     let step = Double(index)
                     return RoutePoint(time: start.addingTimeInterval(step * 5),
                                       latitude: 43.650 + min(step, 10) * 0.00043,

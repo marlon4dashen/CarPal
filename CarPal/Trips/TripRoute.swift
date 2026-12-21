@@ -203,7 +203,7 @@ struct TripRouteMap: View {
                                     .foregroundStyle(.black).padding(4).background(.yellow, in: Circle())
                                     .frame(width: 44, height: 44).contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityIdentifier("trip.eventPin")
-                                .accessibilityLabel(event.kind.rawValue + " " + event.time.formatted(date: .omitted, time: .standard))
+                                .accessibilityLabel(event.kind.rawValue + " " + event.displayTime.formatted(date: .omitted, time: .standard))
                         }.annotationTitles(.hidden)
                     }
                 }
@@ -239,11 +239,11 @@ struct TripRouteMap: View {
                                         camera = .region(MKCoordinateRegion(center: point.coordinate,
                                                                             latitudinalMeters: 180, longitudinalMeters: 180))
                                     } label: {
-                                        Label(event.time.formatted(date: .omitted, time: .standard), systemImage: event.kind.icon)
+                                        Label(event.displayTime.formatted(date: .omitted, time: .standard), systemImage: event.kind.icon)
                                             .font(.subheadline).padding(.horizontal, 10).frame(minHeight: 44)
                                             .background(CarPalColor.accent.opacity(focused == event.time ? 0.25 : 0.08), in: Capsule())
                                     }
-                                    .accessibilityLabel(event.kind.rawValue + " " + event.time.formatted(date: .omitted, time: .standard))
+                                    .accessibilityLabel(event.kind.rawValue + " " + event.displayTime.formatted(date: .omitted, time: .standard))
                                     .accessibilityIdentifier("trip.focusEvent")
                                     .accessibilityAddTraits(focused == event.time ? .isSelected : [])
                                 }
