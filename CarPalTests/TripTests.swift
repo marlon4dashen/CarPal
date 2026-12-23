@@ -10,6 +10,45 @@ struct TripTests {
     let car = UUID()
     let base = Date(timeIntervalSince1970: 1000)
 
+    @Test(arguments: ["America/Chicago", "America/Toronto"])
+    func savedClock(destination: String) throws {
+        let start = try #require(ISO8601DateFormatter().date(from: "2025-11-02T05:30:00Z"))
+        var session = TripSession()
+        for second in stride(from: 0, through: 3600, by: 20) {
+            let zone = try #require(TimeZone(identifier: second == 0 ? "America/Toronto" : destination))
+            let frame = TripFrame(time: start.addingTimeInterval(Double(second)), values: ["vehicleSpeed": 40])
+            _ = session.receive(frame, vehicle: car, name: "Test", simulated: false, combustion: true, zone: zone)
+        }
+        let result = session.close(reason: .readingsLost)
+        let trip = try #require(result)
+        let row = TripRecord(trip, data: try JSONEncoder().encode(trip))
+        let saved = try #require(row.trip)
+        #expect(saved.start == start)
+        #expect(saved.endTime == start.addingTimeInterval(3600))
+        #expect(saved.duration == 3600)
+        #expect(saved.clock?.departure?.zone == "America/Toronto")
+        #expect(saved.clock?.departure?.offsetSeconds == -14400)
+        #expect(saved.arrivalClock?.zone == destination)
+        #expect(saved.arrivalClock?.offsetSeconds == -18000)
+    }
+
+    @Test func legacyClockRemainsUnknown() throws {
+        var session = TripSession()
+        push(&session, 0)
+        push(&session, 5)
+        let result = session.close(reason: .readingsLost)
+        var trip = try #require(result)
+        trip.clock = nil
+        let original = try JSONEncoder().encode(trip)
+        let row = TripRecord(trip, data: original)
+        for _ in 0..<2 {
+            let decoded = try #require(row.trip)
+            #expect(decoded.clock == nil)
+            #expect(decoded.arrivalClock == nil)
+            #expect(row.payload == original)
+        }
+    }
+
     @discardableResult
     func push(_ session: inout TripSession, _ second: Double, speed: Double? = 36,
               rpm: Double? = 1200, temp: Double? = 90, combustion: Bool = true) -> Trip? {

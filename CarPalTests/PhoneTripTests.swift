@@ -11,12 +11,30 @@ struct PhoneTripTests {
     let base = Date(timeIntervalSince1970: 1000)
 
     func gps(_ session: inout TripSession, _ t: Double, speed: Double = 12,
-             activity: TravelActivity = .automotive, route: Bool = false, background: Bool? = nil) {
+             activity: TravelActivity = .automotive, route: Bool = false, background: Bool? = nil,
+             zone: TimeZone = .current) {
         let time = base.addingTimeInterval(t)
         let fix = CLLocation(coordinate: .init(latitude: 43 + min(t, 10) * 0.0001, longitude: -79),
                              altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
                              course: 0, speed: speed, timestamp: time)
-        session.locate(fix, now: time, activity: activity, vehicle: id, name: "Lexus", storeRoute: route, background: background)
+        session.locate(fix, now: time, activity: activity, vehicle: id, name: "Lexus", storeRoute: route, background: background, zone: zone)
+    }
+
+    @Test func delayedStopClock() throws {
+        var session = TripSession()
+        let start = try #require(TimeZone(identifier: "America/Toronto"))
+        let stop = try #require(TimeZone(identifier: "America/Chicago"))
+        gps(&session, 0, zone: start)
+        gps(&session, 5, zone: stop)
+        gps(&session, 10, speed: 1, activity: .walking, zone: stop)
+        let checkpoint = try JSONEncoder().encode(session.active)
+        session = TripSession(active: try JSONDecoder().decode(Trip.self, from: checkpoint))
+        gps(&session, 31, speed: 1, activity: .walking, zone: .gmt)
+        let result = session.phoneDeadline(at: base.addingTimeInterval(31))
+        let trip = try #require(result)
+        #expect(trip.duration == 10)
+        #expect(trip.clock?.departure?.zone == start.identifier)
+        #expect(trip.arrivalClock?.zone == stop.identifier)
     }
 
     @Test func phoneOnlyAndTravelLabels() throws {

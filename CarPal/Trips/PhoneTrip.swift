@@ -70,7 +70,8 @@ extension Trip {
 
 extension TripSession {
     mutating func locate(_ fix: CLLocation, now: Date, activity: TravelActivity,
-                         vehicle: UUID, name: String, storeRoute: Bool, background: Bool? = nil) {
+                         vehicle: UUID, name: String, storeRoute: Bool, background: Bool? = nil,
+                         zone: TimeZone = .current) {
         guard (0...20).contains(now.timeIntervalSince(fix.timestamp)),
               (0...40).contains(fix.horizontalAccuracy), CLLocationCoordinate2DIsValid(fix.coordinate),
               (0...75).contains(fix.speed), fix.speedAccuracy <= 5 else {
@@ -86,7 +87,7 @@ extension TripSession {
                   kmh >= (activity == .automotive ? 10 : 30) else { phoneCandidate = nil; return }
             guard let first = phoneCandidate, first.vehicle == vehicle,
                   fix.timestamp.timeIntervalSince(first.fix.timestamp) <= 35 else {
-                phoneCandidate = (vehicle, fix, background)
+                phoneCandidate = (vehicle, fix, background, zone)
                 return
             }
             guard fix.timestamp.timeIntervalSince(first.fix.timestamp) >= 5,
@@ -94,6 +95,7 @@ extension TripSession {
             let start = first.fix.timestamp
             var trip = Trip(id: UUID(), vehicleID: vehicle, name: name, simulated: false, start: start,
                             last: TripFrame(time: start, values: [:]))
+            trip.clock = TripClock(version: 1, departure: .init(start, in: first.zone))
             trip.phone = PhoneTrack(time: start, speed: first.fix.speed * 3.6, peak: first.fix.speed * 3.6)
             // Neither fix had an active trip when delivered.
             let backgroundCount = (first.background == true ? 1 : 0) + (background == true ? 1 : 0)
@@ -109,6 +111,13 @@ extension TripSession {
             trip.phone = PhoneTrack(time: fix.timestamp, speed: kmh, peak: kmh)
         } else {
             trip.phone?.observe(at: fix.timestamp, kmh: kmh, onFoot: onFoot)
+        }
+        let reading = TripClock.Reading(fix.timestamp, in: zone)
+        trip.clock?.phone = reading
+        if trip.phone?.stationary == fix.timestamp {
+            trip.clock?.stationary = reading
+        } else if trip.phone?.stationary == nil {
+            trip.clock?.stationary = nil
         }
         if storeRoute && !onFoot { trip.appendLocation(fix, now: now) }
         active = trip

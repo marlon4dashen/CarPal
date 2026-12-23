@@ -62,6 +62,24 @@ struct TripStat: Codable {
     }
 }
 
+struct TripClock: Codable {
+    struct Reading: Codable {
+        let zone: String
+        let offsetSeconds: Int
+
+        init(_ date: Date, in zone: TimeZone) {
+            self.zone = zone.identifier
+            offsetSeconds = zone.secondsFromGMT(for: date)
+        }
+    }
+
+    let version: Int
+    let departure: Reading?
+    var adapter: Reading?
+    var phone: Reading?
+    var stationary: Reading?
+}
+
 struct Trip: Codable, Identifiable {
     static let sampleWindow: TimeInterval = 25
     static let rotatingSignals: Set<String> = ["controlModuleVoltage", "engineLoad", "shortTermFuelTrim", "longTermFuelTrim", "throttlePosition"]
@@ -75,6 +93,15 @@ struct Trip: Codable, Identifiable {
     let simulated: Bool
     let start: Date
     var last: TripFrame
+    var clock: TripClock?
+
+    // Match the evidence selected by endTime, even after delayed confirmation.
+    var arrivalClock: TripClock.Reading? {
+        if endTime == last.time { return clock?.adapter ?? (phone?.time == endTime ? clock?.phone : nil) }
+        if endTime == phone?.stationary { return clock?.stationary }
+        return endTime == phone?.time ? clock?.phone : nil
+    }
+
     enum RouteStatus: String, Codable { case disabled, permissionNeeded, collecting }
     var phone: PhoneTrack?
     var estimatedEnd: Date?
@@ -272,8 +299,8 @@ struct Trip: Codable, Identifiable {
 
 struct TripSession {
     var active: Trip?
-    var phoneCandidate: (vehicle: UUID, fix: CLLocation, background: Bool?)?
-    var candidate: (frame: TripFrame, background: Bool?)?
+    var phoneCandidate: (vehicle: UUID, fix: CLLocation, background: Bool?, zone: TimeZone)?
+    var candidate: (frame: TripFrame, background: Bool?, zone: TimeZone)?
     private(set) var stopped: Trip?
     private(set) var candidateVehicle: UUID?
     private(set) var candidateMock = false
@@ -316,7 +343,8 @@ struct TripSession {
     }
 
     mutating func receive(_ frame: TripFrame, vehicle: UUID, name: String, simulated: Bool,
-                          combustion: Bool, codes: TroubleCodeReport? = nil, background: Bool? = nil) -> Trip? {
+                          combustion: Bool, codes: TroubleCodeReport? = nil, background: Bool? = nil,
+                          zone: TimeZone = .current) -> Trip? {
         if candidateVehicle != vehicle || candidateMock != simulated {
             candidate = nil
             candidateVehicle = vehicle
@@ -327,20 +355,21 @@ struct TripSession {
                   frame.time > prior.last.time else { return nil }
             if frame.time.timeIntervalSince(prior.last.time) > sampleLimit,
                let expired = gap(at: frame.time) {
-                if (frame.speed ?? 0) > 0 { candidate = (frame, background) }
+                if (frame.speed ?? 0) > 0 { candidate = (frame, background, zone) }
                 return expired
             }
         }
         guard frame.speed != nil || (active != nil && !frame.values.isEmpty) else { return gap(at: frame.time) }
         if active == nil {
             guard (frame.speed ?? 0) > 0 else { candidate = nil; return nil }
-            guard let (first, firstBackground) = candidate, frame.time > first.time,
+            guard let (first, firstBackground, firstZone) = candidate, frame.time > first.time,
                   frame.time.timeIntervalSince(first.time) <= sampleLimit else {
-                candidate = (frame, background)
+                candidate = (frame, background, zone)
                 return nil
             }
             active = Trip(id: UUID(), vehicleID: vehicle, name: name, simulated: simulated,
                           start: first.time, last: first)
+            active?.clock = TripClock(version: 1, departure: .init(first.time, in: firstZone))
             active?.record(first, background: firstBackground)
             candidate = nil
         }
@@ -350,6 +379,7 @@ struct TripSession {
         let since = active?.interrupted == true ? nil : active?.stationarySince
         active?.stationarySince = still ? (since ?? frame.time) : nil
         active?.shutdownCandidate = still && (frame.rpm == 0 || frame.time.timeIntervalSince(since ?? frame.time) >= 5)
+        active?.clock?.adapter = .init(frame.time, in: zone)
         active?.record(frame, background: background)
         if let codes { active?.recordCodes(codes, at: frame.time) }
         if let phone = active?.phone, frame.time.timeIntervalSince(phone.time) < sampleLimit {

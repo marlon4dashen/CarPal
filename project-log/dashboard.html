@@ -19,4 +19,5 @@
   $('decisions').innerHTML=(d.decisions||[]).map(x=>`<div class="row"><strong>${esc(x.title||x[0])}</strong><small>${esc(x.detail||x[1])}</small></div>`).join('')||'<div class="muted">No decisions.</div>';
   $('risks').innerHTML=(d.risks||[]).map(x=>`<div class="row risk ${x.status==='open'?'open':''}"><span><strong>${esc(x.title)}</strong><small>${esc(x.detail||'')}</small></span><span class="badge">${esc(x.status||'unknown')}</span></div>`).join('')||'<div class="muted">No risks.</div>';
   $('evidence').innerHTML=(d.evidence||[]).map(x=>`<div class="row"><strong>${esc(x.name||x)}</strong><small>${esc(x.result||'verified')}</small></div>`).join('')||'<div class="muted">No evidence.</div>';
-</script></body></html>
+</script><p>design_approved · <a href="../docs/design/M2.6/clock/pm.md">M2.6.1 E10 DD1 AC1 docs/design/M2.6/clock/pm.md. PM, UX and architecture passed E10a-c. Storage only. example.py SHA256 2988d410530b613736a3caaf4e9aa175b869f4bf255f4a23277bac667ed8f118</a></p>
+</body></html>

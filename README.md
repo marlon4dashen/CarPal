@@ -2,6 +2,8 @@
 
 CarPal is an iPhone app that turns drives into plain-language vehicle health reports. Review the latest drive in Trip History, follow the recorded route, and explore what the car reported through an interactive 3D model.
 
+New drives retain the device time zone and UTC offset at departure and arrival for future comparisons. These reflect device settings, which can differ from local road time. Older trips keep missing zones unknown. Report formatting is unchanged.
+
 Open **Trip History** and choose a report. **Habits** maps recorded speed changes and long stops when you select Driver. **Health** shows car warnings and 3D inspection. **Efficiency** shows distance and available fuel estimates. Driving insights compares confirmed driver events through the same time last week. Older driver trips without saved event counts are checked automatically from retained speed readings. The report shows how much could be checked. Gaps can hide events. Opening a report leaves the original recording untouched. See [saved trip coverage](docs/screenshots/legacy-habits-coverage.png) and [the weekly comparison](docs/screenshots/legacy-habits-week.png).
 
 <p align="center">
