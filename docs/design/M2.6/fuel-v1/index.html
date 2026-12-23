@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarPal · Trip efficiency · Design preview</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--canvas:#0e1017;--top:#0e1b21;--card:#1c222b;--line:#ffffff22;--ink:#f8fbff;--soft:#bbc3cb;--accent:#65e3ff;--warn:#ffca65;--tint:#66e4ff20;--bar:#27292c}
+.light{color-scheme:light;--canvas:#f1f4f8;--top:#e6f5fa;--card:white;--line:#172b431b;--ink:#101b29;--soft:#495961;--accent:#006782;--warn:#854900;--tint:#00678213;--bar:#f9fbfd}
+body{font:1rem/1.32 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0;color:var(--ink);background:#393f48}
+button,input,select{font:inherit;color:inherit;min-width:44px;min-height:44px;border:none;background:transparent;padding:0}
+button,select{cursor:pointer;color:var(--accent);font-weight:550}
+button:disabled{cursor:default;color:var(--soft)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+[hidden]{display:none!important}
+#device{width:min(100%,402px);height:min(874px,100dvh);display:flex;flex-direction:column;background:linear-gradient(160deg,var(--top),var(--canvas) 35%);margin:0 auto;position:relative;overflow:hidden}
+#tools{display:grid;grid-template-columns:auto auto;gap:8px;padding:16px;background:var(--canvas);border:1px solid var(--line);border-radius:18px;width:214px;margin:12px auto}
+#tools>*:nth-child(-n+2){grid-column:1/-1}
+#tools button,#tools select{background:var(--card);border-radius:10px;padding:0 8px}
+#tools label{font-size:.85rem;color:var(--soft)}
+@media(min-width:900px){#tools{position:fixed;left:calc(50% + 223px);top:0}}
+@media(min-height:900px) and (min-width:480px){#device{margin-top:12px;border-radius:32px}}
+header,.row,.tools,.tabbar,.sheetbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,.sheetbar{padding:6px 14px;font-size:1.055rem}
+header:after{content:"";width:44px}
+svg{width:1.25em;height:1.25em;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+#back{background:var(--tint);border-radius:50%;color:var(--ink)}
+main{overflow:auto;padding:10px 16px 24px;flex:1}
+h1,h2,p{margin:0}
+h1{font-size:1.45rem;letter-spacing:-.025em;margin:20px 0 12px}
+h2{font-size:1.1rem}
+p{color:var(--soft);font-size:.94rem;margin-top:6px}
+.vehicle{font-size:1.03rem}
+.meta{font-size:.93rem}
+.card{background:var(--card);border-radius:22px;padding:14px 16px 16px;border:1px solid var(--line);box-shadow:0 7px 22px #00000008}
+.muted{color:var(--soft)}
+#info{margin-right:-10px;font-size:1.1rem}
+#scope{margin:0 0 14px}
+.partial{color:var(--warn);font-weight:600}
+.track{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin:0 0 6px}
+.track span{display:block;height:100%;background:var(--accent)}
+dl{margin:0}
+dl>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding:13px 0;border-bottom:1px solid var(--line)}
+dt{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:.95rem}
+dd{margin:0;font-weight:650;font-size:1.1rem;font-variant-numeric:tabular-nums;color:var(--accent)}
+#basis{margin:14px 0 2px}
+#basis b{font-weight:600}
+#basis p{font-size:.91rem}
+#actions{display:flex;flex-wrap:wrap;gap:4px 20px;margin:6px 0 -6px}
+#actions button{text-align:left}
+.tabbar{padding:7px 8px max(12px,env(safe-area-inset-bottom));background:var(--bar);border-top:1px solid var(--line);gap:2px}
+.tabbar button{flex:1;color:var(--ink);padding:5px 0;font-size:.9rem;border-radius:14px}
+.tabbar svg{display:block;margin:0 auto 4px;width:24px;height:24px}
+.tabbar [aria-current]{background:var(--tint);color:var(--accent)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;width:min(340px,92%);margin:0;position:fixed;box-shadow:0 10px 36px #0004;max-height:85dvh;overflow:auto}
+dialog::backdrop{background:#030b174d}
+#sheet{border-radius:26px 26px 0 0;background:var(--canvas);padding:8px 16px max(32px,env(safe-area-inset-bottom));width:min(402px,100%);max-width:none}
+.sheetbar{padding:4px 0 22px}
+.sheetbar h2{text-align:center}
+#sheet label{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;border-radius:14px;background:var(--card);padding:5px 14px;margin-top:12px}
+#price{width:7em;text-align:right;font-variant-numeric:tabular-nums}
+#sheet p{margin:10px 4px 0}
+#error{color:var(--warn)}
+#restore{margin-top:12px}
+#tip p{font-size:1rem;line-height:1.45;color:var(--ink)}
+#tip button{display:block;margin:8px 0 -6px auto}
+button,select{-webkit-tap-highlight-color:transparent}
+button:active{background:var(--tint)}
+@media(max-height:700px){
+ header{padding:3px 12px}
+ main{padding:4px 12px 12px}
+ h1{font-size:1.26rem;margin:10px 0 8px}
+ .card{padding:4px 12px 10px}
+ #scope{margin-bottom:8px}
+ dl>div{padding:7px 0}
+ dt{font-size:.9rem;gap:5px}
+ dd{font-size:1rem}
+ #basis{margin-top:8px}
+ #basis p{margin-top:3px}
+ .tabbar{padding:4px 8px max(4px,env(safe-area-inset-bottom))}
+}
+</style>
+<svg style="display:none" aria-hidden="true"><defs>
+<symbol id="pump" viewBox="0 0 24 24"><path d="M2 21h13M4 21V4q0-2 2-2h5q2 0 2 2v17M4 10h9m0 3h2q2 0 2 2v2a2 2 0 004 0V8l-4-4m1 1v3q0 2 3 2"/></symbol>
+<symbol id="road" viewBox="0 0 24 24"><path d="M8 3 2 21M16 3l6 18M12 4v3m0 4v3m0 4v3"/></symbol>
+<symbol id="gauge" viewBox="0 0 24 24"><path d="M4 19A10 10 0 1 1 20 19ZM12 14l5-6M5 12h1m5-7v1m9 6h-1"/><circle cx="12" cy="14" r="1.5"/></symbol>
+<symbol id="cash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M15 8c-5-3-10 3-3 4s2 7-3 4m3-11v2m0 10v2"/></symbol>
+<symbol id="about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7v.3m-1.5 4H12v6m-1.5 0h3"/></symbol>
+<symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 11q10-3 20 0M2 12q9 1 9 10m2 0q0-9 9-10"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M6 12h3l2-5 2 10 2-5h3"/></symbol>
+</defs></svg>
+<div id="device">
+<header><button id="back" aria-label="Trip history"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 3-9 9 9 9"/></svg></button><strong id="title">Trip report</strong></header>
+<main id="report">
+<div id="context"><strong class="vehicle" id="car"></strong><p class="meta" id="date"></p></div>
+<h1 id="heading">Ownership efficiency</h1>
+<section class="card" id="fuel">
+<div class="row"><h2 id="estimate">Fuel estimate</h2><button id="info" aria-label="About this fuel estimate" aria-haspopup="dialog" aria-controls="tip"><svg aria-hidden="true"><use href="#about"/></svg></button></div>
+<p id="scope"></p>
+<div class="track" aria-hidden="true"><span id="bar"></span></div>
+<dl id="values"></dl>
+<div id="basis" role="status"></div>
+<div id="actions"><button id="retry">Try again</button><button id="setup">Set up regional prices</button><button id="edit">Edit fuel price</button></div>
+</section>
+<section class="card" id="other" hidden></section>
+</main>
+<nav class="tabbar" aria-label="Report sections">
+<button data-tab="Habits"><svg aria-hidden="true"><use href="#wheel"/></svg>Habits</button>
+<button data-tab="Health"><svg aria-hidden="true"><use href="#heart"/></svg>Health</button>
+<button data-tab="Efficiency" aria-current="page"><svg aria-hidden="true"><use href="#pump"/></svg>Efficiency</button>
+</nav>
+</div>
+<aside id="tools" aria-label="Simulation controls">
+<label for="scenario">Simulated trip</label>
+<select id="scenario"><option value="full">Full coverage</option><option value="partial">Partial coverage</option><option value="unsupported">NX · No fuel rate</option><option value="missing">Missing price</option><option value="short">Short drive</option><option value="setup">First use</option></select>
+<button id="theme">Light</button><button id="reset">Reset</button>
+</aside>
+<dialog id="tip" aria-labelledby="tiptitle" aria-describedby="explanation"><h2 id="tiptitle">About this fuel estimate</h2><p id="explanation"></p><button id="done">Done</button></dialog>
+<dialog id="sheet" aria-labelledby="sheettitle">
+<form id="editor">
+<div class="sheetbar"><button type="button" id="cancel">Cancel</button><h2 id="sheettitle">Fuel price</h2><button id="save">Save</button></div>
+<div id="manual">
+<label for="price">CAD per litre<input id="price" autocomplete="off" inputmode="decimal" placeholder="1.700" aria-describedby="error purpose"></label>
+<p id="error" role="alert"></p><p id="purpose">This price changes the estimate for this trip only.</p>
+<button type="button" id="restore">Restore original price</button>
+</div>
+<div id="regional">
+<p>Choose an area and fuel grade for this car. CarPal uses the Ontario fuel price survey without sharing your location.</p>
+<label>Area<select id="area"></select></label>
+<label>Fuel grade<select id="grade"></select></label>
+</div>
+</form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id), scenario=$('scenario'), sheet=$('sheet'), tip=$('tip'), price=$('price');
+const areas=['Ontario Average','Toronto East','Toronto West','Ottawa','Windsor','London','Peterborough',"St. Catharine's",'Sudbury','Sault Saint Marie','Thunder Bay','North Bay','Timmins','Kenora','Parry Sound'];
+const grades=['Regular Unleaded','Mid-Grade','Premium','Diesel'];
+for(const [id,items] of [['area',areas],['grade',grades]]) for(const item of items) $(id).add(new Option(item,item));
+let overrides={},retried=false,timer,settings=null,mode,tab='Efficiency';
+const money=n=>n>0&&n<.005?'&lt;$0.01':'$'+(Math.round(n*100+1e-8)/100).toFixed(2);
+const unit=n=>'$'+n.toFixed(3).replace(/0$/,'')+'/L';
+const metric=(icon,label,value)=>'<div><dt><svg aria-hidden="true"><use href="#'+icon+'"/></svg>'+label+'</dt><dd>'+value+'</dd></div>';
+function data(){
+ const s=scenario.value, partial=s==='partial', short=s==='short', unsupported=s==='unsupported', setup=s==='setup';
+ const distance=short?0.6:24, covered=partial?12:distance, litres=short?0.06:partial?1.02:2.04;
+ const regional=setup?settings:{area:'Toronto West',grade:'Premium',price:1.7};
+ const original=(s==='missing'&&!retried)?null:regional?.price;
+ return {s,partial,short,unsupported,setup,distance,covered,litres,regional,original,manual:overrides[s],costPrice:overrides[s]??original};
+}
+function render(){
+ const {s,partial,short,unsupported,setup,distance,covered,litres,regional,manual,costPrice}=data();
+ $('car').textContent='Simulation · '+(unsupported?'2020 Lexus NX 300':setup?'Second car':'Test vehicle');
+ $('date').textContent='Dec '+({full:15,partial:16,unsupported:17,missing:18,short:19,setup:20})[s]+', 2026 · 9:00–'+(short?'9:02':'9:32')+' AM · Driver';
+ $('estimate').textContent=unsupported?'Fuel use unavailable':partial?'Partial fuel estimate':'Fuel estimate';
+ $('scope').textContent=unsupported?'CarPal couldn’t verify fuel use for this drive.':partial?'Fuel and cost for 12 of 24 km only':'Fuel readings for all '+distance+' km';
+ $('scope').className=partial?'partial':'';
+ $('bar').parentElement.hidden=unsupported;
+ $('bar').style.width=partial?'50%':'100%';
+ let rows=metric('road','Trip distance',distance+' km');
+ if(!unsupported){
+   rows+=metric('pump','Fuel used',litres.toFixed(2)+' L');
+   if(!short)rows+=metric('gauge','Average use',(litres*100/covered).toFixed(1)+' L/100 km');
+   if(costPrice)rows+=metric('cash',partial?'Est. cost for 12 km':'Estimated cost',money(litres*costPrice)+' CAD');
+ }
+ $('values').innerHTML=rows;
+ $('basis').hidden=unsupported;
+ $('basis').innerHTML=unsupported?'':manual?'<b>Your price · '+unit(manual)+'</b><p>Only for this trip</p>':costPrice?'<b>'+regional.area+' · '+regional.grade+'</b><p>'+unit(costPrice)+' CAD · Ontario survey, Dec 14, 2026</p>':setup?'<b>Estimate your fuel cost</b><p>Choose a regional price for this car or enter a price for this trip.</p>':timer?'<p>Checking regional prices…</p>':'<b>Fuel price unavailable</b><p>We couldn’t get the Toronto West premium price for this drive.</p>';
+ if(short)$('basis').innerHTML+='<p>This drive was too short to show average fuel use.</p>';
+ $('edit').hidden=unsupported||!!timer;
+ $('edit').textContent=costPrice?'Edit fuel price':'Enter fuel price';
+ $('setup').hidden=!setup||!!settings||!!manual;
+ $('retry').hidden=s!=='missing'||!!costPrice||!!timer;
+ $('explanation').textContent=unsupported?'This car reported how much air entered the engine. We can’t reliably turn that into litres used or a fuel cost for this NX.':'CarPal estimates litres only when the car reports both speed and fuel use.'+(partial?' The other 12 km are left out of the average and cost.':'')+(short?' Average fuel use needs at least 1 km of readings.':'')+(manual?' Cost uses the price you entered for this trip.':costPrice?' Estimated cost uses the latest Ontario survey price from the day of your drive or up to eight days earlier. Your actual price may differ.':' A price per litre is needed to estimate cost.');
+}
+function navigate(next){
+ tab=next;
+ const history=tab==='History',eff=tab==='Efficiency';
+ $('title').textContent=history?'Trip history':'Trip report';
+ $('back').style.visibility=history?'hidden':'visible';
+ $('context').hidden=history;
+ $('heading').textContent=({Efficiency:'Ownership efficiency',History:'Saved trip',Habits:'Driving habits',Health:'Vehicle health'})[tab];
+ $('fuel').hidden=!eff;
+ $('other').hidden=eff;
+ document.querySelector('nav').hidden=history;
+ for(const b of document.querySelectorAll('[data-tab]')){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+ if(!eff){
+ $('other').innerHTML=history?'<button id="openTrip">'+$('car').textContent+' · '+data().distance+' km ›</button>':tab==='Habits'?'<b>Distance driven</b><p>'+data().distance+' km</p>':'<b>No health report in this simulation</b>';
+ if(history)$('openTrip').onclick=()=>navigate('Efficiency');
+ }
+ $('report').scrollTop=0;
+}
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>navigate(b.dataset.tab);
+$('back').onclick=()=>navigate('History');
+function position(){
+ const rect=$('device').getBoundingClientRect();
+ sheet.style.left=rect.left+'px';sheet.style.bottom=(innerHeight-rect.bottom)+'px';sheet.style.top='auto';
+ tip.style.left=(rect.left+(rect.width-tip.offsetWidth)/2)+'px';
+ tip.style.top=Math.max(6,Math.min($('info').getBoundingClientRect().bottom,innerHeight-tip.offsetHeight-8))+'px';
+}
+window.addEventListener('resize',position);
+$('info').onclick=()=>{tip.showModal();position()};
+$('done').onclick=()=>tip.close();
+for(const dialog of [sheet,tip])dialog.addEventListener('click',e=>{
+ const r=dialog.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+});
+function openEditor(which){
+ mode=which;
+ const {costPrice,manual,original}=data();
+ $('sheettitle').textContent=mode==='manual'?'Fuel price':'Regional prices';
+ $('manual').hidden=mode!=='manual';$('regional').hidden=mode==='manual';
+ $('area').selectedIndex=0;$('grade').selectedIndex=0;
+ $('error').textContent='';price.removeAttribute('aria-invalid');
+ $('restore').hidden=!manual;
+ $('restore').textContent=original?'Restore original price':'Remove my price';
+ price.value=costPrice?costPrice.toFixed(3):'';
+ sheet.showModal();position();
+ if(mode==='manual'){price.focus();price.select()}else $('area').focus();
+}
+$('edit').onclick=()=>openEditor('manual');
+$('setup').onclick=()=>openEditor('regional');
+$('cancel').onclick=()=>sheet.close();
+$('restore').onclick=()=>{delete overrides[scenario.value];sheet.close();render()};
+$('editor').onsubmit=e=>{
+ e.preventDefault();
+ if(mode==='manual'){
+   const raw=price.value.trim().replace(',','.');
+   if(!/^[0-9]{1,2}([.][0-9]{1,3})?$/.test(raw)||Number(raw)<=0){
+     $('error').textContent='Enter a price from $0.001 to $99.999 per litre, with up to three decimal places.';
+     price.setAttribute('aria-invalid','true');price.focus();position();return;
+   }
+   overrides[scenario.value]=Number(raw);
+ }else{
+   settings={area:$('area').value,grade:$('grade').value,price:[1.45,1.55,1.70,1.65][$('grade').selectedIndex]+($('area').selectedIndex-2)*.01};
+ }
+ sheet.close();render();
+};
+$('retry').onclick=()=>{
+ timer=setTimeout(()=>{retried=true;timer=null;render();$('edit').focus()},1000);render();
+};
+function selectTrip(){
+ clearTimeout(timer);timer=null;render();navigate('Efficiency');window.scrollTo(0,0);
+}
+scenario.onchange=selectTrip;
+$('theme').onclick=()=>{$('theme').textContent=document.documentElement.classList.toggle('light')?'Dark':'Light'};
+$('reset').onclick=()=>{
+ scenario.value='full';retried=false;settings=null;overrides={};
+ document.documentElement.classList.remove('light');$('theme').textContent='Light';selectTrip();
+};
+selectTrip();
+</script>
+</html>
