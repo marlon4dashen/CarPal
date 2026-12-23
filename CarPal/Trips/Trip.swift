@@ -9,6 +9,7 @@ struct TripFrame: Codable {
     var rotationWidth: Int?
     // Keep recording boundaries even when intermediate chart points are dropped.
     var recordingSegment: Int?
+    var fuelObservation: FuelObservation?
     var speed: Double? { values["vehicleSpeed"] }
     var rpm: Double? { values["engineRPM"] }
 }
@@ -113,6 +114,9 @@ struct Trip: Codable, Identifiable {
     var route: [RoutePoint]?
     var frames = [TripFrame]()
     var fuel: FuelTotals?
+    var reportedFuelType: UInt8?
+    var lastTank: TankReading?
+    var attemptedFlow: Bool?
     var habits: DrivingHabits?
     var stats = [String: TripStat]()
     var events = [TripEvent]()
@@ -194,6 +198,13 @@ struct Trip: Codable, Identifiable {
     mutating func record(_ frame: TripFrame, background: Bool? = nil) {
         if habits == nil { habits = DrivingHabits() }
         habits?.observe(last, frame, interrupted: interrupted)
+        if let observation = frame.fuelObservation {
+            if let type = observation.type { reportedFuelType = type }
+            if let raw = observation.tank {
+                lastTank = TankReading(raw: raw, time: frame.time.addingTimeInterval(observation.tankDelay ?? 0))
+            }
+            if observation.outcome != nil { attemptedFlow = true }
+        }
         FuelTotals.integrate(previous: last, current: frame, interrupted: interrupted, into: &fuel)
         let delta = frame.time.timeIntervalSince(last.time)
         if !simulated {

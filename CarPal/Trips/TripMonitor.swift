@@ -366,6 +366,9 @@ final class TripMonitor {
         adapter = manager
         if !blocked && vehicle.vin.count == 17 { manager.resumeAdapter(for: id) }
         let reader = integration.liveDataReader
+        let fuelReader = reader as? any TripFuelReading
+        var plan = TripFuelPlan()
+        var nextTank = Date.distantPast
         var signals = [LiveDataSignal]()
         var nextCodes = Date.distantPast
         let vin = vehicle.vin.uppercased()
@@ -451,6 +454,12 @@ final class TripMonitor {
                     }
                     try Task.checkCancellation()
                     guard connection == manager.connectionGeneration, generation == token else { continue }
+                    plan = try await fuelReader?.fuelPlan(
+                        profileGasoline: vehicle.fuelType.lowercased() == "gasoline",
+                        direct: available.contains { $0.id == "engineFuelRate" }
+                    ) ?? TripFuelPlan()
+                    nextTank = .distantPast
+                    guard connection == manager.connectionGeneration, generation == token else { continue }
                     manager.rememberVerifiedAdapter(for: id)
                     manager.resumeAdapter(for: id)
                     verifiedGeneration = connection
@@ -465,10 +474,16 @@ final class TripMonitor {
                 if let value = initial?.value, value.isFinite, speed.id != "vehicleSpeed" || value >= 0 {
                     values[speed.id] = value
                 }
+                var observation = FuelObservation(type: plan.type)
                 var scheduledExtra: String?
                 var rotationWidth: Int?
                 // Capture movement before slow auxiliary reads. Rotate secondary PIDs within a short budget.
                 if monitoring || (values["vehicleSpeed"] ?? 0) > 0 {
+                    if plan.flow, let fuelReader {
+                        let reply = try await fuelReader.readFuelPID(0x9D)
+                        observation.profileGasoline = plan.type == nil ? plan.profileGasoline : nil
+                        observation.capture(reply, delay: Date.now.timeIntervalSince(timestamp))
+                    }
                     let fuelSignal = signals.contains { $0.id == "engineFuelRate" } ? "engineFuelRate" : "massAirFlow"
                     let core = ["engineRPM", "coolantTemperature", fuelSignal]
                     let extras = signals.filter { !core.contains($0.id) && $0.id != speed.id }
@@ -487,6 +502,14 @@ final class TripMonitor {
                             values[signal.id] = reading.value
                         }
                     }
+                    if plan.tank, let fuelReader, Date.now >= nextTank, Date.now.timeIntervalSince(timestamp) < 5 {
+                        let tank = try await fuelReader.readFuelPID(0x2F)
+                        if tank.received, Set(tank.payloads).count == 1, let hex = tank.payloads.first {
+                            observation.tank = UInt8(hex, radix: 16)
+                            observation.tankDelay = Date.now.timeIntervalSince(timestamp)
+                        }
+                        nextTank = Date.now.addingTimeInterval(60)
+                    }
                 }
                 try Task.checkCancellation()
                 guard generation == token else { return }
@@ -495,7 +518,10 @@ final class TripMonitor {
                 guard pending == nil, Date.now.timeIntervalSince(timestamp) <= session.sampleLimit else { continue }
                 let wasActive = session.active != nil
                 let previouslyStopped = session.active?.shutdownCandidate
-                let frame = TripFrame(time: timestamp, values: values, scheduledExtra: scheduledExtra, rotationWidth: rotationWidth)
+                var frame = TripFrame(time: timestamp, values: values, scheduledExtra: scheduledExtra, rotationWidth: rotationWidth)
+                if observation.type != nil || observation.tank != nil || observation.outcome != nil {
+                    frame.fuelObservation = observation
+                }
                 pending = session.receive(frame, vehicle: id, name: name, simulated: simulated,
                                           combustion: combustion, background: background)
                 if !simulated, session.active?.vehicleID == id {
@@ -548,6 +574,17 @@ final class TripMonitor {
 
     #if DEBUG
     static func simulate(_ id: UUID, _ name: String, _ context: ModelContext) throws {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-simulate019D") {
+            let start = Date.now.addingTimeInterval(-1800)
+            let partial = args.contains("-fuelGap")
+            FuelCard.seedPrice(id, start: start.addingTimeInterval(-3600), priced: args.contains("-fuelPriced"))
+            if !partial {
+                try simulateFlow(id, name, context, start: start.addingTimeInterval(-3600), partial: true)
+            }
+            try simulateFlow(id, name, context, start: start, partial: partial)
+            return
+        }
         let start = Date.now.addingTimeInterval(-120)
         if ProcessInfo.processInfo.arguments.contains("-simulateInsights") {
             try simulateHistory(id, name, context)
@@ -565,6 +602,32 @@ final class TripMonitor {
             }
         }
         try simulateDrive(id, name, context, start: start, baseline: false)
+    }
+
+    private static func simulateFlow(_ id: UUID, _ name: String, _ context: ModelContext,
+                                     start: Date, partial: Bool) throws {
+        let args = ProcessInfo.processInfo.arguments
+        var trip = Trip(id: UUID(), vehicleID: id, name: name, simulated: true, start: start,
+                        last: TripFrame(time: start, values: [:]))
+        trip.role = .driver
+        for i in 0...180 {
+            var values = ["vehicleSpeed": 48.0, "engineRPM": 1600, "massAirFlow": 12.1]
+            var reading = FuelObservation(type: 1)
+            if args.contains("-fuelDirect") {
+                values["engineFuelRate"] = i % 5 < 3 ? 4.10 : 4.05
+            } else {
+                if i == 174 { reading.tank = 91 }
+                let missing = args.contains("-fuelUnavailable") || (partial && i > 90)
+                let word = String(format: "%04X", 41 + (i % 30 < 11 ? 1 : 0))
+                reading.capture(.init(pid: 0x9D, command: "019D", outcome: missing ? .noData : .received,
+                                      payloads: missing ? [] : [word + word]), delay: 0.1)
+            }
+            let frame = TripFrame(time: start.addingTimeInterval(Double(i * 10)), values: values,
+                                  fuelObservation: reading)
+            trip.record(frame)
+        }
+        trip.finish(incomplete: false)
+        try TripRecord.save(trip, in: context)
     }
 
     private static func simulateHistory(_ id: UUID, _ name: String, _ context: ModelContext) throws {

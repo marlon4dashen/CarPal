@@ -53,9 +53,13 @@ Choose **Set fuel price → Regional average** once when fuel readings are avail
 
 Alternatively choose **My price**. Enter Canadian dollars per litre, such as 1.659, and the first date it applies. Prices stay on-device per vehicle. A new entry applies until the next dated price. The estimate values the fuel used, regardless of when it was purchased. A missing applicable price hides the cost. Incomplete estimates cover only sampled sections.
 
-The vehicle must advertise and return engine fuel rate (Mode 01 PID 5E). Earlier trips have no fuel history to recover. To verify a vehicle after a drive, export trip diagnostics and check `capture.fuelRateAdvertised` and `sampleCounts.engineFuelRate`. Missing fields are inconclusive. Canadian 2020 NX 300 support and accuracy still need a physical trial.
+Open **Trip History → a completed drive → Efficiency**. CarPal prefers direct engine fuel rate (015E). For gasoline vehicles without advertised 015E it checks for vehicle fuel rate (019D). The second word is provisionally interpreted as 0.02 grams per second per count. Conversion assumes 730 grams per litre. These estimates and costs are unverified on the Lexus NX 300 and excluded from weekly fuel totals. The tank gauge (012F) and fuel type (0151) provide context only. Gasoline does not identify the grade.
 
-Debug preview: `-useMockAdapter -temporaryHistory -simulateTrip -simulateFuel`. Add `-fuelGap` to simulate missing readings. Simulated prices and history are separate from real vehicles.
+Use **Export fuel data** and choose a destination in Files. The JSON contains elapsed times, retained vehicle readings, sampling gaps and fuel totals. It excludes VINs, trip identifiers, absolute dates and route coordinates. Speed and engine activity can still reveal driving patterns. On long drives the app retains fewer individual readings. The totals use the original eligible intervals. Older trips cannot gain readings retroactively. See the [recording and export notes](docs/design/M2.6/fuel-v3/README.md).
+
+Light mode [estimate](docs/screenshots/fuel-provisional-light.png) and [readings](docs/screenshots/fuel-readings-light.png) · Compact dark mode [estimate](docs/screenshots/fuel-provisional.png) and [readings](docs/screenshots/fuel-readings.png) · [Sample export](docs/design/M2.6/fuel-v3/native-example.json)
+
+For a debug preview, use `-useMockAdapter -temporaryHistory -simulateTrip -simulate019D -fuelPriced`. Add `-fuelGap` for partial coverage or `-fuelUnavailable` for context only. Use `-simulateFuel` instead of `-simulate019D` for the original direct-rate demo. Simulated prices and history are separate from real vehicles.
 
 <p align="center">
   <img src="docs/screenshots/fuel-week.png" width="30%" alt="This week with a saved manual price">

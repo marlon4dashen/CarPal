@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarPal · Trip efficiency · Design preview</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--canvas:#0e1017;--top:#0e1b21;--card:#1c222b;--line:#ffffff22;--ink:#f8fbff;--soft:#bbc3cb;--accent:#65e3ff;--warn:#ffca65;--tint:#66e4ff20;--bar:#27292c}
+.light{color-scheme:light;--canvas:#f1f4f8;--top:#e6f5fa;--card:white;--line:#172b431b;--ink:#101b29;--soft:#495961;--accent:#006782;--warn:#854900;--tint:#00678213;--bar:#f9fbfd}
+body{font:1rem/1.32 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0;color:var(--ink);background:#393f48}
+button,input,select{font:inherit;color:inherit;min-width:44px;min-height:44px;border:none;background:transparent;padding:0}
+button,select{cursor:pointer;color:var(--accent);font-weight:550}
+button:disabled{cursor:default;color:var(--soft)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+[hidden]{display:none!important}
+#device{width:min(100%,402px);height:min(874px,100dvh);display:flex;flex-direction:column;background:linear-gradient(160deg,var(--top),var(--canvas) 35%);margin:0 auto;position:relative;overflow:hidden}
+#tools{display:grid;grid-template-columns:auto auto;gap:8px;padding:16px;background:var(--canvas);border:1px solid var(--line);border-radius:18px;width:214px;margin:12px auto}
+#tools>*:nth-child(-n+2){grid-column:1/-1}
+#tools button,#tools select{background:var(--card);border-radius:10px;padding:0 8px}
+#tools label{font-size:.85rem;color:var(--soft)}
+@media(min-width:900px){#tools{position:fixed;left:calc(50% + 223px);top:0}}
+@media(min-height:900px) and (min-width:480px){#device{margin-top:12px;border-radius:32px}}
+header,.row,.tools,.tabbar,.sheetbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,.sheetbar{padding:6px 14px;font-size:1.055rem}
+header:after{content:"";width:44px}
+svg{width:1.25em;height:1.25em;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+#back{background:var(--tint);border-radius:50%;color:var(--ink)}
+main{overflow:auto;padding:10px 16px 24px;flex:1}
+h1,h2,p{margin:0}
+h1{font-size:1.45rem;letter-spacing:-.025em;margin:20px 0 12px}
+h2{font-size:1.1rem}
+p{color:var(--soft);font-size:.94rem;margin-top:6px}
+.vehicle{font-size:1.03rem}
+.meta{font-size:.93rem}
+.card{background:var(--card);border-radius:22px;padding:14px 16px 16px;border:1px solid var(--line);box-shadow:0 7px 22px #00000008}
+.muted{color:var(--soft)}
+.tabbar{padding:7px 8px max(12px,env(safe-area-inset-bottom));background:var(--bar);border-top:1px solid var(--line);gap:2px}
+.tabbar button{flex:1;color:var(--ink);padding:5px 0;font-size:.9rem;border-radius:14px}
+.tabbar svg{display:block;margin:0 auto 4px;width:24px;height:24px}
+.tabbar [aria-current]{background:var(--tint);color:var(--accent)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;width:min(340px,92%);margin:0;position:fixed;box-shadow:0 10px 36px #0004;max-height:85dvh;overflow:auto}
+dialog::backdrop{background:#030b174d}
+#sheet{border-radius:26px 26px 0 0;background:var(--canvas);padding:8px 16px max(32px,env(safe-area-inset-bottom));width:min(402px,100%);max-width:none}
+.sheetbar{padding:4px 0 22px}
+.sheetbar h2{text-align:center}
+#sheet label{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;border-radius:14px;background:var(--card);padding:5px 14px;margin-top:12px}
+#price{width:7em;text-align:right;font-variant-numeric:tabular-nums}
+#sheet p{margin:10px 4px 0}
+#error{color:var(--warn)}
+#restore{margin-top:12px}
+#tip p{font-size:1rem;line-height:1.45;color:var(--ink)}
+#tip button{display:block;margin:8px 0 -6px auto}
+button,select{-webkit-tap-highlight-color:transparent}
+button:active{background:var(--tint)}
+@media(max-height:700px){
+ header{padding:3px 12px}
+ main{padding:4px 12px 12px}
+ h1{font-size:1.26rem;margin:10px 0 8px}
+ .card{padding:4px 12px 10px}
+ #scope{margin-bottom:8px}
+ dl>div{padding:7px 0}
+ dt{font-size:.9rem;gap:5px}
+ dd{font-size:1rem}
+ #basis{margin-top:8px}
+ #basis p{margin-top:3px}
+ .tabbar{padding:4px 8px max(4px,env(safe-area-inset-bottom))}
+}
+.metrics{display:flex;gap:18px;flex-wrap:wrap}
+.metric{white-space:nowrap;font-size:.76rem;color:var(--soft)}
+.metric b{display:block;margin-top:4px;color:var(--accent);font-size:1.055rem;font-variant-numeric:tabular-nums}
+#fuel,#readings{padding:14px 16px;display:grid;gap:10px;margin-bottom:16px}
+#readings .row{flex-wrap:wrap}
+#report button:not(.tabbar button){text-align:left}
+#info,#readingsInfo{margin-right:-10px;text-align:center!important}
+#estimate,#details,#extra{font-size:.95rem}
+#warn,#scope,#privacy{font-size:.84rem;margin:0}
+#warn,#scope{color:var(--warn)}
+#details{width:100%}
+#extra p{color:var(--ink);margin:6px 0}
+#readings p{margin:0}
+#readings span{color:var(--ink)}
+button[aria-pressed=true]{background:var(--tint);border-radius:10px}
+#manual,#auto{flex:1;font-size:.92rem}
+#role{min-height:44px}
+#report .vehicle{display:block;margin-bottom:12px}
+#date{margin-bottom:12px}
+#share{width:min(402px,100%);max-width:none;background:var(--canvas);border-radius:24px 24px 0 0}
+#share article{padding:14px;background:var(--card);border-radius:14px;margin:12px 0 64px}
+@media(max-width:360px){.metrics{flex-direction:column;gap:10px}}
+</style>
+<svg style="display:none" aria-hidden="true"><defs>
+<symbol id="pump" viewBox="0 0 24 24"><path d="M2 21h13M4 21V4q0-2 2-2h5q2 0 2 2v17M4 10h9m0 3h2q2 0 2 2v2a2 2 0 004 0V8l-4-4m1 1v3q0 2 3 2"/></symbol>
+<symbol id="road" viewBox="0 0 24 24"><path d="M8 3 2 21M16 3l6 18M12 4v3m0 4v3m0 4v3"/></symbol>
+<symbol id="gauge" viewBox="0 0 24 24"><path d="M4 19A10 10 0 1 1 20 19ZM12 14l5-6M5 12h1m5-7v1m9 6h-1"/><circle cx="12" cy="14" r="1.5"/></symbol>
+<symbol id="cash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M15 8c-5-3-10 3-3 4s2 7-3 4m3-11v2m0 10v2"/></symbol>
+<symbol id="about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7v.3m-1.5 4H12v6m-1.5 0h3"/></symbol>
+<symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 11q10-3 20 0M2 12q9 1 9 10m2 0q0-9 9-10"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M6 12h3l2-5 2 10 2-5h3"/></symbol>
+</defs></svg>
+<div id="device">
+<header><button id="back" aria-label="Trip history"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 3-9 9 9 9"/></svg></button><strong id="title">Trip report</strong></header>
+<main id="report">
+<div id="context"><strong class="vehicle">Simulation · 2020 Lexus NX 300</strong>
+<p class="meta">Dec 17, 2026, 9:00 AM – 9:30 AM</p>
+<div>How did you travel?</div>
+<select id="role" aria-label="Travel mode"><option>Driver</option><option>Passenger</option><option>Transit</option><option>Unconfirmed</option></select></div>
+<h1 id="heading">Ownership efficiency</h1>
+<section class="card" id="fuel">
+<div class="metrics" id="metrics"></div>
+<div class="row" id="estimateRow"><span id="estimate"></span><button id="info" aria-label="About this estimate" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#about"/></svg></button></div>
+<p id="warn">Fuel use and cost may be inaccurate.</p>
+<p id="scope">Fuel and cost for 12 of 24 km only.</p>
+<p id="none">There weren’t enough fuel readings close together to estimate litres used.</p>
+<button class="row" id="details" aria-expanded="false" aria-controls="extra">Fuel details <span aria-hidden="true">⌄</span></button>
+<div id="extra" hidden></div>
+<button id="edit">Edit fuel price</button>
+</section>
+<section class="card" id="readings">
+<div class="row"><h2>Fuel readings</h2><button id="readingsInfo" aria-label="About fuel readings" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#about"/></svg></button></div>
+<p class="row" id="tank">Last tank level <span>35.7% · 9:29 AM</span></p>
+<p class="row" id="type">Reported fuel type <span>Gasoline</span></p>
+<div><button id="export"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 9H4v12h16V9h-3M12 14V2m-4 4 4-4 4 4"/></svg> Export fuel data</button>
+<p id="privacy">Includes fuel, speed, RPM and elapsed times. No VIN or route.</p></div>
+</section>
+<section class="card" id="other" hidden></section>
+</main>
+<nav class="tabbar" aria-label="Report sections">
+<button data-tab="Habits"><svg aria-hidden="true"><use href="#wheel"/></svg>Habits</button>
+<button data-tab="Health"><svg aria-hidden="true"><use href="#heart"/></svg>Health</button>
+<button data-tab="Efficiency" aria-current="page"><svg aria-hidden="true"><use href="#pump"/></svg>Efficiency</button>
+</nav>
+</div>
+<aside id="tools" aria-label="Simulation controls">
+<label for="scenario">Simulated trip</label>
+<select id="scenario"><option value="full">019D · Full</option><option value="unsupported">Context only</option><option value="direct">015E · Direct</option><option value="partial">019D · Partial</option><option value="missing">No price set</option><option value="empty">No fuel data</option></select>
+<button id="theme">Light</button><button id="reset">Reset</button>
+</aside>
+<dialog id="tip" aria-labelledby="tiptitle" aria-describedby="explanation"><h2 id="tiptitle"></h2><p id="explanation"></p><button id="done">Done</button></dialog>
+<dialog id="sheet" aria-labelledby="sheettitle">
+<form id="editor">
+<div class="sheetbar"><button type="button" id="cancel">Cancel</button><h2 id="sheettitle">Fuel price</h2><button id="save">Save</button></div>
+<div class="row"><button type="button" id="auto">Regional average</button><button type="button" id="manual">My price</button></div>
+<div id="manualFields">
+<label for="price">CAD per litre<input id="price" autocomplete="off" inputmode="decimal" placeholder="1.659"></label>
+<label>Starting<input id="start" type="date" value="2026-12-17" max="2026-12-17"></label>
+<p>This replaces any price on that date and applies until the next saved price.</p>
+</div>
+<div id="regional">
+<p>This car reported gasoline. Choose the grade you used.</p>
+<label>Market<select id="area"></select></label>
+<label>Fuel<select id="grade"><option value="" disabled selected>Choose grade</option><option>Regular Unleaded</option><option>Mid-Grade</option><option>Premium</option></select></label>
+<p>Choose once for this car. Each drive uses a weekly price for its date. Your route stays on this phone.</p>
+</div>
+</form>
+</dialog>
+<dialog id="share" aria-labelledby="filetitle">
+<div class="sheetbar"><button id="close">Cancel</button><h2 id="filetitle">On My iPhone</h2><button id="download">Save</button></div>
+<article>CarPal-Fuel.json</article>
+<p>Simulated Files picker · Save downloads the sample JSON.</p>
+</dialog>
+<script>
+const $=id=>document.getElementById(id), scenario=$('scenario'), sheet=$('sheet'), tip=$('tip'), price=$('price'), picker=$('share');
+const areas=['Ontario Average','Toronto East','Toronto West','Ottawa','Windsor','London','Peterborough',"St. Catharine's",'Sudbury','Sault Saint Marie','Thunder Bay','North Bay','Timmins','Kenora','Parry Sound'];
+for(const item of areas)$('area').add(new Option(item,item));
+let settings={},mode,tab,anchor=$('info');
+const metric=(icon,label,value)=>'<div class="metric"><svg aria-hidden="true"><use href="#'+icon+'"/></svg> '+label+'<b>'+value+'</b></div>';
+function data(){
+ const s=scenario.value,partial=s==='partial',empty=s==='empty',available=!empty&&s!=='unsupported',provisional=available&&s!=='direct';
+ const car=s==='missing'?'unpriced':'main';
+ const config=settings[car],litres=partial?1.02:2.04;
+ return {s,partial,empty,available,provisional,car,config,litres};
+}
+function render(){
+ const {s,partial,empty,available,provisional,config,litres}=data();
+ let rows=metric('road','Distance','≈ 24.00 km');
+ if(available){
+   rows+=metric('pump','Fuel used','≈ '+litres.toFixed(2)+' L');
+   if(config)rows+=metric('cash',partial?'Est. partial cost':'Est. cost','$'+(litres*config.amount).toFixed(2));
+ }
+ $('metrics').innerHTML=rows;
+ $('estimate').textContent=provisional?(partial?'Partial provisional estimate · 019D':'Provisional estimate · 019D'):'Fuel estimate';
+ $('warn').hidden=!provisional;$('scope').hidden=!partial;
+ $('none').hidden=available;
+ $('none').textContent=empty?'No fuel readings recorded.':'There weren’t enough fuel readings close together to estimate litres used.';
+ for(const id of ['estimateRow','details','edit'])$(id).hidden=!available;
+ $('edit').textContent=config?'Edit fuel price':'Set fuel price';
+ $('extra').innerHTML='<p>≈ 8.5 L/100 km</p>'+(config?(config.manual?'<p>Cost uses the price you saved for each drive.</p>':'<p>'+config.area+' · '+config.grade+'</p><p>$'+config.amount.toFixed(3)+'/L · Survey Dec 14, 2026</p><p>Each drive uses the latest Ontario survey on or before its date, up to eight days earlier. Your actual price may differ.</p>'):'');
+ $('readings').hidden=empty;
+ $('tank').hidden=s==='direct';
+}
+function navigate(next){
+ tab=next;
+ const history=tab==='History',eff=tab==='Efficiency';
+ $('title').textContent=history?'Trip history':'Trip report';
+ $('back').style.visibility=history?'hidden':'visible';
+ $('context').hidden=history;
+ $('heading').textContent=({Efficiency:'Ownership efficiency',History:'Saved trip',Habits:'Driving habits',Health:'Vehicle health'})[tab];
+ $('fuel').hidden=!eff;$('readings').hidden=!eff||data().empty;
+ $('other').hidden=eff;
+ document.querySelector('nav').hidden=history;
+ for(const b of document.querySelectorAll('[data-tab]')){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+ if(!eff){
+ $('other').innerHTML=history?'<button id="openTrip">Simulation · Lexus NX 300 · 24 km ›</button>':tab==='Habits'?'<b>Distance driven</b><p>24 km</p>':'<b>No health report in this simulation</b>';
+ if(history)$('openTrip').onclick=()=>navigate('Efficiency');
+ }
+ $('report').scrollTop=0;
+}
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>navigate(b.dataset.tab);
+$('back').onclick=()=>navigate('History');
+function position(){
+ const rect=$('device').getBoundingClientRect();
+ for(const el of [sheet,picker]){el.style.left=rect.left+'px';el.style.bottom=Math.max(0,innerHeight-rect.bottom)+'px';el.style.top='auto'}
+ tip.style.left=(rect.left+(rect.width-tip.offsetWidth)/2)+'px';
+ tip.style.top=Math.max(6,Math.min(anchor.getBoundingClientRect().bottom,innerHeight-tip.offsetHeight-8))+'px';
+}
+window.addEventListener('resize',position);
+function help(id,copy){
+ anchor=$(id);$('tiptitle').textContent=anchor.getAttribute('aria-label');$('explanation').textContent=copy;
+ tip.showModal();position();
+}
+$('info').onclick=()=>help('info',(data().partial?'Fuel recorded for 12 of 24 km. ':'')+'Only sections with both speed and fuel readings count.');
+$('readingsInfo').onclick=()=>help('readingsInfo',data().provisional?'CarPal uses the car’s 019D fuel flow and assumes 730 grams per litre of gasoline. We haven’t verified this estimate on this car. Tank level alone can’t tell us how much fuel you used.':'Tank level is the last reading from this drive. It can’t tell us how much fuel you used. Gasoline doesn’t tell us the grade.');
+$('done').onclick=()=>tip.close();
+for(const dialog of [sheet,tip,picker])dialog.addEventListener('click',e=>{
+ const r=dialog.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+});
+function expand(open){
+ $('extra').hidden=!open;$('details').setAttribute('aria-expanded',String(open));
+ $('details').lastElementChild.textContent=open?'⌃':'⌄';
+}
+$('details').onclick=()=>expand($('extra').hidden);
+function validate(){
+ $('save').disabled=mode==='manual'?(!/^[0-9]{1,2}([.,][0-9]{1,3})?$/.test(price.value.trim())||Number(price.value.replace(',','.'))<=0||!$('start').value):!$('grade').value;
+}
+function changeMode(which){
+ mode=which;$('manualFields').hidden=mode!=='manual';$('regional').hidden=mode==='manual';
+ for(const id of ['auto','manual'])$(id).setAttribute('aria-pressed',String(id===mode));
+ validate();position();
+}
+$('edit').onclick=()=>{
+ const {config}=data();
+ $('area').value=config?.area||'Ontario Average';$('grade').value=config?.grade||'';
+ price.value='';$('start').value='2026-12-17';
+ sheet.showModal();changeMode(config?.manual?'manual':'auto');
+};
+for(const id of ['auto','manual'])$(id).onclick=()=>changeMode(id);
+$('grade').onchange=price.oninput=$('start').onchange=validate;
+$('cancel').onclick=()=>sheet.close();
+$('editor').onsubmit=e=>{
+ e.preventDefault();
+ if($('save').disabled)return;
+ const area=$('area').value,grade=$('grade').value,manual=mode==='manual';
+ const amount=manual?Number(price.value.replace(',','.')):[0,1.45,1.55,1.70][$('grade').selectedIndex]+($('area').selectedIndex-2)*.01;
+ settings[data().car]={area,grade,manual,amount};
+ sheet.close();render();
+};
+$('export').onclick=()=>{picker.showModal();position()};
+$('close').onclick=()=>picker.close();
+$('download').onclick=()=>{
+ const {s,available,provisional,partial,litres}=data();
+ const fuel={simulated:true,provisional,source:available?(provisional?'019D':'015E'):null,litres:available?litres:null,coveredKm:available?(partial?12:24):null,fuelType:'Gasoline',samples:[]};
+ if(s!=='direct')fuel.tank={raw012F:91,percent:35.7,elapsedSeconds:1740};
+ fuel.raw0151=1;
+ if(provisional)fuel.assumedGramsPerLitre=730;
+ for(let i=0;i<=180;i++){
+   const sample={elapsedSeconds:i*10,speedKmh:48,rpm:1600,airflowGramsPerSecond:12.1};
+   if(provisional&&(!partial||i<=90)){
+     sample.raw019D=41+(i%30<11?1:0);
+     sample.gramsPerSecond=sample.raw019D*.02;
+   }else if(s==='direct'){
+     sample.litresPerHour=i%5<3?4.10:4.05;
+   }
+   fuel.samples.push(sample);
+ }
+ const url=URL.createObjectURL(new Blob([JSON.stringify(fuel,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='CarPal-Fuel.json';a.click();picker.close();setTimeout(()=>URL.revokeObjectURL(url),3000);
+};
+function selectTrip(){
+ expand(false);render();navigate('Efficiency');window.scrollTo(0,0);
+}
+scenario.onchange=selectTrip;
+$('theme').onclick=()=>{$('theme').textContent=document.documentElement.classList.toggle('light')?'Dark':'Light'};
+$('reset').onclick=()=>{
+ scenario.value='full';settings={main:{area:'Toronto West',grade:'Premium',amount:1.7}};
+ $('role').value='Driver';document.documentElement.classList.remove('light');$('theme').textContent='Light';selectTrip();
+};
+$('reset').click();
+</script>
+</html>

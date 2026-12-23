@@ -1,0 +1,1465 @@
+{
+  "simulated": true,
+  "provisional": true,
+  "source": "019D",
+  "litres": 2.04,
+  "coveredKm": 24,
+  "fuelType": "Gasoline",
+  "samples": [
+    {
+      "elapsedSeconds": 0,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 10,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 20,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 30,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 40,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 50,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 60,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 70,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 80,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 90,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 100,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 110,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 120,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 130,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 140,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 150,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 160,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 170,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 180,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 190,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 200,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 210,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 220,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 230,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 240,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 250,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 260,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 270,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 280,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 290,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 300,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 310,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 320,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 330,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 340,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 350,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 360,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 370,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 380,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 390,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 400,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 410,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 420,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 430,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 440,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 450,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 460,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 470,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 480,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 490,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 500,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 510,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 520,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 530,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 540,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 550,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 560,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 570,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 580,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 590,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 600,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 610,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 620,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 630,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 640,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 650,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 660,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 670,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 680,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 690,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 700,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 710,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 720,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 730,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 740,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 750,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 760,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 770,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 780,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 790,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 800,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 810,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 820,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 830,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 840,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 850,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 860,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 870,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 880,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 890,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 900,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 910,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 920,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 930,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 940,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 950,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 960,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 970,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 980,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 990,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1000,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1010,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1020,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1030,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1040,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1050,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1060,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1070,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1080,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1090,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1100,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1110,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1120,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1130,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1140,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1150,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1160,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1170,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1180,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1190,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1200,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1210,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1220,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1230,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1240,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1250,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1260,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1270,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1280,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1290,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1300,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1310,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1320,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1330,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1340,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1350,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1360,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1370,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1380,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1390,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1400,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1410,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1420,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1430,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1440,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1450,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1460,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1470,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1480,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1490,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1500,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1510,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1520,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1530,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1540,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1550,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1560,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1570,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1580,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1590,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1600,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    },
+    {
+      "elapsedSeconds": 1610,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1620,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1630,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1640,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1650,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1660,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1670,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1680,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1690,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1700,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1710,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1720,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1730,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1740,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1750,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1760,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1770,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1780,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1790,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 41,
+      "gramsPerSecond": 0.8200000000000001
+    },
+    {
+      "elapsedSeconds": 1800,
+      "speedKmh": 48,
+      "rpm": 1600,
+      "airflowGramsPerSecond": 12.1,
+      "raw019D": 42,
+      "gramsPerSecond": 0.84
+    }
+  ],
+  "tank": {
+    "raw012F": 91,
+    "percent": 35.7,
+    "elapsedSeconds": 1740
+  },
+  "raw0151": 1,
+  "assumedGramsPerLitre": 730
+}

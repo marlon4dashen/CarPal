@@ -17,6 +17,12 @@ actor OntarioFuel {
     private var memory: (data: Data, date: Date)?
 
     func prices(market: String, grade: String) async throws -> [FuelPrice] {
+        #if DEBUG
+        if Set(["-simulate019D", "-temporaryHistory", "-useMockAdapter"]).isSubset(of: ProcessInfo.processInfo.arguments) {
+            guard market == Self.markets[2], grade == Self.grades[2] else { return [] }
+            return [FuelPrice(effective: Date.now.addingTimeInterval(-86400), cadPerLitre: 1.70)]
+        }
+        #endif
         let data = try await survey()
         return try Self.parse(data, market: market, grade: grade)
     }

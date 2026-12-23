@@ -702,3 +702,320 @@ extension NX300Vehicle3DJourneyTests {
         help("About this check", "health-help")
     }
 }
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    private func openFuelReport(_ app: XCUIApplication, latest: Bool = true) {
+        let row = app.buttons[latest ? "trip.latest" : "trip.row"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 6))
+        tap(row, in: app)
+        XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
+        app.buttons["report.Efficiency"].tap()
+        XCTAssertTrue(app.staticTexts["Ownership efficiency"].waitForExistence(timeout: 6))
+    }
+
+    @MainActor
+    private func fuelFixture(_ flags: [String], light: Bool = false) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory",
+                               "-appearance.theme", light ? "light" : "dark"] + flags
+        app.launch()
+        registerIfNeeded(app)
+        app.buttons["garage.actions"].tap()
+        app.buttons["Trip History"].tap()
+        openFuelReport(app)
+        return app
+    }
+
+    @MainActor
+    private func fuelText(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
+    }
+
+    @MainActor
+    private func tapFuelControl(_ control: XCUIElement, in app: XCUIApplication) {
+        let tab = app.buttons["report.Efficiency"]
+        XCTAssertTrue(control.waitForExistence(timeout: 4))
+        for _ in 0..<6 {
+            let top = app.navigationBars["Trip report"].frame.maxY
+            let bottom = tab.frame.minY
+            let midpoint = control.frame.midY
+            // XCUITest can report a report-row button hittable under the pinned tab bar.
+            if midpoint > top + 12 && midpoint < bottom - 12 && control.isHittable {
+                control.tap()
+                return
+            }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: midpoint >= bottom - 12 ? 0.73 : 0.35))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: midpoint >= bottom - 12 ? 0.35 : 0.73))
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
+        XCTFail("Could not bring fuel control above the report tab bar: \(control.debugDescription)")
+    }
+
+    @MainActor
+    private func fuelHelp(_ title: String, capture: String, in app: XCUIApplication) {
+        let control = app.buttons[title].firstMatch
+        XCTAssertTrue(control.waitForExistence(timeout: 5))
+        // Converting accessibility coordinates can return 43.99999999999994 for a 44 pt frame.
+        let minimum: CGFloat = 44 - 1e-9
+        XCTAssertGreaterThanOrEqual(control.frame.width, minimum)
+        XCTAssertGreaterThanOrEqual(control.frame.height, minimum)
+        tapFuelControl(control, in: app)
+        let heading = app.staticTexts[title].firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 5))
+        attach(capture)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.12)).tap()
+        XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
+        attach(capture + "-dismissed")
+    }
+
+    @MainActor
+    func testFuelEvidenceProvisional() { verifyFuelEvidenceProvisional(light: false) }
+
+    @MainActor
+    func testFuelEvidenceProvisionalAlternateTheme() { verifyFuelEvidenceProvisional(light: true) }
+
+    @MainActor
+    private func verifyFuelEvidenceProvisional(light: Bool) {
+        let app = fuelFixture(["-simulate019D", "-fuelPriced"], light: light)
+        attach("A01-provisional")
+        for label in ["2.04 L", "3.47", "019D", "provisional"] {
+            XCTAssertTrue(fuelText(label, in: app).exists, label)
+        }
+        fuelHelp("About this estimate", capture: "A07-estimate", in: app)
+        let details = button("Fuel details", in: app)
+        tapFuelControl(details, in: app)
+        XCTAssertTrue(fuelText("8.5 L/100 km", in: app).waitForExistence(timeout: 4))
+        attach("A07-details")
+        app.swipeUp()
+        attach("A07-details-scrolled")
+        tapFuelControl(details, in: app)
+        app.swipeUp()
+        attach("A01-readings")
+        fuelHelp("About fuel readings", capture: "A07-readings", in: app)
+    }
+
+    @MainActor
+    func testFuelEvidenceExportOnly() { verifyFuelEvidenceExport(light: false) }
+
+    @MainActor
+    func testFuelEvidenceExportOnlyAlternateTheme() { verifyFuelEvidenceExport(light: true) }
+
+    @MainActor
+    private func verifyFuelEvidenceExport(light: Bool) {
+        let app = fuelFixture(["-simulate019D", "-fuelPriced"], light: light)
+        app.swipeUp()
+        verifyFuelExport(in: app)
+    }
+
+    @MainActor
+    private func verifyFuelExport(in app: XCUIApplication) {
+        let export = app.buttons["fuel.export"].firstMatch
+        let picker = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+        let filename = app.textFields["DOCPicker.filenameTextField"]
+        let save = app.buttons["Save"].firstMatch
+        attach("A08-before")
+        tapFuelControl(export, in: app)
+        XCTAssertTrue(save.waitForExistence(timeout: 25), app.debugDescription)
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        attach("A08-files")
+
+        // Files opens inside a presentation sheet on iOS 26. The accessibility
+        // Cancel proxy overlays the More menu, so use the visible sheet gesture.
+        let top = app.coordinate(withNormalizedOffset: .zero)
+        let from = top.withOffset(CGVector(dx: picker.frame.midX, dy: picker.frame.minY - 9))
+        let to = top.withOffset(CGVector(dx: picker.frame.midX, dy: app.frame.height * 0.85))
+        from.press(forDuration: 0.05, thenDragTo: to)
+        if !picker.waitForNonExistence(timeout: 6), app.buttons["Browse"].exists {
+            app.buttons["Browse"].tap()
+            let cancel = app.buttons["Cancel"].firstMatch
+            if cancel.waitForExistence(timeout: 5) { cancel.tap() }
+        }
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(filename.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
+        XCTAssertTrue(export.isHittable)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        attach("A08-cancel")
+        #if targetEnvironment(simulator)
+        // Save only in the simulator's local Files area. Never replace a prior export.
+        tapFuelControl(export, in: app)
+        XCTAssertTrue(picker.waitForExistence(timeout: 25))
+        let localRoot = app.otherElements.matching(NSPredicate(format: "identifier CONTAINS %@", "com.apple.FileProvider.LocalStorage")).firstMatch
+        if !localRoot.exists {
+            if app.buttons["Browse"].exists { app.buttons["Browse"].tap() }
+            let local = app.staticTexts["On My iPhone"].firstMatch
+            XCTAssertTrue(local.waitForExistence(timeout: 10), app.debugDescription)
+            local.tap()
+        }
+        XCTAssertTrue(localRoot.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        attach("A08-local")
+        save.tap()
+        if app.buttons["Keep Both"].waitForExistence(timeout: 3) { app.buttons["Keep Both"].tap() }
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(filename.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        attach("A08-saved")
+        #endif
+    }
+
+    @MainActor
+    func testFuelEvidenceContext() { verifyFuelEvidenceContext(light: true) }
+
+    @MainActor
+    func testFuelEvidenceContextAlternateTheme() { verifyFuelEvidenceContext(light: false) }
+
+    @MainActor
+    private func verifyFuelEvidenceContext(light: Bool) {
+        let app = fuelFixture(["-simulate019D", "-fuelUnavailable"], light: light)
+        attach("A02-context")
+        XCTAssertTrue(fuelText("35.7", in: app).exists)
+        XCTAssertTrue(fuelText("Gasoline", in: app).exists)
+        XCTAssertFalse(app.buttons["fuel.price"].exists)
+        XCTAssertFalse(fuelText("Fuel used", in: app).exists)
+        XCTAssertFalse(fuelText("Est. cost", in: app).exists)
+        app.swipeUp()
+        attach("A02-readings")
+        fuelHelp("About fuel readings", capture: "A02-help", in: app)
+        XCTAssertTrue(fuelText("35.7", in: app).exists)
+    }
+
+    @MainActor
+    func testFuelEvidenceDirect() { verifyFuelEvidenceDirect(light: true) }
+
+    @MainActor
+    func testFuelEvidenceDirectAlternateTheme() { verifyFuelEvidenceDirect(light: false) }
+
+    @MainActor
+    private func verifyFuelEvidenceDirect(light: Bool) {
+        let app = fuelFixture(["-simulate019D", "-fuelDirect", "-fuelPriced"], light: light)
+        attach("A03-direct")
+        XCTAssertTrue(fuelText("2.04 L", in: app).exists)
+        XCTAssertFalse(fuelText("provisional", in: app).exists)
+        tapFuelControl(button("Fuel details", in: app), in: app)
+        XCTAssertTrue(fuelText("8.5 L/100 km", in: app).waitForExistence(timeout: 4))
+        attach("A03-details")
+        app.swipeUp()
+        attach("A03-details-scrolled")
+    }
+
+    @MainActor
+    func testFuelEvidencePartial() { verifyFuelEvidencePartial(light: true) }
+
+    @MainActor
+    func testFuelEvidencePartialAlternateTheme() { verifyFuelEvidencePartial(light: false) }
+
+    @MainActor
+    private func verifyFuelEvidencePartial(light: Bool) {
+        let app = fuelFixture(["-simulate019D", "-fuelGap", "-fuelPriced"], light: light)
+        attach("A04-partial")
+        for label in ["1.02 L", "1.73", "partial", "provisional"] {
+            XCTAssertTrue(fuelText(label, in: app).exists, label)
+        }
+        fuelHelp("About this estimate", capture: "A04-help", in: app)
+        XCTAssertTrue(fuelText("1.02 L", in: app).exists)
+        app.swipeUp()
+        attach("A04-readings")
+    }
+
+    @MainActor
+    private func enterFuelPrice(_ amount: String, in input: XCUIElement) {
+        // Check each decimal-pad keystroke before sending the next one.
+        var expected = ""
+        for character in amount {
+            input.typeText(String(character))
+            expected.append(character)
+            let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: input)
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 3), .completed, input.debugDescription)
+        }
+    }
+
+    @MainActor
+    func testFuelEvidencePrice() { verifyFuelEvidencePrice(light: false) }
+
+    @MainActor
+    func testFuelEvidencePriceAlternateTheme() { verifyFuelEvidencePrice(light: true) }
+
+    @MainActor
+    private func verifyFuelEvidencePrice(light: Bool) {
+        let app = fuelFixture(["-simulate019D"], light: light)
+        let edit = app.buttons["fuel.price"]
+        let input = app.textFields["fuel.amount"]
+        let save = app.buttons["Save"]
+        XCTAssertFalse(fuelText("Est. cost", in: app).exists)
+        attach("A05-no-price")
+        tapFuelControl(edit, in: app)
+        XCTAssertTrue(app.buttons["My price"].waitForExistence(timeout: 5))
+        attach("A05-regional")
+        XCTAssertFalse(save.isEnabled)
+        app.buttons["My price"].tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 4))
+        input.tap()
+        enterFuelPrice("2.00", in: input)
+        XCTAssertTrue(save.isEnabled)
+        attach("A05-draft")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(input.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(fuelText("Est. cost", in: app).exists)
+        attach("A05-cancel")
+        tapFuelControl(edit, in: app)
+        let market = button("Market", in: app)
+        tap(market, in: app)
+        attach("A05-market")
+        app.buttons["Toronto West"].firstMatch.tap()
+        XCTAssertFalse(save.isEnabled)
+        tap(button("Choose grade", in: app), in: app)
+        attach("A05-grade")
+        XCTAssertFalse(app.buttons["Diesel"].exists)
+        app.buttons["Premium Gasoline"].firstMatch.tap()
+        XCTAssertTrue(save.isEnabled)
+        XCTAssertTrue(fuelText("1.700/L", in: app).waitForExistence(timeout: 6))
+        attach("A05-quoted")
+        save.tap()
+        XCTAssertTrue(fuelText("3.47", in: app).waitForExistence(timeout: 10))
+        attach("A05-saved")
+        tapFuelControl(edit, in: app)
+        XCTAssertTrue(app.buttons["My price"].waitForExistence(timeout: 5))
+        app.buttons["My price"].tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 4))
+        input.tap()
+        input.typeText("0")
+        XCTAssertFalse(save.isEnabled)
+        attach("A06-invalid")
+        input.typeText(XCUIKeyboardKey.delete.rawValue)
+        enterFuelPrice("2.00", in: input)
+        XCTAssertTrue(save.isEnabled)
+        attach("A06-valid")
+        save.tap()
+        XCTAssertTrue(input.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(fuelText("4.08", in: app).waitForExistence(timeout: 4))
+        attach("A06-saved")
+        app.navigationBars.buttons.firstMatch.tap()
+        openFuelReport(app, latest: false)
+        XCTAssertTrue(fuelText("1.02 L", in: app).exists)
+        XCTAssertTrue(fuelText("2.04", in: app).exists)
+        attach("A06-partial")
+        app.navigationBars.buttons.firstMatch.tap()
+        openFuelReport(app)
+        XCTAssertTrue(fuelText("4.08", in: app).exists)
+        attach("A06-return")
+    }
+
+    @MainActor
+    func testFuelEvidenceEmpty() { verifyFuelEvidenceEmpty(light: true) }
+
+    @MainActor
+    func testFuelEvidenceEmptyAlternateTheme() { verifyFuelEvidenceEmpty(light: false) }
+
+    @MainActor
+    private func verifyFuelEvidenceEmpty(light: Bool) {
+        let app = fuelFixture([], light: light)
+        attach("A09-empty")
+        XCTAssertFalse(app.buttons["fuel.export"].exists)
+        XCTAssertFalse(app.buttons["fuel.price"].exists)
+        XCTAssertFalse(fuelText("Fuel used", in: app).exists)
+        XCTAssertFalse(fuelText("Est. cost", in: app).exists)
+    }
+}

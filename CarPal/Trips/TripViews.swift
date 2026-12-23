@@ -142,7 +142,8 @@ struct TripReport: View {
                     systems
                 case .efficiency:
                     if trip.hasOBD {
-                        FuelCard(summary: FuelSummary(trip: comparisonTrip), vehicle: trip.vehicleID, simulated: trip.simulated)
+                        FuelCard(summary: FuelSummary(trip: comparisonTrip), vehicle: trip.vehicleID,
+                                 simulated: trip.simulated, trip: comparisonTrip)
                     } else {
                         Text(trip.tripLine(distance: true))
                         Text("Your phone recorded this trip. Fuel use needs readings from the car.")

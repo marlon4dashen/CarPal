@@ -489,3 +489,36 @@ nonisolated private enum CollectionRead<Value> {
         return nil
     }
 }
+
+extension StandardOBDDiagnosticService: TripFuelReading {
+    func readFuelPID(_ pid: UInt8) async throws -> CapabilityScan.Reply {
+        try await scheduler.withExclusiveLease(named: "Trip fuel reading") { session in
+            try await CapabilityScan.read(pid, from: session)
+        }
+    }
+
+    func fuelPlan(profileGasoline: Bool, direct: Bool) async throws -> TripFuelPlan {
+        var plan = TripFuelPlan(tank: supportedPIDs.contains(0x2F), profileGasoline: profileGasoline)
+        if supportedPIDs.contains(0x51) {
+            let reply = try await readFuelPID(0x51)
+            if reply.received, let first = reply.payloads.first {
+                if Set(reply.payloads).count == 1 {
+                    plan.type = UInt8(first, radix: 16)
+                    if plan.type == 0 { plan.type = nil }
+                } else {
+                    plan.profileGasoline = false
+                }
+            }
+        }
+        // Generic manifest discovery ends at 0140. Check the dedicated support page
+        // once per verified connection without changing the shared catalogue.
+        if !direct, plan.gasoline, supportedPIDs.contains(0x60) {
+            let page = try await readFuelPID(0x80)
+            plan.flow = page.received && page.payloads.contains { hex in
+                guard let bits = UInt32(hex, radix: 16) else { return false }
+                return bits & 0x08 != 0
+            }
+        }
+        return plan
+    }
+}

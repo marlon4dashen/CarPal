@@ -1,3 +1,8 @@
+# CarPal agent models
+
+Use `gpt-6.2-sol` for Builder and independent QA subagents. Use
+`gpt-6.3-astra` for Product Manager, Architect and UX Designer subagents.
+
 # CarPal design review
 
 For every UI or UX decision, involve the CarPal factory UX Designer defined in

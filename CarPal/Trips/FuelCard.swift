@@ -4,7 +4,7 @@ private struct Pricing: Codable {
     var manual: [FuelPrice] = []
     var automatic = true
     var market = OntarioFuel.markets[0]
-    var grade = OntarioFuel.grades[0]
+    var grade = ""
 
     var label: String {
         let area = market.components(separatedBy: "/").first ?? market
@@ -44,6 +44,16 @@ private struct PriceQuote: View {
 struct FuelCard: View {
     let summary: FuelSummary
     let weekly: Bool
+    let trip: Trip?
+    private var gasoline: Bool { summary.gasoline }
+
+    #if DEBUG
+    static func seedPrice(_ id: UUID, start: Date, priced: Bool) {
+        let price = Pricing(manual: [FuelPrice(effective: start, cadPerLitre: 1.70)], automatic: false)
+        let data = priced ? try? JSONEncoder().encode(price) : nil
+        UserDefaults.standard.set(data, forKey: key(id, true))
+    }
+    #endif
     @AppStorage private var saved: Data
     @State private var editing = false
 
@@ -51,7 +61,8 @@ struct FuelCard: View {
         "fuel.price.\(simulated ? "demo" : "vehicle").\(id)"
     }
 
-    init(summary: FuelSummary, vehicle: UUID, simulated: Bool, weekly: Bool = false) {
+    init(summary: FuelSummary, vehicle: UUID, simulated: Bool, weekly: Bool = false, trip: Trip? = nil) {
+        self.trip = trip
         self.summary = summary
         self.weekly = weekly
         _saved = AppStorage(wrappedValue: Data(), Self.key(vehicle, simulated))
@@ -59,7 +70,19 @@ struct FuelCard: View {
 
     @State private var regional: [FuelPrice] = []
     @State private var resolved: PriceLookup?
-    private var settings: Pricing? { try? JSONDecoder().decode(Pricing.self, from: saved) }
+    private var storedSettings: Pricing? { try? JSONDecoder().decode(Pricing.self, from: saved) }
+    private var settings: Pricing? {
+        guard let settings = storedSettings,
+              !gasoline || !settings.automatic || settings.grade != "Diesel" else { return nil }
+        return settings
+    }
+
+    private var estimateTitle: String {
+        if summary.provisional {
+            return summary.partial ? "Partial provisional estimate · 019D" : "Provisional estimate · 019D"
+        }
+        return summary.partial ? "Partial fuel estimate" : "Fuel estimate"
+    }
     private var request: PriceLookup? {
         guard let settings, settings.automatic, let first = summary.firstFuelDate else { return nil }
         return PriceLookup(settings, date: first)
@@ -94,9 +117,15 @@ struct FuelCard: View {
                     }
                     if let first = summary.firstFuelDate {
                         HStack {
-                            Text(summary.partial ? "Partial fuel estimate" : "Fuel estimate").font(.subheadline)
+                            Text(estimateTitle).font(.subheadline)
                             Spacer()
                             CarPalInfo(title: "About this estimate", message: (summary.partial ? coverage + " " : "") + "Only sections with both speed and fuel readings count.")
+                        }
+                        if summary.provisional {
+                            Text("Fuel use and cost may be inaccurate.").font(.footnote)
+                            if summary.partial {
+                                Text(coverage).font(.footnote.weight(.medium))
+                            }
                         }
                         DisclosureGroup("Fuel details") {
                             VStack(alignment: .leading, spacing: 8) {
@@ -112,8 +141,15 @@ struct FuelCard: View {
                                         Text("Each drive uses the latest Ontario survey on or before its date, up to eight days earlier. Your actual price may differ.")
                                     }
                                     surveyLink
-                                } else if settings != nil {
-                                    Text("Cost uses the price you saved for each drive.")
+                                } else if let settings {
+                                    if !weekly, let price = summary.appliedManualPrice(settings.manual), amount != nil {
+                                        let amount = price.cadPerLitre.formatted(.currency(code: "CAD").precision(.fractionLength(3)))
+                                        Text("\(amount)/L · Your saved price")
+                                    } else if weekly {
+                                        Text("Cost uses the price you saved for each drive.")
+                                    } else {
+                                        Text("No saved price applies to this drive.")
+                                    }
                                 }
                                 if weekly {
                                     Text("Includes this car’s drives, even if unconfirmed. Passenger and transit trips are excluded.")
@@ -131,7 +167,7 @@ struct FuelCard: View {
                             editing = true
                         }.accessibilityIdentifier("fuel.price")
                         .sheet(isPresented: $editing) {
-                            FuelPriceEditor(settings: settings ?? Pricing(), first: first) { updated in
+                            FuelPriceEditor(settings: storedSettings, first: first, gasoline: gasoline) { updated in
                                 saved = try JSONEncoder().encode(updated)
                             }
                         }
@@ -148,6 +184,9 @@ struct FuelCard: View {
             guard !Task.isCancelled else { return }
             regional = values ?? []
             resolved = request
+        }
+        if let trip, trip.fuel != nil || trip.lastTank != nil || trip.reportedFuelType != nil || trip.attemptedFlow == true {
+            FuelReadingsCard(trip: trip, provisional: summary.provisional)
         }
     }
 
@@ -201,7 +240,14 @@ private struct FuelPriceEditor: View {
     @State private var date: Date
     @State private var failed = false
 
-    init(settings: Pricing, first: Date, save: @escaping (Pricing) throws -> Void) {
+    let gasoline: Bool
+
+    init(settings: Pricing?, first: Date, gasoline: Bool, save: @escaping (Pricing) throws -> Void) {
+        self.gasoline = gasoline
+        var settings = settings ?? Pricing(grade: gasoline ? "" : OntarioFuel.grades[0])
+        if gasoline && settings.grade == "Diesel" {
+            settings.grade = ""
+        }
         _settings = State(initialValue: settings)
         self.first = first
         self.save = save
@@ -230,13 +276,16 @@ private struct FuelPriceEditor: View {
                             }
                         }
                         Picker("Fuel", selection: $settings.grade) {
-                            ForEach(OntarioFuel.grades, id: \.self) { Text($0).tag($0) }
+                            if settings.grade.isEmpty { Text("Choose grade").tag("") }
+                            ForEach(OntarioFuel.grades.filter { !gasoline || $0 != "Diesel" }, id: \.self) { Text($0).tag($0) }
                         }
                     } footer: {
-                        Text("Choose once for this car. Each drive uses a weekly price for its date. Your route stays on this phone. Switching sources keeps your saved prices.")
+                        Text((gasoline ? "Choose the gasoline grade you used. " : "") + "Choose once for this car. Each drive uses a weekly price for its date. Your route stays on this phone. Switching sources keeps your saved prices.")
                     }
                     Section("First drive with fuel readings") {
-                        if let preview {
+                        if settings.grade.isEmpty {
+                            Text("Choose a fuel grade to check prices.")
+                        } else if let preview {
                             PriceQuote(prices: preview, date: first)
                         } else {
                             ProgressView("Checking prices…")
@@ -244,6 +293,7 @@ private struct FuelPriceEditor: View {
                         surveyLink
                     }.task(id: PriceLookup(settings, date: first)) {
                         preview = nil
+                        guard !settings.grade.isEmpty else { return }
                         let result = try? await OntarioFuel.shared.prices(market: settings.market, grade: settings.grade)
                         if !Task.isCancelled { preview = result ?? [] }
                     }
@@ -287,8 +337,44 @@ private struct FuelPriceEditor: View {
                             try save(settings)
                             dismiss()
                         } catch { failed = true }
-                    }.disabled(!settings.automatic && parsed == nil)
+                    }.disabled(settings.automatic ? settings.grade.isEmpty : parsed == nil)
                 }
+            }
+        }
+    }
+}
+
+private struct FuelReadingsCard: View {
+    let trip: Trip
+    let provisional: Bool
+
+    private var method: String {
+        if provisional {
+            return "CarPal uses the car’s 019D fuel flow and assumes 730 grams per litre of gasoline. We haven’t verified this estimate on this car. Tank level alone can’t tell us how much fuel you used."
+        }
+        return "Tank level alone can’t tell us how much fuel you used. Fuel type doesn’t tell us the grade."
+    }
+
+    var body: some View {
+        CarPalCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Fuel readings").font(.headline)
+                    Spacer()
+                    CarPalInfo(title: "About fuel readings", message: method)
+                }
+                if let tank = trip.lastTank {
+                    LabeledContent("Last tank level") {
+                        Text("\(tank.percent.formatted(.number.precision(.fractionLength(1))))% · \(tank.time.formatted(date: .omitted, time: .shortened))")
+                    }
+                }
+                if let type = trip.reportedFuelType {
+                    LabeledContent("Reported fuel type", value: type == 1 ? "Gasoline" : type == 4 ? "Diesel" : "Other")
+                }
+                DiagnosticExportButton(title: "Export fuel data",
+                    caption: "Includes saved fuel, speed, RPM, elapsed time and available airflow readings. No VIN or route.",
+                    filename: "CarPal-Fuel") { try TripFuelExport(trip).data() }
+                    .accessibilityIdentifier("fuel.export")
             }
         }
     }
