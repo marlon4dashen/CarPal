@@ -1,6 +1,6 @@
 # Trip efficiency · UX review
 
-Design draft 1. [Open offline](index.html), tap Efficiency and use the simulated trip menu beside or below the report. Reset restores Complete on Habits in dark mode. The prototype isolates the additions to Efficiency. Existing fuel totals, export, travel mode and other report pages are outside the comparison. The header and tabs approximate native chrome.
+Design draft 1. [Open offline](draft1.html), tap Efficiency and use the simulated trip menu beside or below the report. Reset restores Complete on Habits in dark mode. The prototype isolates the additions to Efficiency. Existing fuel totals, export, travel mode and other report pages are outside the comparison. The header and tabs approximate native chrome.
 
 Reviewed against bfcea08 (Project Brief, M2 DD and implementation notes, trip evidence plan, TripViews and fuel-v3), [PM v1](workflows.md) and [recorder draft](architecture.md). Used the plain-language copy skill. Keep stopped time inclusive of engine-off periods. Leave the first observation visible and put the provisional cold threshold in help. Ignition is unobserved. Keep idle fuel provisional even when every idle interval is covered.
 

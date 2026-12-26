@@ -41,6 +41,36 @@ p{color:var(--soft);font-size:.94rem;margin-top:6px}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;width:min(340px,92%);margin:0;position:fixed;box-shadow:0 10px 36px #0004;max-height:85dvh;overflow:auto}
 dialog::backdrop{background:#030b174d}
 .card{margin-bottom:12px;padding-top:6px}.row{flex-wrap:wrap;margin:4px 0}.strip{height:9px;border-radius:6px;margin:4px 0 14px}dialog{margin:auto}.warn{color:var(--warn)}.row button{margin-right:-10px}dialog button{display:block;margin-left:auto}.row strong{font-variant-numeric:tabular-nums}#tools{width:244px}#tools select{grid-column:1/-1}
+
+body{background:radial-gradient(ellipse at top,#253441,#10141b);min-height:100vh}
+#device{box-shadow:0 14px 60px #0003}
+main{padding-top:2px;scrollbar-width:none}
+#context{text-align:center;margin:2px 0 14px}
+.vehicle,.meta{font-size:.84rem}.meta{margin-top:3px}
+.card{padding:4px 14px 13px}
+h2{font-size:1.04rem}
+.card p,.note{font-size:.82rem}
+.switch{display:flex;background:var(--canvas);border-radius:13px;padding:3px}
+.switch button{flex:1;border-radius:10px;font-size:.9rem;color:var(--soft)}
+.switch [aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 5px #0002}
+.split{display:flex;align-items:center;gap:12px;margin:13px 0}
+.ring{width:45%;position:relative;flex:none}
+.ring svg{width:100%;height:auto;transform:rotate(-90deg);stroke-linecap:butt}
+.ring circle{cursor:pointer;transition:opacity .2s}
+.center{position:absolute;inset:18%;font-size:.74rem;color:var(--soft);border-radius:50%}
+.center b{display:block;font-size:clamp(.94rem,4.8vw,1.24rem);color:var(--ink);letter-spacing:-.04em}
+.legend{flex:1}
+.key{display:grid;width:100%;grid-template-columns:10px 1fr auto;align-items:center;gap:6px;font-size:.83rem;color:var(--ink);text-align:left;font-weight:450;border-bottom:1px solid var(--line)}
+.key i{height:9px;width:9px;background:var(--c);border-radius:50%}
+.key[aria-pressed=true]{color:var(--c)}
+.key b{font-variant-numeric:tabular-nums}
+.note{color:var(--soft);margin-top:5px}
+.graph{width:100%;height:auto;display:block;cursor:crosshair;touch-action:pan-y}
+.graph text{stroke:none;fill:var(--soft);font-size:11px}
+.read{display:flex;align-items:center;justify-content:space-between;background:var(--tint);border-radius:12px;color:var(--accent);font-size:.92rem}
+.read button{font-size:1.35rem}
+@media(prefers-reduced-motion:no-preference){.ring svg{animation:appear .32s ease-out}@keyframes appear{from{opacity:.3;transform:rotate(-110deg)}}}
+@media(max-width:355px){.split{flex-direction:column}.legend{width:100%}}
 </style>
 <svg style="display:none" aria-hidden="true"><defs>
 <symbol id="pump" viewBox="0 0 24 24"><path d="M2 21h13M4 21V4q0-2 2-2h5q2 0 2 2v17M4 10h9m0 3h2q2 0 2 2v2a2 2 0 004 0V8l-4-4m1 1v3q0 2 3 2"/></symbol>
@@ -65,7 +95,7 @@ dialog::backdrop{background:#030b174d}
 </nav>
 </div>
 <aside id="tools"><b>Design preview · M2.6.2</b><label for="fixture">Simulated trip</label>
-<select id="fixture"><option>Complete</option><option>Gaps</option><option>Legacy</option><option>Warm</option><option>Short</option></select>
+<select id="fixture"><option>Complete</option><option>Gaps</option><option>Legacy</option><option>Warm</option><option>Short</option><option>No price</option></select>
 <button id="theme">Light mode</button><button id="reset">Reset</button></aside>
 <dialog aria-labelledby="heading"><h2 id="heading"></h2><p></p><button>Done</button></dialog>
 <script>
@@ -78,47 +108,96 @@ const help={
 const info=name=>`<button data-info="${name}" aria-label="About ${name}"><svg aria-hidden="true"><use href="#about"/></svg></button>`
 const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`
 const titleRow=(a,b)=>`<div class="row"><h2>${a}</h2>${info(b)}</div>`
+let metric='Cost', price=1.70, selected=-1, points=[], cursor=0
+help['trip breakdown']='Time includes moving and stopped time. Idling means the engine ran while stopped. Idle fuel is included in trip fuel. Costs use the same Canadian dollar price per litre for the whole trip. Lexus fuel estimates still need verification. Select a slice or its label to inspect it. Tap the centre to return to the total.'
+help['engine temperature']='Coolant is the fluid that cools the engine. This example measures time from recording to the first reading at or above 80°C. This reference has no diagnostic meaning. Recording begins after movement, so earlier warming may be missing.'
+const money=v=>'$'+v.toFixed(2)
+function breakdown(){
+ const s=fixture.value, short=s==='Short', gaps=s==='Gaps', time=metric==='Time', cost=metric==='Cost'
+ const tabs='<div class="switch">'+['Time','Fuel','Cost'].map(m=>`<button data-m="${m}" aria-pressed="${m===metric}">${m}</button>`).join('')+'</div>'
+ const box=q('#breakdown')
+ if(cost&&!price){box.innerHTML=tabs+'<p>No price saved for this drive.</p><button id="add">Add fuel price</button>';return}
+ const format=v=>time?v+' min':cost?money(v*price):v.toFixed(2)+' L'
+ const values=time?(short?[3]:gaps?[12,3,1,1,3]:[15,4,1]):short?[.32]:[1.74,.06]
+ const total=values.reduce((a,b)=>a+b,0), names=['Moving','Idling','Engine off','RPM unknown','Speed unknown']
+ const colors=['var(--accent)','var(--warn)','var(--soft)','#aa90ed','#f68097']
+ let end=0
+ const arcs=values.map((v,i)=>{
+   const start=end;end+=100*v/total
+   return `<circle cx="80" cy="80" r="66" fill="none" pathLength="100" stroke="${colors[i]}" stroke-width="19" stroke-dasharray="${100*v/total-(values.length>1?.6:0)} 100" stroke-dashoffset="${-start}" data-i="${i}" opacity="${selected<0||selected===i?1:.28}"/>`
+ }).join('')
+ const legend=values.map((v,i)=>`<button class="key" style="--c:${colors[i]}" data-i="${i}" aria-pressed="${selected===i}"><i></i>${names[i]}<b>${format(v)}</b></button>`).join('')
+ const partial=gaps&&!time
+ box.innerHTML=tabs+(partial?`<p class="warn">Partial estimate · 2 of 3 idle minutes covered</p>${row('Recorded total',format(1.23))}${row('While idling',format(.03))}`:
+ `<div class="split"><div class="ring"><svg aria-hidden="true" viewBox="0 0 160 160">${arcs}</svg><button class="center" aria-label="Show total" data-i="-1"><b>${format(selected<0?total:values[selected])}</b>${selected<0?'Total '+metric.toLowerCase():Math.round(100*values[selected]/total)+'%'}</button></div><div class="legend">${legend}</div></div>`)+
+ (time?`<p>Stopped · ${short?0:5} min, including ${short?0:gaps?3:4} min idling</p>`:`<p><span class="warn">Provisional estimate</span>${cost?' · CAD '+money(price)+'/L':''}${short?' · No idling recorded':''}</p>`)
+}
+function plot(){
+ const s=fixture.value, gaps=s==='Gaps', short=s==='Short', warm=s==='Warm'
+ const temps=short?[18,29,45,58]:warm?[83,85,87,86,88,89,88,89,90,88,87,88,87,86,87,88,89,88,87,88,87]:[18,29,45,58,68,76,80,83,85,87,86,87,89,88,86,87,89,90,88,87,88]
+ points=temps.map((v,t)=>[t,gaps&&t===4?58:v]).filter(([t])=>!gaps||t===4||t===5||t>=10)
+ const max=temps.length-1,x=t=>32+276*t/max,y=v=>115-v
+ const [t,v]=points[cursor]
+ const path=points.map(([a,b],i)=>(!i||points[i-1][0]+1!==a?'M':'L')+x(a)+' '+y(b)).join(' ')
+ q('.graph').innerHTML=[20,50,80].map(n=>`<text x="1" y="${y(n)+4}">${n}°</text><path stroke="${n===80?'var(--warn)':'var(--line)'}" stroke-dasharray="${n===80?'4 5':'none'}" stroke-width="1" d="M32 ${y(n)}H308"/>`).join('')+
+ (short?[0,1,2,3]:[0,5,10,15,20]).map(a=>`<text text-anchor="middle" x="${x(a)}" y="128">${a}</text>`).join('')+
+ `<path d="${path}" stroke="var(--accent)" stroke-width="3"/><path d="M${x(t)} ${y(v)}V110" stroke="var(--soft)" stroke-dasharray="2 4"/><circle cx="${x(t)}" cy="${y(v)}" r="5" stroke="var(--card)" fill="var(--accent)"/>`
+ q('#point').textContent=t+' min · '+v+'°C'
+ q('#prev').disabled=!cursor;q('#next').disabled=cursor===points.length-1
+}
 function efficiency(s){
- const gaps=s==='Gaps', warm=s==='Warm', short=s==='Short'
- if(s==='Legacy') return '<section class="card"><h2>Trip details unavailable</h2><p>This older trip didn’t save the readings needed to show stopped time, idle fuel or engine warm-up.</p></section>'
- return `<section class="card">
- ${titleRow(short?'3 min recorded':'20 min recorded','trip time')}
- <div class="strip" aria-hidden="true" style="background:linear-gradient(to right,var(--accent) ${short?100:gaps?60:75}%,var(--warn) 0 ${gaps?85:100}%,var(--soft) 0)"></div>
- ${row('Moving',short?'3 min':gaps?'12 min':'15 min')}${row('Stopped',short?'0 min':'5 min')}
- ${gaps?row('Speed unknown','3 min'):''}
- ${short?'':`<p>While stopped · ${gaps?'3 min idling, 1 min with the engine off, 1 min with no engine reading.':'4 min idling, 1 min with the engine off.'}</p>`}
- </section>
- <section class="card">${titleRow('Fuel while idling','idle fuel')}
- <strong>${short?'No idling recorded':gaps?'Provisional · About 0.03 L':'Provisional · About 0.06 L'}</strong>
- ${gaps?'<p class="warn">Partial estimate · Fuel readings covered only 2 of the 3 confirmed minutes of idling.</p>':''}</section>
+ metric='Cost';selected=-1;price=s==='No price'?0:1.70
+ const gaps=s==='Gaps',warm=s==='Warm',short=s==='Short'
+ cursor=gaps||warm?0:short?3:6
+ if(s==='Legacy')return '<section class="card"><h2>Trip details unavailable</h2><p>This older trip lacks the readings needed for an idling breakdown and coolant chart.</p></section>'
+ return `<section class="card">${titleRow('Trip breakdown','trip breakdown')}<div id="breakdown"></div></section>
  <section class="card">${titleRow('Engine temperature','engine temperature')}
- <strong>${gaps?'Starting temperature unknown':warm?'Already warm when recorded':'First reading near departure'}</strong>
- <p>${gaps?'The first reading came 4 min into the trip (58°C).':(warm?'83':'18')+'°C at recording start. Ignition time unknown.'}</p>
- ${warm?'':row('To 80°C reference',gaps?'Unknown':short?'Not reached':'6 min')}
- </section>`
+ <strong>${gaps?'Warm-up time unknown':warm?'Already above 80°C at recording':short?'Below 80°C throughout':'6 min to reach 80°C'}</strong>
+ <p>${gaps?'First reading at 4 min · 58°C. Gap between 5 and 10 min.':(warm?'83':'18')+'°C at recording start · Ignition time unknown'}</p>
+ <svg class="graph" role="img" aria-label="Coolant temperature by minute from recording start" viewBox="0 0 320 142"></svg>
+ <div class="read"><button id="prev" aria-label="Previous reading">‹</button><b id="point" aria-live="polite"></b><button id="next" aria-label="Next reading">›</button></div>
+ <p>80°C is an example reference for this trip.</p></section>`
 }
 function show(tab){
  const history=tab==='History'
+ q('h1').hidden=tab==='Efficiency'
  q('#date').textContent='Dec 17, 2026, 9:00 AM – 9:'+(fixture.value==='Short'?'03':'20')+' AM'
  q('nav').hidden=q('#context').hidden=q('#back').hidden=history
  q('#title').textContent=history?'Trips':'Trip report'
  q('h1').textContent=({History:'Saved trip',Habits:'Driving habits',Health:'Vehicle health',Efficiency:'Ownership efficiency'})[tab]
  document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))
  q('#detail').innerHTML=history?'<button id="open">Simulation · Lexus NX 300 ›</button>':tab==='Efficiency'?efficiency(fixture.value):tab==='Health'?'No health report in this simulation.':row('Trip duration',fixture.value==='Short'?'3 min':'20 min')
+ if(q('#breakdown')){breakdown();plot()}
  q('main').scrollTop=0
 }
 q('body').onclick=e=>{
+ const node=e.target.closest('[data-i],[data-m]')
+ if(node){
+  if(node.dataset.m){metric=node.dataset.m;selected=-1}
+  else selected=selected===+node.dataset.i?-1:+node.dataset.i
+  breakdown()
+  if(!e.detail)q(node.dataset.m?'[data-m='+metric+']':'button[data-i="'+node.dataset.i+'"]').focus()
+  return
+ }
+ const chart=e.target.closest('.graph')
+ if(chart){
+  const pos=(320*(e.clientX-chart.getBoundingClientRect().left)/chart.clientWidth-32)/276*points.at(-1)[0]
+  cursor=points.reduce((best,p,i)=>Math.abs(p[0]-pos)<Math.abs(points[best][0]-pos)?i:best,0);plot()
+ }
  const b=e.target.closest('button')
  if(!b)return
+ if(b.id==='prev'||b.id==='next'){cursor+=b.id==='next'?1:-1;plot()}
+ if(b.id==='add'){q('#breakdown').insertAdjacentHTML('beforeend','<form><label>CAD per litre <input required type="number" style="width:80px" min="0.001" max="9.999" step=".001" value="1.70"></label><button>Apply</button><button type="button" id="cancel">Cancel</button></form>');b.hidden=true;q('form').onsubmit=ev=>{ev.preventDefault();price=+q('input').value;breakdown()}}
+ if(b.id==='cancel')breakdown()
  if(b.dataset.tab) show(b.dataset.tab)
  if(b.id==='back') show('History')
- if(b.id==='open') show('Habits')
+ if(b.id==='open') show('Efficiency')
  if(b.id==='theme')b.textContent=document.body.classList.toggle('light')?'Dark mode':'Light mode'
- if(b.id==='reset'){fixture.selectedIndex=0;document.body.classList.remove('light');q('#theme').textContent='Light mode';show('Habits');scrollTo(0,0)}
+ if(b.id==='reset'){fixture.selectedIndex=0;document.body.classList.remove('light');q('#theme').textContent='Light mode';show('Efficiency');scrollTo(0,0)}
  if(b.dataset.info){q('#heading').textContent=b.ariaLabel;q('dialog p').textContent=help[b.dataset.info];dialog.showModal()}
  if(b.closest('dialog'))dialog.close()
 }
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
 fixture.onchange=()=>{show('Efficiency');scrollTo(0,0)}
-show('Habits')
+show('Efficiency')
 </script>

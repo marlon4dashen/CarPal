@@ -1,6 +1,6 @@
 # M2.6.2 · Understanding one drive
 
-PM acceptance criteria v1 · [Interactive prototype](index.html) · [Trip evidence](../M2.6/trip-evidence.md)
+PM acceptance criteria v1 · [Interactive prototype](draft1.html) · [Trip evidence](../M2.6/trip-evidence.md)
 
 A driver reviewing a saved trip can see where time went, how much fuel the engine used while idling and how the engine warmed up. Use the existing Trip report → Efficiency page so these observations stay with their fuel totals. No new permission, live polling, trip edits, driving advice or diagnostic verdicts. Observations apply to this drive alone.
 
