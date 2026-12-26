@@ -95,4 +95,36 @@ struct FuelSummaryTests {
         #expect(abs((week.km ?? 0) - 135) < 1e-8)
         #expect(abs(week.fuelKM - 75) < 1e-8)
     }
+    @Test func mixedProvisionalTotalsAndDatedPricesInEitherOrder() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Toronto")!
+        calendar.firstWeekday = 2
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: 18))!
+        let first = calendar.dateInterval(of: .weekOfYear, for: now)!.start
+        let second = first.addingTimeInterval(86400)
+        var direct = drive(first, rate: 2, speed: 20)
+        direct.reportedFuelType = 1
+        var provisional = drive(second, rate: nil, speed: 30)
+        provisional.reportedFuelType = 1
+        provisional.fuel = FuelTotals(provisional: true, litres: 3, km: 30, seconds: 3600)
+        let missing = drive(second.addingTimeInterval(86400), rate: nil)
+        let earlier = FuelPrice(effective: first, cadPerLitre: 1.5)
+        let later = FuelPrice(effective: second, cadPerLitre: 1.6)
+        for trips in [[direct, provisional], [provisional, direct]] {
+            var week = FuelSummary(vehicle: id, simulated: true, now: now, calendar: calendar)
+            trips.forEach { week.include($0) }
+            week.include(provisional)
+            #expect(week.count == 2 && week.fuelCount == 2 && !week.partial)
+            #expect(week.provisional && week.direct && week.gasoline)
+            #expect(week.supportsRegionalGrade("Regular Unleaded Gasoline"))
+            #expect(!week.supportsRegionalGrade("Diesel"))
+            #expect(abs((week.litres ?? 0) - 5) < 1e-8)
+            #expect(abs((week.per100 ?? 0) - 10) < 1e-8)
+            #expect(abs((week.cost(prices: [earlier, later]) ?? 0) - 7.8) < 1e-8)
+            #expect(week.cost(prices: [later]) == nil)
+            week.include(missing)
+            #expect(week.partial && week.provisional && week.count == 3 && week.fuelCount == 2)
+            #expect(abs((week.cost(prices: [later, earlier]) ?? 0) - 7.8) < 1e-8)
+        }
+    }
 }

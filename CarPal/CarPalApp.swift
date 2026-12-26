@@ -22,6 +22,6 @@ struct CarPalApp: App {
                 .preferredColorScheme(theme.scheme)
                 .tint(CarPalColor.accent)
         }
-        .modelContainer(for: [VehicleProfileEntity.self, ScanHistoryEntity.self, TripRecord.self], inMemory: temporaryHistory)
+        .modelContainer(for: [VehicleProfileEntity.self, ScanHistoryEntity.self, TripRecord.self, GarageReadings.self], inMemory: temporaryHistory)
     }
 }

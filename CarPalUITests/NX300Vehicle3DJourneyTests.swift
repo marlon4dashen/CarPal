@@ -1019,3 +1019,222 @@ extension NX300Vehicle3DJourneyTests {
         XCTAssertFalse(fuelText("Est. cost", in: app).exists)
     }
 }
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    private func garageNative(_ flags: [String], light: Bool, large: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-useMockAdapter", "-temporaryHistory", "-appearance.theme",
+                               light ? "light" : "dark"] + flags
+        if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        app.launch()
+        registerIfNeeded(app)
+        return app
+    }
+
+    @MainActor
+    private func nativeText(_ text: String, _ app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
+    }
+
+    @MainActor
+    private func nativeHelp(_ title: String, _ evidence: String, _ app: XCUIApplication) {
+        let help = app.buttons[title].firstMatch
+        XCTAssertTrue(help.waitForExistence(timeout: 6))
+        XCTAssertGreaterThanOrEqual(help.frame.width, 43.99)
+        XCTAssertGreaterThanOrEqual(help.frame.height, 43.99)
+        tap(help, in: app)
+        XCTAssertTrue(nativeText(title, app).waitForExistence(timeout: 5))
+        attach(evidence + "-open")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.12)).tap()
+        XCTAssertTrue(nativeText(title, app).waitForNonExistence(timeout: 5))
+        attach(evidence + "-closed")
+    }
+
+    @MainActor func testGarageStatusLight() { verifyGarageStatus(light: true) }
+    @MainActor func testGarageStatusDark() { verifyGarageStatus(light: false) }
+
+    @MainActor
+    private func verifyGarageStatus(light: Bool) {
+        continueAfterFailure = true
+        for (row, flags, tank, odometer) in [
+            ("G01", ["-garageStatusFixture"], "62%", "82,416"),
+            ("G01-zero", ["-garageStatusFixture", "-garageZeroFixture"], "0%", "82,416"),
+            ("G01-full", ["-garageStatusFixture", "-garageFullFixture"], "100%", "82,416"),
+            ("G02", ["-garageStatusFixture", "-garageOlderFixture"], "62%", "82,416"),
+            ("G03-tank-only", ["-garageStatusFixture", "-garageTankOnlyFixture"], "62%", "Unavailable"),
+            ("G03-odometer-only", ["-garageStatusFixture", "-garageOdometerOnlyFixture"], "Unavailable", "82,416"),
+            ("G03-both-missing", [], "Unavailable", "Unavailable")
+        ] {
+            let app = garageNative(flags, light: light)
+            XCTAssertTrue(nativeText("Tank level", app).waitForExistence(timeout: 8), app.debugDescription)
+            XCTAssertTrue(nativeText(tank, app).exists, app.debugDescription)
+            XCTAssertTrue(nativeText(odometer, app).exists, app.debugDescription)
+            attach(row)
+            if row == "G01" {
+                nativeHelp("About car readings", "G05", app)
+                let monitor = app.buttons["monitor.open"]
+                app.swipeUp()
+                attach("G06-monitor-widget")
+                tap(monitor, in: app)
+                XCTAssertTrue(app.navigationBars["Monitoring status"].waitForExistence(timeout: 6))
+                attach("G06-monitoring")
+                app.buttons["Done"].tap()
+                XCTAssertTrue(monitor.waitForExistence(timeout: 5))
+                let interactive = app.buttons["Interactive"]
+                tap(interactive, in: app)
+                XCTAssertEqual(interactive.value as? String, "On")
+                attach("G06-inspection")
+                tap(interactive, in: app)
+                XCTAssertEqual(interactive.value as? String, "Off")
+                app.buttons["garage.actions"].tap()
+                attach("G06-menu")
+                app.buttons["Advanced Tools"].tap()
+                XCTAssertTrue(app.navigationBars["Advanced Tools"].waitForExistence(timeout: 5))
+                attach("G06-tools")
+                app.buttons["Done"].tap()
+                app.buttons["garage.actions"].tap()
+                app.buttons["Trip History"].tap()
+                XCTAssertTrue(app.navigationBars["Trip History"].waitForExistence(timeout: 5))
+                attach("G06-history")
+                app.navigationBars.buttons.firstMatch.tap()
+                XCTAssertTrue(app.navigationBars["Garage"].waitForExistence(timeout: 5))
+                attach("G06-return")
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor func testGarageWeatherLight() { verifyGarageWeather(light: true) }
+    @MainActor func testGarageWeatherDark() { verifyGarageWeather(light: false) }
+
+    @MainActor
+    private func verifyGarageWeather(light: Bool) {
+        continueAfterFailure = false
+        let app = garageNative(["-garageStatusFixture", "-garage-weather-failure"], light: light)
+        let weather = app.buttons["garage.weather"].firstMatch
+        XCTAssertTrue(weather.waitForExistence(timeout: 8))
+        if !weather.label.contains("Local weather") {
+            if app.buttons["Turn off"].exists {
+                app.buttons["Turn off"].tap()
+            } else {
+                weather.tap()
+                app.buttons["Turn off weather"].tap()
+            }
+        }
+        attach("L01-off")
+        weather.tap()
+        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 5))
+        attach("L01-consent")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(weather.label.contains("Local weather"))
+        attach("L01-cancel")
+        weather.tap()
+        app.buttons["Continue"].tap()
+        attach("L02-loading")
+        let failed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] 'Weather unavailable'"), object: weather)
+        XCTAssertEqual(XCTWaiter.wait(for: [failed], timeout: 6), .completed)
+        attach("L04-failed")
+        weather.tap()
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] 'Partly cloudy'"), object: weather)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
+        attach("L04-ready")
+        weather.tap()
+        XCTAssertTrue(app.buttons["Turn off weather"].waitForExistence(timeout: 5))
+        attach("L05-manage")
+        app.buttons["Turn off weather"].tap()
+        XCTAssertTrue(weather.label.contains("Local weather"))
+        attach("L05-off")
+    }
+
+    @MainActor func testGarageWeeklyLight() { verifyGarageWeekly(light: true) }
+    @MainActor func testGarageWeeklyDark() { verifyGarageWeekly(light: false) }
+
+    @MainActor
+    private func verifyGarageWeekly(light: Bool) {
+        continueAfterFailure = true
+        for row in ["W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10"] {
+            let app = garageNative(["-simulateTrip", "-garageWeeklyFixture", row], light: light)
+            app.buttons["garage.actions"].tap()
+            app.buttons["Trip History"].tap()
+            XCTAssertTrue(app.buttons["trip.insights"].waitForExistence(timeout: 6))
+            if row == "W07" {
+                let older = app.buttons.matching(identifier: "trip.row").allElementsBoundByIndex.last
+                if let older {
+                    tap(older, in: app)
+                    XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 6))
+                    attach("W07-report")
+                    app.buttons["report.Efficiency"].tap()
+                    XCTAssertTrue(app.staticTexts["Ownership efficiency"].waitForExistence(timeout: 6))
+                    attach("W07-efficiency")
+                    app.navigationBars.buttons.firstMatch.tap()
+                    attach("W07-history")
+                } else { XCTFail("Missing older trip") }
+            }
+            app.buttons["trip.insights"].tap()
+            XCTAssertTrue(nativeText("This week", app).waitForExistence(timeout: 8))
+            attach(row)
+            switch row {
+            case "W04":
+                XCTAssertTrue(nativeText("Finished drives with car readings", app).exists)
+            case "W05":
+                XCTAssertTrue(nativeText("84.00 km", app).exists)
+                XCTAssertFalse(nativeText("Fuel used", app).exists)
+            default:
+                XCTAssertTrue(nativeText("84.00 km", app).exists)
+                XCTAssertTrue(nativeText(row == "W02" ? "5.60 L" : "8.40 L", app).exists, app.debugDescription)
+                if row == "W03" {
+                    XCTAssertTrue(nativeText("Cost unavailable", app).exists)
+                } else {
+                    XCTAssertTrue(nativeText(row == "W02" ? "8.96" : "13.44", app).exists)
+                }
+                if row == "W02" {
+                    XCTAssertTrue(nativeText("Partial estimate", app).exists)
+                    nativeHelp("About this estimate", row, app)
+                }
+                if row == "W06" { nativeHelp("About this estimate", row, app) }
+                if row == "W08" || row == "W09" {
+                    XCTAssertTrue(nativeText("Fuel use and cost may be inaccurate", app).exists)
+                }
+                if row == "W10" { verifyWeeklyPrice(app) }
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func verifyWeeklyPrice(_ app: XCUIApplication) {
+        let edit = app.buttons["fuel.price"]
+        let field = app.textFields["fuel.amount"]
+        for save in [false, true] {
+            tap(edit, in: app)
+            XCTAssertTrue(field.waitForExistence(timeout: 6))
+            let previous = app.buttons.matching(NSPredicate(format: "label CONTAINS '1.6'")).firstMatch
+            tap(previous, in: app)
+            field.tap()
+            let existing = field.value as? String ?? ""
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count))
+            enterFuelPrice("1.75", in: field)
+            attach(save ? "W10-save-draft" : "W10-cancel-draft")
+            app.buttons[save ? "Save" : "Cancel"].tap()
+            XCTAssertTrue(nativeText(save ? "14.70" : "13.44", app).waitForExistence(timeout: 6))
+            attach(save ? "W10-saved" : "W10-cancelled")
+        }
+    }
+
+    @MainActor
+    func testGarageAccessibilitySize() {
+        continueAfterFailure = false
+        let app = garageNative(["-garageStatusFixture", "-simulateTrip", "-garageWeeklyFixture", "W02"], light: false, large: true)
+        attach("A01-garage")
+        nativeHelp("About car readings", "A01-car-help", app)
+        app.buttons["garage.actions"].tap()
+        app.buttons["Trip History"].tap()
+        app.buttons["trip.insights"].tap()
+        XCTAssertTrue(nativeText("This week", app).waitForExistence(timeout: 8))
+        attach("A01-week")
+        nativeHelp("About this estimate", "A01-week-help", app)
+        app.swipeUp()
+        attach("A01-week-scrolled")
+    }
+}

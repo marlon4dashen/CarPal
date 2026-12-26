@@ -8,6 +8,8 @@ nonisolated struct CapabilityScan: Encodable, Sendable {
         let command: String
         let outcome: Outcome
         let payloads: [String]
+        var receivedAt = Date()
+        private enum CodingKeys: String, CodingKey { case pid, command, outcome, payloads }
         var id: UInt8 { pid }
         var received: Bool { outcome == .received }
         var label: String { ParameterNames.names[pid] ?? "Other reading" }
@@ -40,20 +42,20 @@ nonisolated struct CapabilityScan: Encodable, Sendable {
     }
 
     // Keep only matched service-01 response bytes. Never include adapter text or vehicle identity.
-    static func read(_ pid: UInt8, from session: OBDCommandSession) async throws -> Reply {
+    static func read(_ pid: UInt8, from session: OBDCommandSession, timeout: Duration = .seconds(4)) async throws -> Reply {
         let command = String(format: "01%02X", pid)
         func result(_ outcome: Outcome, _ bytes: [[UInt8]] = []) -> Reply {
             Reply(pid: pid, command: command, outcome: outcome,
                   payloads: bytes.map { $0.map { String(format: "%02X", $0) }.joined() })
         }
         do {
-            let raw = try await session.execute(ELMCommandRequest(command, allowsNoData: true))
+            let raw = try await session.execute(ELMCommandRequest(command, timeout: timeout, allowsNoData: true))
             let values = ELM327Parser().modePayloads(responseMode: 0x41, pid: pid, in: raw)
             if values.isEmpty {
                 return result(raw.uppercased().filter { !$0.isWhitespace } == "NODATA" ? .noData : .malformed)
             }
             let lengths: [UInt8: Int] = [3:2, 0x0C:2, 0x0D:1, 0x0B:1, 0x0F:1, 0x10:2,
-                0x2F:1, 0x44:2, 0x51:1, 0x52:1, 0x5E:2, 0x66:5, 0xA2:2]
+                0x2F:1, 0xA6:4, 0x44:2, 0x51:1, 0x52:1, 0x5E:2, 0x66:5, 0xA2:2]
             let required = pid % 32 == 0 ? 4 : lengths[pid]
             let valid = values.allSatisfy { bytes in
                 !bytes.isEmpty && (required.map { bytes.count == $0 } ?? true)

@@ -45,15 +45,21 @@ Choose **Export scan** before leaving to save a local JSON file with the scan ti
   <img src="docs/screenshots/capability-expanded.png" width="30%" alt="Listed readings and extra fuel checks">
 </p>
 
+## Garage readings and weather
+
+Garage shows the last recorded fuel level and odometer for the selected car. Values include their reading times, and manually entered mileage is identified when car mileage is unavailable. The existing Drive monitoring widget continues to show connection and setup status.
+
+Enable **Local weather** in Garage to see conditions near the phone. Weather is optional, uses separate consent, and sends approximate coordinates to [Open-Meteo](https://open-meteo.com/) while the Garage is active. Open-Meteo's free service is for non-commercial use. CarPal does not send VINs, trip history or routes with the weather request. Tap the conditions to turn weather off. See the [reviewed design](docs/design/M2.6/garage-status-v1/README.md).
+
 ## Distance and fuel costs
 
-Open **Trip History → Driving insights → This week** for the local calendar week so far. Finished trips count by start date, including unconfirmed trips with vehicle readings. Passenger, transit and phone-only trips stay out. Open an individual trip to see its own recorded distance and any available fuel estimates.
+Open **Trip History → Driving insights → This week** for the local calendar week so far. Fuel used and estimated cost accumulate over eligible drives with coverage and provisional warnings when applicable. Finished trips count by start date, including unconfirmed trips with vehicle readings. Passenger, transit and phone-only trips stay out. Open an individual trip to see its own recorded distance and any available fuel estimates.
 
 Choose **Set fuel price → Regional average** once when fuel readings are available. Select the Ontario market and fuel grade you use. CarPal downloads the same [Ontario weekly survey](https://data.ontario.ca/en/dataset/fuels-price-survey-information) for all regions and matches prices to trip dates locally. No route, VIN or trip date is sent. Estimates use a survey no more than eight days old at the time of the drive, with two years of history. Cached prices can work offline. Changing market or grade updates the estimates across history. Contains information licensed under the Open Government Licence – Ontario.
 
 Alternatively choose **My price**. Enter Canadian dollars per litre, such as 1.659, and the first date it applies. Prices stay on-device per vehicle. A new entry applies until the next dated price. The estimate values the fuel used, regardless of when it was purchased. A missing applicable price hides the cost. Incomplete estimates cover only sampled sections.
 
-Open **Trip History → a completed drive → Efficiency**. CarPal prefers direct engine fuel rate (015E). For gasoline vehicles without advertised 015E it checks for vehicle fuel rate (019D). The second word is provisionally interpreted as 0.02 grams per second per count. Conversion assumes 730 grams per litre. These estimates and costs are unverified on the Lexus NX 300 and excluded from weekly fuel totals. The tank gauge (012F) and fuel type (0151) provide context only. Gasoline does not identify the grade.
+Open **Trip History → a completed drive → Efficiency**. CarPal prefers direct engine fuel rate (015E). For gasoline vehicles without advertised 015E it checks for vehicle fuel rate (019D). The second word is provisionally interpreted as 0.02 grams per second per count. Conversion assumes 730 grams per litre. These estimates and costs are unverified on the Lexus NX 300. Weekly totals include valid saved provisional estimates and display an accuracy warning when any contributing drive uses 019D. Direct and provisional amounts from separate drives are included once each. The tank gauge (012F) and fuel type (0151) provide context only. Gasoline does not identify the grade.
 
 Use **Export fuel data** and choose a destination in Files. The JSON contains elapsed times, retained vehicle readings, sampling gaps and fuel totals. It excludes VINs, trip identifiers, absolute dates and route coordinates. Speed and engine activity can still reveal driving patterns. On long drives the app retains fewer individual readings. The totals use the original eligible intervals. Older trips cannot gain readings retroactively. See the [recording and export notes](docs/design/M2.6/fuel-v3/README.md).
 

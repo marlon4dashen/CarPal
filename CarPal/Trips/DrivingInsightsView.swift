@@ -13,6 +13,14 @@ struct DrivingInsightsView: View {
     @State private var route: (days: Int, medianMinutes: Int, km: Double)?
     @State private var vehicleName = ""
     @State private var failed = false
+    @State private var revision = 0
+
+    private struct RefreshKey: Equatable {
+        let vehicle: UUID
+        let simulated: Bool
+        let phase: ScenePhase
+        let revision: Int
+    }
 
     var body: some View {
         ScrollView {
@@ -71,10 +79,20 @@ struct DrivingInsightsView: View {
             }.padding()
         }.background(CarPalCanvas()).navigationTitle("Driving insights")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: phase) {
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave, object: context)) { _ in
+                revision += 1
+            }
+            .task(id: RefreshKey(vehicle: vehicle, simulated: simulated, phase: phase, revision: revision)) {
                 guard phase == .active else { return }
-                do { try await load() }
-                catch { if !Task.isCancelled { failed = true } }
+                do {
+                    try await load()
+                    while !Task.isCancelled {
+                        let now = Date.now
+                        guard let nextWeek = Calendar.current.dateInterval(of: .weekOfYear, for: now)?.end else { return }
+                        try await Task.sleep(for: .seconds(max(1, nextWeek.timeIntervalSince(now))))
+                        try await load()
+                    }
+                } catch { if !Task.isCancelled { failed = true } }
             }
     }
 

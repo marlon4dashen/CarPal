@@ -374,6 +374,7 @@ final class TripMonitor {
         let vin = vehicle.vin.uppercased()
         let combustion = ["gasoline", "diesel"].contains(vehicle.fuelType.lowercased())
         var verifiedGeneration: Int?
+        var garageAttemptedGeneration: Int?
         var rotation = 0
         while !Task.isCancelled && generation == token {
             if verifiedGeneration != manager.connectionGeneration { signals = [] }
@@ -473,6 +474,22 @@ final class TripMonitor {
                 var values = [String: Double]()
                 if let value = initial?.value, value.isFinite, speed.id != "vehicleSpeed" || value >= 0 {
                     values[speed.id] = value
+                }
+                // An idle, verified foreground session can collect Garage data once.
+                // A moving car or an active trip always keeps the normal sampling cadence.
+                if !monitoring, values["vehicleSpeed"] == 0, foreground,
+                   let connection = verifiedGeneration, garageAttemptedGeneration != connection,
+                   let garageReader = reader as? StandardOBDDiagnosticService {
+                    garageAttemptedGeneration = connection
+                    if let replies = try? await garageReader.readGarageSamples() {
+                        try Task.checkCancellation()
+                        guard generation == token, connection == manager.connectionGeneration,
+                              manager.connectionState.isReadyForScan, session.active == nil else { continue }
+                        if let context { try? GarageReadings.save(replies, vehicle: id, simulated: simulated, context: context) }
+                    }
+                    // The idle speed sample may have aged during these optional requests.
+                    // Begin the next iteration with a new regular monitoring sample.
+                    continue
                 }
                 var observation = FuelObservation(type: plan.type)
                 var scheduledExtra: String?
@@ -575,6 +592,10 @@ final class TripMonitor {
     #if DEBUG
     static func simulate(_ id: UUID, _ name: String, _ context: ModelContext) throws {
         let args = ProcessInfo.processInfo.arguments
+        if let flag = args.firstIndex(of: "-garageWeeklyFixture"), args.indices.contains(flag + 1) {
+            try simulateGarageWeek(id, name, context, scenario: args[flag + 1])
+            return
+        }
         if args.contains("-simulate019D") {
             let start = Date.now.addingTimeInterval(-1800)
             let partial = args.contains("-fuelGap")
@@ -602,6 +623,74 @@ final class TripMonitor {
             }
         }
         try simulateDrive(id, name, context, start: start, baseline: false)
+    }
+
+    /// Isolated, fictional milestone fixture. Current-week dates stay inside the local calendar week.
+    private static func simulateGarageWeek(_ id: UUID, _ name: String, _ context: ModelContext,
+                                           scenario: String) throws {
+        let calendar = Calendar.current
+        let now = Date.now
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return }
+        let older = calendar.date(byAdding: .day, value: -4, to: week)!
+        try simulateGarageWeekDrive(id, name, context, start: older, duration: 720, km: 12, fuel: nil)
+        guard scenario != "W04" else {
+            FuelCard.seedPrices(id, prices: [])
+            return
+        }
+        let available = now.timeIntervalSince(week)
+        let duration = min(1680, available / 4)
+        guard duration >= 1 else { return }
+        let spacing = max(0, available - duration - 0.5) / 2
+        let dates = (0..<3).map { week.addingTimeInterval(Double($0) * spacing) }
+        for (index, date) in dates.enumerated() {
+            let missing = scenario == "W05" || (scenario == "W02" && index == 1)
+            let provisional = scenario == "W08" || (scenario == "W09" && index == 2)
+            try simulateGarageWeekDrive(id, name, context, start: date, duration: duration, km: 28,
+                                        fuel: missing ? nil : provisional ? .provisional : .direct)
+        }
+        let secondDay = calendar.startOfDay(for: dates[1])
+        let firstDay = calendar.startOfDay(for: dates[0])
+        // For early-week testing on the same day, the fixture records an exact effective instant.
+        let effective = scenario == "W03" ? (firstDay == secondDay ? dates[1] : secondDay) : firstDay
+        FuelCard.seedPrices(id, prices: [FuelPrice(effective: effective, cadPerLitre: 1.60)])
+    }
+
+    private enum GarageWeekFuel { case direct, provisional }
+
+    private static func simulateGarageWeekDrive(_ id: UUID, _ name: String, _ context: ModelContext,
+                                                start: Date, duration: TimeInterval, km: Double,
+                                                fuel: GarageWeekFuel?) throws {
+        var trip = Trip(id: UUID(), vehicleID: id, name: name, simulated: true, start: start,
+                        last: TripFrame(time: start, values: [:]))
+        trip.role = .driver
+        let speed = min(255, km * 3600 / duration)
+        let steps = max(1, Int(ceil(duration / 10)))
+        for index in 0...steps {
+            var values = ["vehicleSpeed": speed, "engineRPM": 1600.0]
+            var reading = FuelObservation(type: 1)
+            if fuel == .direct {
+                values["engineFuelRate"] = 2.8 * 3600 / duration
+            } else if fuel == .provisional {
+                // For a 28-minute drive, 28 interior samples at count 60 and the rest
+                // at count 61 integrate to exactly 2.80 litres.
+                let word = String(format: "%04X", index > 0 && index <= 28 ? 60 : 61)
+                reading.capture(.init(pid: 0x9D, command: "019D", outcome: .received,
+                                      payloads: [word + word]), delay: 0.1)
+            }
+            trip.record(TripFrame(time: start.addingTimeInterval(duration * Double(index) / Double(steps)),
+                                  values: values, fuelObservation: reading))
+        }
+        // The fixture stores the expected aggregate for a short first day of the local week.
+        // Normal acquisition and integration are exercised by the existing fuel fixtures.
+        if km == 28 && duration < 1680 {
+            trip.distance = km
+            if let fuel {
+                trip.fuel = FuelTotals(provisional: fuel == .provisional ? true : nil, litres: 2.8,
+                                       km: km, seconds: duration)
+            }
+        }
+        trip.finish(incomplete: false)
+        try TripRecord.save(trip, in: context)
     }
 
     private static func simulateFlow(_ id: UUID, _ name: String, _ context: ModelContext,

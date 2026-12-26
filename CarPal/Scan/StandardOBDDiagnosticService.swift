@@ -60,6 +60,23 @@ actor StandardOBDDiagnosticService: CapabilityScanning, OBDCapabilityDiscovering
         }
     }
 
+    func readGarageSamples() async throws -> [CapabilityScan.Reply]? {
+        try await scheduler.withIdleLease(named: "Garage readings") { session in
+            var replies = [CapabilityScan.Reply]()
+            // These two independent bitmap pages contain the desired readings.
+            let pages: [(UInt8, UInt8)] = [(0x20, 0x2F), (0xA0, 0xA6)]
+            for (base, pid) in pages {
+                let page = try await CapabilityScan.read(base, from: session, timeout: .seconds(1))
+                let mask = UInt32(1) << (32 - Int(pid - base))
+                guard page.received, page.payloads.contains(where: {
+                    UInt32($0, radix: 16).map { $0 & mask != 0 } ?? false
+                }) else { continue }
+                replies.append(try await CapabilityScan.read(pid, from: session, timeout: .seconds(1)))
+            }
+            return replies
+        }
+    }
+
     func discoverSupport() async throws -> OBDSupportReport {
         let discovered = try await scheduler.withExclusiveLease(named: "Discover capabilities") { session in
             try await self.discoverPIDs(in: session)

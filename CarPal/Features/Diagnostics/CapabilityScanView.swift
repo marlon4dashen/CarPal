@@ -4,6 +4,8 @@ struct CapabilityScanView: View {
     let integration: VehicleIntegration
     let vehicle: VehicleDraft
     let vin: String
+    let vehicleID: UUID
+    @Environment(\.modelContext) private var context
     let simulated: Bool
     @Binding var scanning: Bool
     @Environment(\.scenePhase) private var phase
@@ -64,6 +66,7 @@ struct CapabilityScanView: View {
             .navigationBarTitleDisplayMode(.inline)
             .onDisappear { task?.cancel() }
             .onChange(of: phase) { _, new in if new != .active { task?.cancel() } }
+            .onChange(of: vehicleID) { _, _ in task?.cancel() }
             .onChange(of: manager.connectionGeneration) { _, _ in task?.cancel() }
             .onChange(of: connected) { _, ready in if !ready { task?.cancel() } }
     }
@@ -173,6 +176,13 @@ struct CapabilityScanView: View {
                     await MainActor.run { self.report = snapshot }
                 }
                 report = result
+                if !Task.isCancelled, connected, generation == manager.connectionGeneration, result.state == .complete {
+                    do {
+                        try GarageReadings.save(result.checks, vehicle: vehicleID, simulated: simulated, context: context)
+                    } catch {
+                        failure = "Scan complete. CarPal couldn’t save the new Garage readings."
+                    }
+                }
             } catch is CancellationError {
                 report = CapabilityScan(simulated: simulated, state: .stopped)
             } catch { failure = "We couldn’t reach your car. Check the adapter and try again." }

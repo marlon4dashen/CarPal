@@ -155,6 +155,21 @@ actor OBDCommandScheduler {
         return try await operation(session)
     }
 
+    func withIdleLease<Result: Sendable>(
+        named operationName: String,
+        _ operation: @Sendable (OBDCommandSession) async throws -> Result
+    ) async throws -> Result? {
+        try Task.checkCancellation()
+        guard !isLocked else { return nil }
+        isLocked = true
+        activeOperationName = operationName
+        defer {
+            activeOperationName = nil
+            release()
+        }
+        return try await operation(session)
+    }
+
     private func acquire() async {
         guard isLocked else {
             isLocked = true
@@ -378,7 +393,7 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ELMCommandExecuting,
         case "ATDP": "ISO 15765-4 CAN"
         case "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0": "OK"
         case "0100": scenario == .incompleteData ? "41 00 B6 08 80 01" : "41 00 BE 18 80 01"
-        case "0120": "41 20 00 00 00 01"
+        case "0120": scenario == .incompleteData ? "41 20 00 00 00 01" : "41 20 00 02 00 01"
         case "0140": scenario == .incompleteData ? "41 40 00 00 00 00" : "41 40 40 00 00 00"
         case "0101":
             switch scenario {
@@ -394,7 +409,9 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ELMCommandExecuting,
         case "010C": nextScriptedRPM()
         case "010D": scenario == .moving ? "41 0D 16" : "41 0D 00"
         case "0110": "41 10 01 A4"
-        case "012F": "41 2F 80"
+        case "012F": scenario == .incompleteData ? "NO DATA" : "41 2F 9E"
+        case "01A0": scenario == .incompleteData ? "NO DATA" : "41 A0 04 00 00 00"
+        case "01A6": scenario == .incompleteData ? "NO DATA" : "41 A6 00 0C 93 60"
         case "0111": "41 11 2B"
         case "0142": "41 42 37 78"
         case "0900": "49 00 50 40 00 00"

@@ -35,6 +35,9 @@ nonisolated struct FuelPrice: Codable, Sendable {
 struct FuelSummary {
     private(set) var provisional = false
     private(set) var gasoline = false
+    private(set) var diesel = false
+    private(set) var otherFuel = false
+    private(set) var direct = false
     var missingFuel = "No fuel readings recorded."
     let start: Date
     private let end: Date
@@ -67,7 +70,7 @@ struct FuelSummary {
         } else if trip.diagnostics?.fuelRateAdvertised == true {
             missingFuel = "There weren’t enough fuel readings close together to estimate litres used."
         }
-        add(trip, allowProvisional: true)
+        add(trip)
         if trip.attemptedFlow == true, litres == nil,
            trip.lastTank != nil, trip.reportedFuelType != nil,
            !trip.frames.contains(where: { frame in
@@ -92,26 +95,36 @@ struct FuelSummary {
         add(trip)
     }
 
-    private mutating func add(_ trip: Trip, allowProvisional: Bool = false) {
+    private mutating func add(_ trip: Trip) {
         guard seen.insert(trip.id).inserted else { return }
-        gasoline = gasoline || trip.reportedFuelType == 1 || trip.fuel?.provisional == true
         if trip.speedSeconds > 0, trip.estimatedDistance.isFinite, trip.estimatedDistance >= 0 {
             km = (km ?? 0) + trip.estimatedDistance
         } else {
             distancePartial = true
         }
         if trip.partial || trip.speedSeconds + 0.001 < trip.duration { distancePartial = true }
-        guard let fuel = trip.fuel, allowProvisional || fuel.provisional != true, fuel.seconds.isFinite, fuel.seconds > 0,
+        guard let fuel = trip.fuel, fuel.seconds.isFinite, fuel.seconds > 0,
               fuel.seconds <= trip.duration + 0.001, fuel.litres.isFinite, fuel.litres >= 0,
               fuel.km.isFinite, fuel.km >= 0 else {
             partial = true
             return
         }
         if trip.partial || fuel.seconds + 0.001 < trip.duration { partial = true }
-        provisional = fuel.provisional == true
+        provisional = provisional || fuel.provisional == true
+        direct = direct || fuel.provisional != true
+        gasoline = gasoline || trip.reportedFuelType == 1 || fuel.provisional == true
+        diesel = diesel || trip.reportedFuelType == 4
+        if let type = trip.reportedFuelType, type != 1 && type != 4 { otherFuel = true }
         litres = (litres ?? 0) + fuel.litres
         fuelKM += fuel.km
         amounts.append((trip.start, fuel.litres))
+    }
+
+    func supportsRegionalGrade(_ grade: String) -> Bool {
+        guard OntarioFuel.grades.contains(grade), !otherFuel else { return false }
+        if gasoline && grade == "Diesel" { return false }
+        if diesel && grade != "Diesel" { return false }
+        return true
     }
 
     /// Never report a subtotal when some sampled litres have no applicable price.
@@ -132,9 +145,8 @@ struct FuelSummary {
     }
 
     private func price(for date: Date, from sorted: [FuelPrice], regional: Bool) -> FuelPrice? {
-        guard let price = sorted.first(where: { $0.effective <= date }),
-              !regional || date.timeIntervalSince(price.effective) <= 8 * 86400,
-              price.cadPerLitre.isFinite, price.cadPerLitre > 0 else { return nil }
+        guard let price = sorted.first(where: { $0.effective <= date && $0.cadPerLitre.isFinite && $0.cadPerLitre > 0 }),
+              !regional || date.timeIntervalSince(price.effective) <= 8 * 86400 else { return nil }
         return price
     }
 }

@@ -31,9 +31,13 @@ struct VehicleHomeView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     identity.padding(.horizontal, 22)
+                    GarageWeatherView(simulated: simulated).padding(.horizontal, 22).padding(.top, 8)
                     Spacer(minLength: 12)
                     GarageVehicle(vehicleID: vehicleID, simulated: simulated, vehicle: vehicle, tireDemo: tireDemo)
                     Spacer(minLength: 12)
+                    GarageStatusView(vehicle: vehicleID, simulated: simulated, mileage: vehicle.mileage)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 12)
                     MonitoringProgress(state: readiness, simulated: simulated, open: onMonitoring, settings: onSettings)
                         .padding(.horizontal, 20)
                 }
@@ -97,9 +101,9 @@ struct VehicleHomeView: View {
                         .font(.largeTitle.weight(.semibold))
                     Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
                 }
-                Text([vehicle.trim, vehicle.mileage.isEmpty ? "" : "\(vehicle.mileage) km"]
-                    .filter { !$0.isEmpty }.joined(separator: "  ·  "))
-                    .font(.subheadline).foregroundStyle(CarPalColor.ink.opacity(0.72))
+                if !vehicle.trim.isEmpty {
+                    Text(vehicle.trim).font(.subheadline).foregroundStyle(CarPalColor.ink.opacity(0.72))
+                }
             }
         }.buttonStyle(.plain).accessibilityHint("Edit vehicle details")
     }

@@ -7,7 +7,7 @@
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
     <string>Detect trips in the background and estimate distance even without an adapter. Routes are stored locally only when enabled.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>CarPal measures travel and distance. Optional routes are saved on this iPhone.</string>
+    <string>CarPal measures travel and distance. Optional routes are saved on this iPhone. If you enable local weather, CarPal shares approximate location with the weather provider.</string>
     <key>UIBackgroundModes</key>
     <array>
         <string>bluetooth-central</string>

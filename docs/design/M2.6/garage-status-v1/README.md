@@ -10,4 +10,4 @@ Baseline: 742ba32. PM, UX and architecture reviews are independent. Draft only u
 
 [Launch prototype](index.html) · [PM acceptance table](workflows.md) · [UX review and evidence](UX.md) · [Architecture](architecture.md)
 
-DD1 / AC1 reviewed on prototype SHA-256 `dec433f56b4567424475bdeee12fd8a565b07cc348e838e6a8ea22b23f7a6da7`. PM passed 23 prototype workflow rows. UX recorded 41 uncropped prototype captures. Architecture review found the proposal feasible conditional on signed WeatherKit provisioning and device checks. Owner feedback is pending. No production implementation.
+DD1 / AC1 reviewed on prototype SHA-256 `dec433f56b4567424475bdeee12fd8a565b07cc348e838e6a8ea22b23f7a6da7`. PM passed 23 prototype workflow rows. UX recorded 41 uncropped prototype captures. Architecture review found the proposal feasible conditional on signed WeatherKit provisioning and device checks. Owner approved DD1 and AC1, with the explicit requirement to retain the existing Drive monitoring widget, including its connection status and actions. Implementation authorized. Native QA and UX acceptance remain pending.

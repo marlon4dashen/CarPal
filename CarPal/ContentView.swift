@@ -57,6 +57,14 @@ private struct VehicleAppFlow: View {
     @AppStorage("phoneTrips") private var phoneEnabled = false
     private var simulated: Bool { DebugLaunchConfiguration.usesMockAdapter }
     @State private var checkingCapabilities = false
+    private struct GarageConnection: Equatable {
+        let generation: Int
+        let vehicleID: UUID
+        let vin: String
+    }
+
+    @State private var verifiedGarageConnection: GarageConnection?
+    @State private var attemptedGarageConnection: GarageConnection?
     private var blocked: Bool {
         checkingCapabilities || path.contains { [.liveData, .troubleCodes, .mode06, .freezeFrame, .readiness].contains($0) }
     }
@@ -121,6 +129,24 @@ private struct VehicleAppFlow: View {
                               enabled: automatic && !simulated, blocked: blocked, simulated: simulated,
                               seedDemo: ProcessInfo.processInfo.arguments.contains("-simulateTrip"))
         }
+        .task(id: "\(verifiedGarageConnection?.generation ?? -1)-\(verifiedGarageConnection?.vehicleID.uuidString ?? "")-\(verifiedGarageConnection?.vin ?? "")-\(store.vehicle?.id.uuidString ?? "")-\(store.vehicle?.vin ?? "")-\(automatic)-\(path.isEmpty)-\(phase)-\(adapterState.isReadyForScan)") {
+            guard let vehicle = store.vehicle, let connection = verifiedGarageConnection,
+                  connection.vehicleID == vehicle.id, connection.vin == vehicle.vin,
+                  !automatic, path.isEmpty, phase == .active, adapterState.isReadyForScan,
+                  connection.generation == vehicleIntegration.sessionManager.connectionGeneration,
+                  let reader = vehicleIntegration.liveDataReader as? StandardOBDDiagnosticService else { return }
+            // A connection verified while idle permits one bounded refresh. Never queue
+            // behind the trip recorder or a diagnostic tool.
+            guard attemptedGarageConnection != connection else { return }
+            attemptedGarageConnection = connection
+            if let replies = try? await reader.readGarageSamples(),
+               !Task.isCancelled, !automatic, path.isEmpty, phase == .active,
+               connection.generation == vehicleIntegration.sessionManager.connectionGeneration,
+               adapterState.isReadyForScan, store.vehicle?.id == connection.vehicleID,
+               store.vehicle?.vin == connection.vin {
+                try? GarageReadings.save(replies, vehicle: vehicle.id, simulated: simulated, context: context)
+            }
+        }
         .task(id: monitor.lastReading) {
             guard let last = monitor.lastReading else { return }
             while !Task.isCancelled && monitor.lastReading == last {
@@ -175,6 +201,9 @@ private struct VehicleAppFlow: View {
             AppearanceSettings(monitor: monitor, manager: vehicleIntegration.sessionManager,
                                vehicleID: store.vehicle?.id, connect: checkAdapterConnection)
         }
+        .task(id: store.vehicle?.id) {
+            await seedGarageStatusFixtureIfRequested()
+        }
         .task {
             await openDebugDiagnosticDestinationIfRequested()
         }
@@ -203,7 +232,7 @@ private struct VehicleAppFlow: View {
             FreezeFrameView(reader: vehicleIntegration.freezeFrameReader)
         case .capabilities:
             if let vehicle = store.vehicle {
-                CapabilityScanView(integration: vehicleIntegration, vehicle: vehicle.draft, vin: vehicle.vin, simulated: simulated, scanning: $checkingCapabilities)
+                CapabilityScanView(integration: vehicleIntegration, vehicle: vehicle.draft, vin: vehicle.vin, vehicleID: vehicle.id, simulated: simulated, scanning: $checkingCapabilities)
             }
         case .liveData:
             LiveDataView(reader: vehicleIntegration.liveDataReader)
@@ -226,8 +255,10 @@ private struct VehicleAppFlow: View {
                     let generation = manager.connectionGeneration
                     let identity = try await vehicleIntegration.identityReader.readVehicleIdentity()
                     if generation == manager.connectionGeneration, store.vehicle?.id == vehicle.id,
+                       store.vehicle?.vin == vehicle.vin,
                        TripMonitor.identityProblem(identity.vin, expected: vehicle.vin.uppercased()) == nil {
                         manager.rememberVerifiedAdapter(for: vehicle.id)
+                        verifiedGarageConnection = GarageConnection(generation: generation, vehicleID: vehicle.id, vin: vehicle.vin)
                     }
                 }
             } catch is CancellationError {
@@ -245,6 +276,29 @@ private struct VehicleAppFlow: View {
             guard adapterState.isReadyForScan, path.isEmpty else { return }
             path.append(route)
         }
+    }
+
+    private func seedGarageStatusFixtureIfRequested() async {
+#if DEBUG
+        guard simulated, let vehicle = store.vehicle,
+              ProcessInfo.processInfo.arguments.contains("-garageStatusFixture") else { return }
+        let args = ProcessInfo.processInfo.arguments
+        let date = Date.now
+        let age: TimeInterval = args.contains("-garageOlderFixture") ? 86400 * 3 : 60
+        let tank = args.contains("-garageZeroFixture") ? "00" : args.contains("-garageFullFixture") ? "FF" : "9E"
+        let readings: [CapabilityScan.Reply] = [
+            .init(pid: 0x2F, command: "012F", outcome: .received, payloads: [tank],
+                  receivedAt: date.addingTimeInterval(-age)),
+            .init(pid: 0xA6, command: "01A6", outcome: .received, payloads: ["000C9360"],
+                  receivedAt: date.addingTimeInterval(-age - 20))
+        ]
+        let selected = readings.filter { reply in
+            if args.contains("-garageTankOnlyFixture") { return reply.pid == 0x2F }
+            if args.contains("-garageOdometerOnlyFixture") { return reply.pid == 0xA6 }
+            return true
+        }
+        try? GarageReadings.save(selected, vehicle: vehicle.id, simulated: true, context: context)
+#endif
     }
 
     private func openDebugDiagnosticDestinationIfRequested() async {
@@ -284,6 +338,7 @@ private struct VehicleAppFlow: View {
         }
         monitor.pause()
         try context.delete(model: TripRecord.self, where: #Predicate { $0.vehicleID == vehicleID })
+        try context.delete(model: GarageReadings.self, where: #Predicate { $0.vehicleID == vehicleID })
         try historyStore.clear(vehicleID: vehicleID)
         try store.unregister()
         for demo in [false, true] {
