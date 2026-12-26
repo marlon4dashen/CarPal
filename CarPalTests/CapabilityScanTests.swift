@@ -3,19 +3,27 @@ import Testing
 @testable import CarPal
 
 @MainActor
-private final class ScanExecutor: ELMCommandExecuting {
+private final class ScanExecutor: ELMCommandExecuting, BluetoothAdapterClient {
     var commands = [String]()
     var replies = ["010D": "41 0D 00"]
     var speeds = [String]()
+    var beforeCommand: ((String) throws -> Void)?
+    private(set) var disconnectCount = 0
+    var connectionState: AdapterConnectionState { .disconnected }
+    func setConnectionStateHandler(_ handler: (@MainActor @Sendable (AdapterConnectionState) -> Void)?) {}
+    func discoverSupportedAdapter() async throws -> DiscoveredAdapter { throw CancellationError() }
+    func connect(to adapter: DiscoveredAdapter) async throws {}
+    func disconnect() { disconnectCount += 1 }
 
     func execute(_ request: ELMCommandRequest) async throws -> String {
         commands.append(request.command)
+        try beforeCommand?(request.command)
         if request.command == "010D", !speeds.isEmpty { return speeds.removeFirst() }
         return replies[request.command] ?? "NO DATA"
     }
 
-    func scan() async -> CapabilityScan {
-        await CapabilityScan.run(in: OBDCommandSession(executor: self), simulated: true) { _ in }
+    func scan(checkCluster: Bool = false) async -> CapabilityScan {
+        await CapabilityScan.run(in: OBDCommandSession(executor: self), simulated: true, checkCluster: checkCluster) { _ in }
     }
 }
 
@@ -80,6 +88,104 @@ struct CapabilityScanTests {
         #expect(result.state == .moving)
         #expect(result.checks.isEmpty)
         #expect(adapter.commands.last == "010D")
+    }
+
+    @Test func eligibleScanRestoresStandardAddressBetweenReads() async throws {
+        let adapter = ScanExecutor()
+        adapter.replies.merge(["ATDPN": "A6", "ATH1": "OK", "ATSH7C0": "OK",
+                               "2129": "7C8 03 61 29 38", "ATSH701": "OK", "ATSH700": "OK",
+                               "220103": "7090762010301001234", "221017": "708056210170020", "221018":"708056210180102",
+                               "ATSH7DF": "OK", "ATH0": "OK"],
+                              uniquingKeysWith: { _, new in new })
+        let baseline = await adapter.scan()
+        #expect(baseline.cluster == nil)
+        #expect(!adapter.commands.contains("2129"))
+        adapter.commands = []
+        let result = await adapter.scan(checkCluster: true)
+        #expect(result.state == .complete)
+        #expect(result.cluster?.first?.outcome == .received)
+        #expect(result.cluster?.first?.response == "7C8 03 61 29 38")
+        #expect(Array(adapter.commands.suffix(25)) == ["ATDPN", "010D", "ATH1", "ATSH7C0", "2129", "ATSH7DF", "ATH0", "010D", "ATH1", "ATSH701", "220103", "ATSH7DF", "ATH0", "010D", "ATH1", "ATSH700", "221017", "ATSH7DF", "ATH0", "010D", "ATH1", "ATSH700", "221018", "ATSH7DF", "ATH0"])
+        let json = String(decoding: try result.data(), as: UTF8.self)
+        #expect(json.contains("7C0") && json.contains("2129"))
+        #expect(json.contains("7C8 03 61 29 38"))
+        #expect(!json.contains("litres"))
+    }
+
+    @Test func clusterRequiresVerifiedProtocol() async {
+        let adapter = ScanExecutor()
+        adapter.replies["ATDPN"] = "A7"
+        let result = await adapter.scan(checkCluster: true)
+        #expect(result.cluster?.first?.outcome == .unsupportedProtocol)
+        #expect(adapter.commands.last == "ATDPN")
+        #expect(!adapter.commands.contains("2129"))
+    }
+
+    @Test func clusterParserRequiresExpectedAddressServiceAndLength() {
+        for raw in ["7E803612938", "7C803622938", "7C8036128FF", "7C80161",
+                    "7C8036129", "7C803612938\n7C803612939"] {
+            #expect(CapabilityScan.parseCluster(raw).0 == .malformed)
+        }
+        #expect(CapabilityScan.parseCluster("7C803612938").1 == "7C8 03 61 29 38")
+        #expect(CapabilityScan.parseCluster("7C8026129").0 == .malformed)
+        #expect(CapabilityScan.parseCluster("7C8037F2111").0 == .rejected)
+        #expect(CapabilityScan.parseCluster("NO DATA").0 == .noData)
+        #expect(CapabilityScan.parseCluster("7C803612938\n7E803612939").1 == "7C8 03 61 29 38")
+    }
+
+    private func configuredClusterAdapter() -> ScanExecutor {
+        let adapter = ScanExecutor()
+        adapter.replies.merge(["ATDPN": "A6", "ATH1": "OK", "ATSH7C0": "OK",
+                               "2129": "7C803612938", "ATSH7DF": "OK", "ATH0": "OK"],
+                              uniquingKeysWith: { _, new in new })
+        return adapter
+    }
+
+    @Test func movementBetweenEnhancedRequestsStopsFutureRequests() async {
+        let adapter = configuredClusterAdapter()
+        adapter.beforeCommand = { [weak adapter] command in
+            if command == "ATH0" { adapter?.replies["010D"] = "410D01" }
+        }
+        let result = await adapter.scan(checkCluster: true)
+        #expect(result.state == .moving)
+        #expect(result.cluster?.map(\.command) == ["2129"])
+        #expect(Array(adapter.commands.suffix(4)) == ["2129", "ATSH7DF", "ATH0", "010D"])
+        #expect(adapter.disconnectCount == 0)
+    }
+
+    @Test func cancelDuringEnhancedReadRestoresAddressBeforeReturning() async {
+        let adapter = configuredClusterAdapter()
+        adapter.beforeCommand = { command in
+            if command == "2129" { withUnsafeCurrentTask { $0?.cancel() } }
+        }
+        let task = Task { await adapter.scan(checkCluster: true) }
+        let result = await task.value
+        #expect(result.state == .stopped)
+        #expect(result.cluster?.isEmpty == true)
+        #expect(Array(adapter.commands.suffix(3)) == ["2129", "ATSH7DF", "ATH0"])
+        #expect(adapter.disconnectCount == 0)
+    }
+
+    @Test func failedRestorationDisconnectsAndStopsRemainingProbes() async {
+        let adapter = configuredClusterAdapter()
+        adapter.replies["ATSH7DF"] = "?"
+        let result = await adapter.scan(checkCluster: true)
+        #expect(result.state == .disconnected)
+        #expect(result.cluster?.map(\.command) == ["2129"])
+        #expect(adapter.disconnectCount == 1)
+        #expect(Array(adapter.commands.suffix(3)) == ["2129", "ATSH7DF", "ATH0"])
+    }
+
+    @Test func enhancedReadTimeoutDisconnectsAndPreservesOutcome() async {
+        let adapter = configuredClusterAdapter()
+        adapter.beforeCommand = { command in
+            if command == "2129" { throw OBDTransportError.commandTimedOut(command) }
+        }
+        let result = await adapter.scan(checkCluster: true)
+        #expect(result.state == .disconnected)
+        #expect(result.cluster?.first?.outcome == .timeout)
+        #expect(adapter.disconnectCount == 1)
+        #expect(Array(adapter.commands.suffix(3)) == ["2129", "ATSH7DF", "ATH0"])
     }
 
     @Test func cancellationStopsBeforeNextRequest() async {

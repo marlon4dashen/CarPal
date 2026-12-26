@@ -45,6 +45,8 @@ Choose **Export scan** before leaving to save a local JSON file with the scan ti
   <img src="docs/screenshots/capability-expanded.png" width="30%" alt="Listed readings and extra fuel checks">
 </p>
 
+For the registered 2020 Lexus NX 300 gasoline profile, the same parked Capability Scan automatically tries four additional Toyota/Lexus requests. The existing scan export includes the matched fuel signal (7C0 / 2129), odometer (701 / 220103), injection volume (700 / 221017) and port injection time (700 / 221018) evidence, including each reading time and outcome. These are experimental raw readings. A dashboard range command and the fuel signal's NX-specific interpretation remain unverified. Note the dashboard range and average fuel economy at the time of the scan to compare offline. Other vehicles use the standard scan. See [the field investigation](docs/design/M2.6/range-validation-v2/README.md). [Simulator preview](docs/screenshots/capability-lexus-readings.png) · [Sample scan export](docs/design/M2.6/range-validation-v2/native-evidence/standard/R14-reply-export.json).
+
 ## Distance and fuel costs
 
 Open **Trip History → Driving insights → This week** for the local calendar week so far. Finished trips count by start date, including unconfirmed trips with vehicle readings. Passenger, transit and phone-only trips stay out. Open an individual trip to see its own recorded distance and any available fuel estimates.

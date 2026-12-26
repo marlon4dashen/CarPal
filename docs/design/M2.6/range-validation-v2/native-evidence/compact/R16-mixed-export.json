@@ -1,0 +1,312 @@
+{
+  "advertised" : [
+    1,
+    3,
+    4,
+    17,
+    66,
+    5,
+    7,
+    13,
+    12,
+    6
+  ],
+  "checks" : [
+    {
+      "command" : "015E",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 94
+    },
+    {
+      "command" : "0110",
+      "outcome" : "received",
+      "payloads" : [
+        "01A4"
+      ],
+      "pid" : 16
+    },
+    {
+      "command" : "012F",
+      "outcome" : "received",
+      "payloads" : [
+        "80"
+      ],
+      "pid" : 47
+    },
+    {
+      "command" : "0144",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 68
+    },
+    {
+      "command" : "0151",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 81
+    },
+    {
+      "command" : "0152",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 82
+    },
+    {
+      "command" : "0166",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 102
+    },
+    {
+      "command" : "019D",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 157
+    },
+    {
+      "command" : "01A2",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 162
+    },
+    {
+      "command" : "010B",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 11
+    },
+    {
+      "command" : "010F",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 15
+    },
+    {
+      "command" : "010C",
+      "outcome" : "received",
+      "payloads" : [
+        "0BE9"
+      ],
+      "pid" : 12
+    },
+    {
+      "command" : "0103",
+      "outcome" : "received",
+      "payloads" : [
+        "0200"
+      ],
+      "pid" : 3
+    },
+    {
+      "command" : "0101",
+      "outcome" : "received",
+      "payloads" : [
+        "00E0A500"
+      ],
+      "pid" : 1
+    },
+    {
+      "command" : "0104",
+      "outcome" : "received",
+      "payloads" : [
+        "3D"
+      ],
+      "pid" : 4
+    },
+    {
+      "command" : "0105",
+      "outcome" : "received",
+      "payloads" : [
+        "83"
+      ],
+      "pid" : 5
+    },
+    {
+      "command" : "0106",
+      "outcome" : "received",
+      "payloads" : [
+        "84"
+      ],
+      "pid" : 6
+    },
+    {
+      "command" : "0107",
+      "outcome" : "received",
+      "payloads" : [
+        "8B"
+      ],
+      "pid" : 7
+    },
+    {
+      "command" : "010D",
+      "outcome" : "received",
+      "payloads" : [
+        "00"
+      ],
+      "pid" : 13
+    },
+    {
+      "command" : "0111",
+      "outcome" : "received",
+      "payloads" : [
+        "2B"
+      ],
+      "pid" : 17
+    },
+    {
+      "command" : "0142",
+      "outcome" : "received",
+      "payloads" : [
+        "3778"
+      ],
+      "pid" : 66
+    }
+  ],
+  "cluster" : [
+    {
+      "command" : "2129",
+      "expectedResponseID" : "7C8",
+      "label" : "Fuel signal",
+      "outcome" : "received",
+      "request" : "7C0",
+      "response" : "7C8 03 61 29 38",
+      "time" : "2026-12-26T15:35:34Z"
+    },
+    {
+      "command" : "220103",
+      "expectedResponseID" : "709",
+      "label" : "Odometer",
+      "outcome" : "noData",
+      "request" : "701",
+      "time" : "2026-12-26T15:35:35Z"
+    },
+    {
+      "command" : "221017",
+      "expectedResponseID" : "708",
+      "label" : "Injection volume",
+      "outcome" : "rejected",
+      "request" : "700",
+      "response" : "708 03 7F 22 11",
+      "time" : "2026-12-26T15:35:35Z"
+    },
+    {
+      "command" : "221018",
+      "expectedResponseID" : "708",
+      "label" : "Port injection time",
+      "outcome" : "malformed",
+      "request" : "700",
+      "time" : "2026-12-26T15:35:36Z"
+    }
+  ],
+  "date" : "2026-12-26T15:35:29Z",
+  "pages" : [
+    {
+      "command" : "0100",
+      "outcome" : "received",
+      "payloads" : [
+        "BE188001"
+      ],
+      "pid" : 0
+    },
+    {
+      "command" : "0120",
+      "outcome" : "received",
+      "payloads" : [
+        "00000001"
+      ],
+      "pid" : 32
+    },
+    {
+      "command" : "0140",
+      "outcome" : "received",
+      "payloads" : [
+        "40000000"
+      ],
+      "pid" : 64
+    },
+    {
+      "command" : "0160",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 96
+    },
+    {
+      "command" : "0180",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 128
+    },
+    {
+      "command" : "01A0",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 160
+    },
+    {
+      "command" : "01C0",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 192
+    },
+    {
+      "command" : "01E0",
+      "outcome" : "noData",
+      "payloads" : [
+
+      ],
+      "pid" : 224
+    }
+  ],
+  "planned" : [
+    94,
+    16,
+    47,
+    68,
+    81,
+    82,
+    102,
+    157,
+    162,
+    11,
+    15,
+    12,
+    3,
+    1,
+    4,
+    5,
+    6,
+    7,
+    13,
+    17,
+    66
+  ],
+  "simulated" : true,
+  "state" : "complete"
+}

@@ -54,9 +54,9 @@ actor StandardOBDDiagnosticService: CapabilityScanning, OBDCapabilityDiscovering
         diagnosticProfileVersion = version
     }
 
-    func scanCapabilities(simulated: Bool, update: @escaping @Sendable (CapabilityScan) async -> Void) async throws -> CapabilityScan {
+    func scanCapabilities(simulated: Bool, checkCluster: Bool = false, update: @escaping @Sendable (CapabilityScan) async -> Void) async throws -> CapabilityScan {
         try await scheduler.withExclusiveLease(named: "Vehicle capability scan") { session in
-            await CapabilityScan.run(in: session, simulated: simulated, update: update)
+            await CapabilityScan.run(in: session, simulated: simulated, checkCluster: checkCluster, update: update)
         }
     }
 
