@@ -1,0 +1,9 @@
+# M12 Garage black-box QA v1
+
+Approved by Architecture against [M12 Garage v1](../DD/M12_Garage.md) and [implementation v1](M12_Garage.md). Use CarPal-UI-QA on a local iPhone simulator with `-useMockAdapter -mockScanScenario serviceSoon`. Register the supported fixture if necessary. Keep the same profile for subsequent launches. Record pass, fail or unverified per case and capture evidence under artifacts/m12. Avoid real hardware and personal data.
+
+1. Open Garage. Verify direct 3D vehicle, identity, timestamp or honest empty state, wrench and settings. Inspect disconnected guidance and disabled scans/tools. Connect, verify Quick Scan eligibility and saved history access.
+2. Complete a serviceSoon Quick Scan and return home. Capture the Engine warning. Tap the actual sign and capture the corresponding P0171 state, explanation, source, saved time and next step. Dismiss and reopen via accessible systems. Confirm no pressure or consumption claim.
+3. Rotate horizontally and vertically, zoom, reset and inspect hood. Signs track the car and hide in hood mode. Verify outside scrolling. Relaunch and verify saved state. Repeat a healthy scan and verify removal of prior warnings. Incomplete scans must not imply healthy parts. Cancellation must preserve previous saved results.
+4. Capture the wrench sheet with guidance for Trouble Codes, Emissions Readiness, Freeze Frame, Live Data and ECU Self-Tests. Check ready-state navigation and return. Verify history, settings and edit remain reachable.
+5. For available fixtures check unsupported profile, missing mesh, P0172 Engine and P0420 Emissions placement, unmapped or multiple findings, Dynamic Type and accessible alternatives. Review old Garage automation for obsolete workspace/explore selectors. Document any missing coverage separately from smoke-test results.

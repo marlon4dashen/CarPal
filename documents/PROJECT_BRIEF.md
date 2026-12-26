@@ -793,6 +793,32 @@ For the initial implementation, CarPal is:
 
 Anything outside this definition should be treated as future scope unless it is necessary to complete the core MVP workflow.
 
+## Proposed extension: CarPlay companion
+
+The [CarPlay design proposal](DD/CarPlay_Proposal.md) drafts a native-template
+companion for viewing the latest saved Quick Assessment, its age and next
+action on a compatible car display. The revised UX uses one dominant
+assessment row with supporting vehicle imagery and one short next step;
+adapter details appear only when relevant to a limitation or scan preflight.
+It replaces the earlier three-row overview with a single-focus home screen.
+The recommended first delivery adds a small native vehicle thumbnail where
+supported. Scanning, registration and detailed tools remain on the iPhone in
+that baseline and are used after parking safely. A separately described parked
+Quick Scan option requires explicit confirmation, verified stationarity,
+progress/cancellation, lifecycle testing and Apple category feasibility before
+scope selection. Saved findings must never be
+presented as live vehicle health or a guarantee that driving is safe.
+
+This is a design draft requested for review, not implemented scope or a change
+to the planned Health Scan milestone. Apple's driving-task entitlement
+eligibility and the target head unit require verification before delivery.
+
+The proposed interactive 3D phone experience is initially limited to the
+2020 Lexus NX 300. Other vehicle models require a later profile/data-validation
+milestone before their parts or readings are shown.
+
+The [M12 Garage](DD/M12_Garage.md) opens with the interactive NX 300 in the local phone prototype. The latest saved Quick Scan supplies region warnings. The wrench beside Settings opens Advanced Tools. This replaces the earlier segmented workspace and separate Explore screen.
+
 ---
 
 # Appendix A: Example Interpretation
@@ -818,3 +844,7 @@ What the user needs to understand:
 Example CarPal explanation:
 
 > The engine computer confirmed a lean air-fuel condition, and elevated fuel correction persisted during the warm-idle portion of this scan. The code identifies the condition, not the failed part. Arrange a diagnostic inspection soon. This OBD assessment does not evaluate brakes, tires, suspension, or every mechanical system.
+
+## Visual design principles
+
+Favor simplicity. Let the vehicle, icons and imagery carry the interaction. Use subtle effects that follow the shape of the relevant part. Keep short labels for ambiguous actions, accessible names for icons and clear language for diagnostic findings and simulated data.
