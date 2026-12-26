@@ -34,4 +34,4 @@ Show the result and any action the driver needs to take. Keep warnings, missing 
 
 ## Factory milestone design cycle
 
-Start every proposed or resumed milestone with the [design cycle](documents/Impl/DesignCycle.md). Show the verified interactive prototype and PM workflow table before building. Require independent QA and UX evidence against the same revision for each row before delivery.
+Start every proposed or resumed milestone with the [design cycle](documents/Impl/DesignCycle.md). Show the interactive prototype and PM workflow table before building. For prototype milestones, prioritize the functional model and a focused standard-simulator smoke check. Defer exhaustive edge-case and small-screen verification, recording what remains untested for production validation.

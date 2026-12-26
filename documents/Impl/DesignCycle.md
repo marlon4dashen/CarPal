@@ -1,5 +1,11 @@
 # Milestone design cycle
 
+For prototype milestones, use this cycle as a guide to the primary functional
+flow. A standard-simulator smoke check is sufficient for iteration. Defer
+small-screen, edge-case, exhaustive row-by-row QA and full-screen evidence
+until production validation, and list the deferred checks in the handoff.
+The detailed gates below apply when preparing a production release.
+
 Start here for every milestone or sub-milestone, including ideas promoted into milestones. When resuming, check for a verified baseline before coding. Reuse it for unchanged scope. Keep design work separate from production code.
 
 1. **Program Director** opens design_draft. Record the goal, audience, existing experience, constraints and exclusions. Assign PM and UX to separate roles. Keep their work together under the project's milestone documentation, for example docs/design/<milestone>/v1/. Use stable relative links.
