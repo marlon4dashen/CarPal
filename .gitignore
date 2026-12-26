@@ -25,3 +25,9 @@ htmlcov/
 
 # macOS
 .DS_Store
+
+# Local Smartcar credentials and private verification data
+.env
+.env.*
+!.env.example
+.smartcar/
