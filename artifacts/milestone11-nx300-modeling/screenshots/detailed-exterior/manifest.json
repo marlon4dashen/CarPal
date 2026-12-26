@@ -1,0 +1,20 @@
+{
+  "candidate": "nx300-detailed-exterior.glb",
+  "sha256": "e213c79cd1d9915f5682f00222f4488beba141a28e6334ddccf5abfa74bc1603",
+  "launch_arguments": ["-useNX300DetailedExterior", "-m11CleanCapture"],
+  "test": "CarPalUITests/NX300Vehicle3DJourneyTests/testNX300BlockoutLoadsAndRotatesWithGenericFallbackAvailable",
+  "result": "Passed, 1 test, 0 failures",
+  "device": "iPhone 17 Pro Simulator",
+  "os": "iOS 26.5",
+  "xcresult_bundle": "/tmp/CarPalM11CleanRollbackFinal.xcresult",
+  "capture_camera": "Test-only lower, farther framing; ordinary app camera remains unchanged",
+  "captures": {
+    "front-left-three-quarter.png": "default angle after reset",
+    "front-facing-three-quarter.png": "rotated front angle, markers hidden",
+    "side-view.png": "side angle, markers hidden",
+    "rear-three-quarter.png": "rear three-quarter angle, markers hidden",
+    "rear-facing-three-quarter.png": "rear angle, markers hidden",
+    "reset-view.png": "default angle restored, markers hidden"
+  },
+  "pm_status": "REVISE, not accepted"
+}

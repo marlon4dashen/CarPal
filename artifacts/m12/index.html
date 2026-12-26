@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarPal · NX 300</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b1016;color:#f4f7fa;margin:0 auto;padding:4vw;max-width:1320px;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+header{color:#8de3fb;letter-spacing:.14em;font-weight:600}
+h1{font-size:clamp(24px,3vw,42px);margin:.5em 0 .25em}
+p{color:#b9c5d2;line-height:1.6}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:32px;margin:2em 0}
+figure{margin:0}
+img{width:100%;height:auto;border-radius:30px;border:1px solid #304354}
+figcaption{font-size:18px;font-weight:600;margin-bottom:14px}
+a{color:#8de3fb}
+</style>
+<header>CARPAL &nbsp; / &nbsp; NX 300</header>
+<h1>从车身找到扫描记录</h1>
+<p>iPhone 模拟器实测 · 模拟 OBD 数据 · 点击截图查看原图</p>
+<main id="shots"></main>
+<script>
+const pictures = [
+['03-engine-warning','01　首页与发动机警告'],
+['04-engine-detail','02　故障详情与下一步'],
+['05-tools-ready','03　高级诊断工具'],
+['06-healthy','04　重新扫描后的首页'],
+['12-hood','05　发动机舱示意'],
+['13-tire-availability','06　胎压数据可用性']
+]
+for(const [file,title] of pictures){
+ const figure=document.createElement('figure')
+ figure.innerHTML='<figcaption>'+title+'</figcaption><a href="'+file+'.png"><img alt="'+title+'" src="'+file+'.png"></a>'
+ document.getElementById('shots').appendChild(figure)
+}
+</script>
+</html>

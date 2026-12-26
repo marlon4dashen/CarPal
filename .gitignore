@@ -31,3 +31,7 @@ htmlcov/
 .env.*
 !.env.example
 .smartcar/
+
+# Generated review captures and Blender backup files
+docs/design/M2.6/garage-status-v1/native-evidence/
+*.blend1

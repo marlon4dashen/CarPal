@@ -1,0 +1,72 @@
+Application, 0x102a73480, pid: 45996, label: 'CarPal' <App element pid: 45996>
+  Window (Main), 0x102a735c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4406659072.4>
+    Other, 0x102a73700, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463585792.5>
+      Other, 0x102a73840, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4465165568.6>
+        Other, 0x102a73980, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4406658048.7>
+          Other, 0x102a73ac0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463008320.8>
+            Other, 0x102a73c00, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463567168.9>
+              NavigationBar, 0x102a73d40, {{0.0, 62.0}, {402.0, 54.0}}, identifier: 'Garage' <AX element pid: 45996, elementOrHash.elementID: 4465839104.10>
+                StaticText, 0x102a73e80, {{172.0, 73.7}, {57.7, 20.7}}, label: 'Garage' <AX element pid: 45996, elementOrHash.elementID: 4407053824.13>
+                Other, 0x106a5c000, {{346.0, 66.0}, {36.0, 36.0}}, identifier: 'gearshape.fill', label: 'Settings' <AX element pid: 45996, elementOrHash.elementID: 4406611712.14>
+                  Other, 0x106a5c140, {{346.0, 66.0}, {36.0, 36.0}} <AX element pid: 45996, elementOrHash.elementID: 4408106880.17>
+                    Button, 0x106a5c280, {{348.7, 66.0}, {30.7, 36.0}}, identifier: 'gearshape.fill', label: 'Settings' <AX element pid: 45996, elementOrHash.elementID: 4408107328.19>
+              Other, 0x106a5c3c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463567616.11>
+                Other, 0x106a5c500, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4408103744.15>
+                  Other, 0x106a5c640, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4407050240.18>
+                    Other, 0x106a5c780, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463046912.20>
+                      ScrollView, 0x106a5c8c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4406263808.21>
+                        Other, 0x106a5ca00, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463566720.22>
+                          Other, 0x106a5cb40, {{0.0, 0.0}, {402.0, 170.8}} <AX element pid: 45996, elementOrHash.elementID: 4407671232.26>
+                        Other, 0x106a5cc80, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463566272.23>
+                        Other, 0x106a5cdc0, {{0.0, 116.0}, {402.0, 1062.0}} <AX element pid: 45996, elementOrHash.elementID: 4463588352.24>
+                          Other, 0x106a5cf00, {{15.5, 150.0}, {371.0, 995.5}} <AX element pid: 45996, elementOrHash.elementID: 4463046016.27>
+                            Image, 0x106a5d040, {{196.3, 302.3}, {9.3, 9.3}}, identifier: 'diamond.fill', label: 'Diamond' <AX element pid: 45996, elementOrHash.elementID: 4463008768.29>
+                            StaticText, 0x106a5d180, {{40.0, 150.0}, {163.3, 14.3}}, label: 'CURATED MODEL PREVIEW' <AX element pid: 45996, elementOrHash.elementID: 4463009664.30>
+                            StaticText, 0x106a5d2c0, {{40.0, 167.3}, {244.3, 40.7}}, label: 'LEXUS NX 300' <AX element pid: 45996, elementOrHash.elementID: 4463010112.31>
+                            StaticText, 0x106a5d400, {{40.0, 211.0}, {166.3, 20.3}}, label: '2020 LEXUS NX 300' <AX element pid: 45996, elementOrHash.elementID: 4463010560.32>
+                            Image, 0x106a5d540, {{337.3, 151.7}, {23.3, 23.3}}, identifier: 'checkmark.seal.fill', label: 'Verified', Selected <AX element pid: 45996, elementOrHash.elementID: 4463011008.33>
+                            Other, 0x106a5d680, {{30.0, 241.3}, {342.0, 201.0}}, label: 'White 2020 NX 300 model preview' <AX element pid: 45996, elementOrHash.elementID: 4463011904.34>
+                              Image, 0x106a5d7c0, {{50.3, 241.3}, {301.3, 201.0}}, label: 'LexusNX2020' <AX element pid: 45996, elementOrHash.elementID: 4463011456.46>
+                            Image, 0x106a5d900, {{41.0, 457.7}, {15.0, 12.7}}, identifier: 'paintpalette.fill', label: 'paintpalette.fill' <AX element pid: 45996, elementOrHash.elementID: 4463012800.35>
+                            StaticText, 0x106a5da40, {{41.0, 457.2}, {144.0, 14.3}}, label: 'Eminent White Pearl' <AX element pid: 45996, elementOrHash.elementID: 4463013248.36>
+                            Image, 0x106a5db80, {{249.3, 457.3}, {11.3, 13.7}}, identifier: 'sparkles', label: 'Sparkle' <AX element pid: 45996, elementOrHash.elementID: 4463013696.37>
+                            StaticText, 0x106a5dcc0, {{249.3, 457.3}, {112.7, 14.4}}, label: 'Model matched' <AX element pid: 45996, elementOrHash.elementID: 4463014144.38>
+                            Other, 0x106a5de00, {{15.5, 503.5}, {371.0, 145.7}} <AX element pid: 45996, elementOrHash.elementID: 4463571200.39>
+                              StaticText, 0x106a5df40, {{32.0, 520.0}, {198.0, 24.0}}, label: '2020 LEXUS NX 300' <AX element pid: 45996, elementOrHash.elementID: 4463014592.47>
+                              StaticText, 0x106a5e080, {{32.0, 550.0}, {234.7, 20.3}}, label: 'Signature | Eminent White Pearl' <AX element pid: 45996, elementOrHash.elementID: 4463015040.48>
+                              Button, 0x106a5e1c0, {{338.3, 520.0}, {31.7, 20.3}}, label: 'Edit LEXUS NX 300' <AX element pid: 45996, elementOrHash.elementID: 4463015488.49>
+                              Image, 0x106a5e300, {{33.0, 592.3}, {12.7, 12.7}}, identifier: 'gauge.with.dots.needle.33percent', label: 'gauge.with.dots.needle.33percent' <AX element pid: 45996, elementOrHash.elementID: 4463015936.50>
+                              StaticText, 0x106a5e440, {{51.7, 591.3}, {54.3, 14.3}}, label: 'MILEAGE' <AX element pid: 45996, elementOrHash.elementID: 4463016384.51>
+                              StaticText, 0x106a5e580, {{32.0, 611.8}, {85.0, 20.3}}, label: '12,000 km' <AX element pid: 45996, elementOrHash.elementID: 4463016832.52>
+                              Image, 0x106a5e6c0, {{210.3, 591.7}, {13.3, 13.7}}, identifier: 'fuelpump.fill', label: 'fuelpump.fill' <AX element pid: 45996, elementOrHash.elementID: 4463017280.53>
+                              StaticText, 0x106a5e800, {{229.7, 591.3}, {30.7, 14.3}}, label: 'FUEL' <AX element pid: 45996, elementOrHash.elementID: 4408058176.54>
+                              StaticText, 0x106a5e940, {{209.0, 612.3}, {68.7, 20.3}}, label: 'Gasoline' <AX element pid: 45996, elementOrHash.elementID: 4408062208.55>
+                            Other, 0x106a5ea80, {{15.5, 664.2}, {371.0, 120.7}} <AX element pid: 45996, elementOrHash.elementID: 4463036160.40>
+                              Image, 0x106a5ebc0, {{32.0, 702.0}, {45.0, 45.0}}, identifier: 'bolt.horizontal.circle', label: 'Disconnect' <AX element pid: 45996, elementOrHash.elementID: 4463034368.56>
+                              StaticText, 0x106a5ed00, {{93.0, 680.7}, {168.0, 20.3}}, label: 'Adapter not checked' <AX element pid: 45996, elementOrHash.elementID: 4463034816.57>
+                              StaticText, 0x106a5ee40, {{93.0, 704.0}, {148.3, 64.3}}, label: 'Check the Veepeak connection before scanning' <AX element pid: 45996, elementOrHash.elementID: 4463035264.58>
+                              Button, 0x106a5ef80, {{318.0, 714.3}, {52.0, 20.3}}, label: 'Check' <AX element pid: 45996, elementOrHash.elementID: 4463035712.59>
+                            SegmentedControl, 0x106a5f0c0, {{16.0, 800.3}, {370.0, 31.0}} <AX element pid: 45996, elementOrHash.elementID: 4465842944.41>
+                              Button, 0x106a5f200, {{16.0, 800.3}, {185.0, 32.0}}, label: 'Scans', Selected <AX element pid: 45996, elementOrHash.elementID: 4465843712.60>
+                              Button, 0x106a5f340, {{201.0, 800.3}, {185.0, 32.0}}, label: 'Diagnostic Tools' <AX element pid: 45996, elementOrHash.elementID: 4465844480.61>
+                            Button, 0x106a5f480, {{15.5, 846.8}, {371.0, 47.3}}, label: 'Explore vehicle systems' <AX element pid: 45996, elementOrHash.elementID: 4463038400.42>
+                              Image, 0x106a5f5c0, {{92.7, 864.3}, {21.0, 12.7}}, identifier: 'view.3d', label: 'Show In 3d' <AX element pid: 45996, elementOrHash.elementID: 4463037504.62>
+                              StaticText, 0x106a5f700, {{92.7, 860.3}, {218.8, 20.3}}, label: 'Explore vehicle systems' <AX element pid: 45996, elementOrHash.elementID: 4463037952.63>
+                            StaticText, 0x106a5f840, {{15.5, 909.2}, {371.0, 113.7}}, label: 'QUICK ASSESSMENT, No scan yet, Run a Quick Scan' <AX element pid: 45996, elementOrHash.elementID: 4463042432.43>
+                              StaticText, 0x106a5f980, {{32.0, 925.7}, {126.7, 14.3}}, label: 'QUICK ASSESSMENT' <AX element pid: 45996, elementOrHash.elementID: 4463038848.64>
+                              StaticText, 0x106a5fac0, {{32.0, 946.0}, {110.3, 24.0}}, label: 'No scan yet' <AX element pid: 45996, elementOrHash.elementID: 4463039744.65>
+                              Image, 0x106a5fc00, {{345.7, 927.7}, {22.0, 23.3}}, identifier: 'waveform.path.ecg', label: 'waveform.path.ecg' <AX element pid: 45996, elementOrHash.elementID: 4463040192.66>
+                              Image, 0x106a5fd40, {{33.3, 987.7}, {17.3, 17.3}}, identifier: 'play.circle.fill', label: 'Play' <AX element pid: 45996, elementOrHash.elementID: 4463041088.67>
+                              StaticText, 0x106a5fe80, {{33.3, 986.0}, {161.0, 20.3}}, label: 'Run a Quick Scan' <AX element pid: 45996, elementOrHash.elementID: 4463041984.68>
+                            Button, 0x106a64000, {{16.0, 1038.3}, {370.0, 50.3}}, identifier: 'quickScan.open', label: 'Quick Scan', Disabled <AX element pid: 45996, elementOrHash.elementID: 4463044224.44>
+                              Image, 0x106a64140, {{141.3, 1055.7}, {20.0, 16.0}}, identifier: 'waveform.path.ecg.rectangle', label: 'waveform.path.ecg.rectangle', Disabled <AX element pid: 45996, elementOrHash.elementID: 4463042880.69>
+                              StaticText, 0x106a64280, {{141.3, 1053.3}, {121.3, 20.3}}, label: 'Quick Scan', Disabled <AX element pid: 45996, elementOrHash.elementID: 4463043776.70>
+                            Button, 0x106a643c0, {{15.5, 1098.2}, {371.0, 47.3}}, label: 'View scan history' <AX element pid: 45996, elementOrHash.elementID: 4463045568.45>
+                              Image, 0x106a64500, {{117.7, 1113.3}, {19.3, 17.3}}, identifier: 'clock.arrow.circlepath', label: 'clock.arrow.circlepath' <AX element pid: 45996, elementOrHash.elementID: 4463044672.71>
+                              StaticText, 0x106a64640, {{117.7, 1111.7}, {166.5, 20.3}}, label: 'View scan history' <AX element pid: 45996, elementOrHash.elementID: 4463045120.72>
+                        Other, 0x106a64780, {{369.0, 116.0}, {30.0, 696.0}}, label: 'Vertical scroll bar, 2 pages', value: 0% <AX element pid: 45996, elementOrHash.elementID: 4493491200.25>
+                          Other, 0x106a648c0, {{396.0, 119.0}, {3.0, 458.3}} <AX element pid: 45996, elementOrHash.elementID: 4408108672.28>
+                        Other, 0x106a64a00, {{369.0, 116.0}, {30.0, 696.0}}, label: 'Vertical scroll bar, 2 pages', value: 0% <AX element pid: 45996, elementOrHash.elementID: 4493491200.25>
+                          Other, 0x106a64b40, {{396.0, 119.0}, {3.0, 458.3}} <AX element pid: 45996, elementOrHash.elementID: 4408108672.28>
+              Other, 0x106a64c80, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463589888.12>
+                Other, 0x106a64dc0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45996, elementOrHash.elementID: 4463354880.16>

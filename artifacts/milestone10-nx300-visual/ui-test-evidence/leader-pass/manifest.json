@@ -1,0 +1,17 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "B64A0D2D-46C4-4E26-9624-4E405A70A288.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-all-four-model-hotspots-verified_0_9095CBEF-2AE4-43CC-AEC8-9C9C6CAE363D.png",
+        "timestamp" : 1796710194.329
+      }
+    ],
+    "testIdentifier" : "NX300Vehicle3DJourneyTests/testOnModelHotspotsOpenMatchingSystemDetails()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/NX300Vehicle3DJourneyTests/testOnModelHotspotsOpenMatchingSystemDetails"
+  }
+]

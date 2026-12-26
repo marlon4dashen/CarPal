@@ -1,0 +1,110 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "781F7DD0-45E6-4077-A14E-07EE939F3722.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02-tires-unavailable-no-obd-read_0_9F051424-2DC7-43A1-86E0-B29B8EB21AC7.png",
+        "timestamp" : 1796710786.503
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "E97207CA-2571-46BA-B4F3-D3EBADCDF737.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "01-illustrative-compact-suv-3d_0_E0ACC71A-02EF-4948-84C6-DF8318877599.png",
+        "timestamp" : 1796710783.949
+      }
+    ],
+    "testIdentifier" : "NX300Vehicle3DJourneyTests/testIllustrativeModelAndUnavailableTireData()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/NX300Vehicle3DJourneyTests/testIllustrativeModelAndUnavailableTireData"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "687E4DF1-B94F-4918-B72E-5B86FA90B839.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-all-four-model-hotspots-verified_0_716F7795-C613-4FDC-8F36-9203306E6E2D.png",
+        "timestamp" : 1796710823.986
+      }
+    ],
+    "testIdentifier" : "NX300Vehicle3DJourneyTests/testOnModelHotspotsOpenMatchingSystemDetails()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/NX300Vehicle3DJourneyTests/testOnModelHotspotsOpenMatchingSystemDetails"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "8562A848-6E7A-4232-B325-E89E4FAFAF96.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "07-quick-assessment-cancel-confirmation_0_014731E6-9B48-4197-A63D-972F94282AEA.png",
+        "timestamp" : 1796710925.322
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "F3683458-8228-4EEC-B2B7-3C0088D0C3A7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "06-quick-assessment-motion-block_0_0E89894E-FDCD-41F4-B0DC-249EFC8C73B3.png",
+        "timestamp" : 1796710909.393
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "9F317484-4446-4E81-88B6-84DC1BD41B62.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "05-quick-assessment-limited_0_55770239-1B59-45E7-94E1-B533BE36BF74.png",
+        "timestamp" : 1796710895.933
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "2D7AC610-189D-4CAD-964D-9BBC30D0ACC8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "04-quick-assessment-history_0_582F8670-7BD9-49BB-BF03-3975A1D44266.png",
+        "timestamp" : 1796710876.29
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "59DFFDE6-8EFF-457B-A97C-6E0830220664.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-quick-assessment-fault_0_194FCCDF-B90E-40B8-BBE3-8263DE8E165F.png",
+        "timestamp" : 1796710867.669
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "17181C89-CAA1-4218-BD79-820B35E4F180.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02-quick-assessment-clean_0_010E6CC0-8A2F-44E0-A515-8DD374E7F40B.png",
+        "timestamp" : 1796710851.984
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "F3B3181D-8E05-4A09-A1D0-CBBB15130062.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "01-quick-scan-progress_0_08498E55-21AB-4700-B77E-17EB5DBA4F24.png",
+        "timestamp" : 1796710848.663
+      }
+    ],
+    "testIdentifier" : "QuickAssessmentJourneyTests/testQuickAssessmentJourneyThroughRegistrationResultsAndHistory()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/QuickAssessmentJourneyTests/testQuickAssessmentJourneyThroughRegistrationResultsAndHistory"
+  }
+]

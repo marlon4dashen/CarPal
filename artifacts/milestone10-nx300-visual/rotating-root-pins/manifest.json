@@ -1,0 +1,35 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "C413D1BB-3998-49B9-A49B-37DC2DCADDE0.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "05-mesh-pins-after-3d-rotation_0_2421ABCE-51E2-4D01-B797-CF118BD0A038.png",
+        "timestamp" : 1796756133.777
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "DD407767-70FE-4FD1-87C4-BA1062F58A25.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "04-before-3d-rotation_0_8F57BA99-F5C8-4F2B-A61C-200E6766F633.png",
+        "timestamp" : 1796756132.516
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "45F897B8-8C9F-4E60-80B4-B96C8EEC0061.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-3d-model-system-details_0_43DD1635-C9B6-4609-BDB4-8761B04218D0.png",
+        "timestamp" : 1796756129.562
+      }
+    ],
+    "testIdentifier" : "NX300Vehicle3DJourneyTests/testOnModelSystemDetailsAndThreeDimensionalRotation()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/NX300Vehicle3DJourneyTests/testOnModelSystemDetailsAndThreeDimensionalRotation"
+  }
+]

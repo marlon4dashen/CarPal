@@ -1,0 +1,26 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "4AC49E79-6974-4D7D-B0BE-6E4F294CFBF3.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02-tires-unavailable-no-obd-read_0_F681BD55-C212-4744-A845-5027DBF7D6AB.png",
+        "timestamp" : 1796707453.809
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "0BFDD06D-E952-4D30-928C-E1F59DD78AEC.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "01-illustrative-compact-suv-3d_0_BBC52996-3063-4E2E-B2FF-196064552B35.png",
+        "timestamp" : 1796707451.638
+      }
+    ],
+    "testIdentifier" : "NX300Vehicle3DJourneyTests/testIllustrativeModelAndUnavailableTireData()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/NX300Vehicle3DJourneyTests/testIllustrativeModelAndUnavailableTireData"
+  }
+]

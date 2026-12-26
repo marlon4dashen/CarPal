@@ -1,0 +1,29 @@
+{
+  "candidate": "nx300-detailed-exterior.glb",
+  "sha256": "e213c79cd1d9915f5682f00222f4488beba141a28e6334ddccf5abfa74bc1603",
+  "sizeBytes": 738480,
+  "dimensionsMeters": {
+    "length": 4.682,
+    "width": 1.8777,
+    "height": 1.6731,
+    "wheelbase": 2.66
+  },
+  "geometry": {
+    "objects": 29,
+    "triangles": 25152,
+    "materials": 6,
+    "images": 0,
+    "externalUris": 0,
+    "extensions": 0
+  },
+  "test": "CarPalUITests/NX300Vehicle3DJourneyTests/testNX300BlockoutLoadsAndRotatesWithGenericFallbackAvailable",
+  "result": "Passed",
+  "passedTests": 1,
+  "failedTests": 0,
+  "device": "iPhone 17 Pro Simulator",
+  "iOS": "26.5",
+  "xcresult": "/tmp/CarPalM11CleanRollbackFinal.xcresult",
+  "candidateSelector": "-useNX300DetailedExterior",
+  "defaultAsset": "generic-compact-suv.glb",
+  "productReview": "REVISE; not accepted as a recognizable NX 300 silhouette."
+}

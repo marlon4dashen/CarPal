@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarPal · NX 300 外观对比</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101416;color:#f1f4f3;font:16px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}main{margin:auto;max-width:1000px;padding:5vh 4vw}header{display:flex;justify-content:space-between;color:#93d9c5;font-size:13px;letter-spacing:.1em}h1{font-size:clamp(26px,5vw,42px);margin:.45em 0}nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}button{font:inherit;font-size:14px;color:#dce6e4;background:#20292c;border:1px solid #364245;padding:7px 14px;border-radius:22px;cursor:pointer}button[aria-pressed=true]{background:#b6f3de;color:#102923}figure{position:relative;margin:0;overflow:hidden;border-radius:15px;--cut:45%;background:#090b0c;aspect-ratio:900/522}img{width:100%;position:absolute;inset:0;pointer-events:none}#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}figure span{position:absolute;top:12px;background:#101416da;padding:3px 11px;border-radius:9px;font-size:13px}#line{position:absolute;height:100%;width:2px;left:var(--cut);background:#bcf8e8;transform:translateX(-50%)}#line:after{content:'‹  ›';white-space:pre;position:absolute;top:50%;background:#bcf8e8;color:#08241e;border-radius:50%;width:34px;line-height:34px;text-align:center;transform:translate(-48%,-50%)}input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y}figure:focus-within{outline:2px solid #93d9c5}p{color:#b8c8ca}small,a{color:#93d9c5}a{display:inline-block;margin-right:20px;padding:6px 0}
+</style>
+<main>
+<header><b>CarPal</b><span>NX 300　/　2020</span></header>
+<h1>外观细节对比</h1>
+<nav aria-label="选择视角"></nav>
+<figure>
+<img id="current" alt="新版模型"><img id="old" alt="上版模型">
+<span style="left:12px">上版</span><span style="right:12px">新版</span>
+<div id="line"></div><input type="range" min="0" max="100" value="45" aria-label="拖动比较上版和新版">
+</figure>
+<p id="note" aria-live="polite"></p>
+<a href="../owner-angle.png">新照片对应视角 ↗</a><a id="full">查看新版原图 ↗</a>
+<footer><small>拖动分隔线或使用左右方向键。两版均为 Blender 渲染。</small></footer>
+</main>
+<script>
+const pick=s=>document.querySelector(s)
+const views=[
+['side','侧面','对照前后车门缝与窗柱的位置、油箱盖与尾灯的间距，以及车头从引擎盖到保险杠的弧度。'],
+['rear','后侧','观察后轮拱上方的车身曲面和尾灯转角。'],
+['tail','正后','对比尾门凹槽、灯组和保险杠的层次。'],
+['wheel','轮毂','观察轮辐、螺帽孔和轮胎边缘。'],
+['front','前侧','查看前翼子板与车灯的过渡。'],
+['face','正前','对比格栅轮廓和挡风玻璃下方的雨刷。']]
+for(const [key,label,note] of views){
+ const button=document.createElement('button')
+ button.textContent=label
+ button.onclick=()=>{
+  for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button))
+  pick('#old').src='previous/'+key+'.png'
+  pick('#full').href=pick('#current').src='../'+key+'.png'
+  pick('#note').textContent=note
+ }
+ pick('nav').append(button)
+}
+pick('input').oninput=e=>pick('figure').style.setProperty('--cut',e.target.value+'%')
+pick('button').click()
+</script>
+</html>

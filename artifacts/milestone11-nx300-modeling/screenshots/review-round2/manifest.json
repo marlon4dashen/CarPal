@@ -1,0 +1,44 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "9F7D322A-168C-4217-B625-1B8493F63FC7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-04-candidate-reset_0_2BB6C7FF-4225-4B21-86D2-28F7464CC2BF.png",
+        "timestamp" : 1796762868.345
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "9678BCCE-4716-4312-8227-C6D86459DCC7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-03-candidate-second-rotated-view_0_33C9B00D-5F06-4803-A7C6-E7CC377702F3.png",
+        "timestamp" : 1796762867.822
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "9B1080C1-3ABC-4368-A663-508EA5FD7C5E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-02-candidate-rotated-view_0_0E7954ED-1F3F-4891-AECE-6585DD95CBE4.png",
+        "timestamp" : 1796762866.589
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "499CF248-63AE-402F-8906-427878F56E59.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-01-candidate-default-three-quarter_0_DD924CFB-D9DE-4508-9EBA-5181903F0F56.png",
+        "timestamp" : 1796762865.36
+      }
+    ],
+    "testIdentifier" : "NX300Vehicle3DJourneyTests/testNX300BlockoutLoadsAndRotatesWithGenericFallbackAvailable()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/NX300Vehicle3DJourneyTests/testNX300BlockoutLoadsAndRotatesWithGenericFallbackAvailable"
+  }
+]

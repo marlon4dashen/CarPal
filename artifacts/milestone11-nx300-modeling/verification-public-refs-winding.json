@@ -1,0 +1,11 @@
+{
+  "test": "NX300Vehicle3DJourneyTests/testNX300BlockoutLoadsAndRotatesWithGenericFallbackAvailable",
+  "result": "Passed",
+  "passedTests": 1,
+  "failedTests": 0,
+  "device": "iPhone 17 Pro Simulator",
+  "iOS": "26.5",
+  "candidateSHA256": "73669adfe130f1f08aac298a7392aca0749c482368a314b44937f72e19472ea3",
+  "screenshots": "screenshots/public-refs-winding/",
+  "productReview": "Revise: generic wedge silhouette, visible glazing gaps, slab-like cabin transition, and generic rear; no high-detail work approved."
+}

@@ -1,0 +1,35 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "C25C2008-6D12-49DE-B99C-7D4603BB7D95.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "05-mesh-pins-after-3d-rotation_0_B6557134-27B5-4E9C-A588-7A33DA4B1731.png",
+        "timestamp" : 1796755329.168
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "55554971-F51B-4B71-8555-9C8EE3C7C496.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "04-before-3d-rotation_0_A9791687-C808-4CB0-BD30-2E95C9F5A87A.png",
+        "timestamp" : 1796755327.905
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "5486EB51-6240-4C86-9B87-760365ADD892.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-3d-model-hotspot-and-system-details_0_B3ECF784-1E08-4824-A17C-B6135C992AF5.png",
+        "timestamp" : 1796755324.964
+      }
+    ],
+    "testIdentifier" : "NX300Vehicle3DJourneyTests/testOnModelHotspotsOpenMatchingSystemDetails()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/NX300Vehicle3DJourneyTests/testOnModelHotspotsOpenMatchingSystemDetails"
+  }
+]

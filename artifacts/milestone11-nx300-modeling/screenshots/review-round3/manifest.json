@@ -1,0 +1,53 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "E9C11267-6DD6-4677-BCCD-C307872B6132.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-05-candidate-reset_0_EDF51B69-11CB-4515-BF23-3E55F894727C.png",
+        "timestamp" : 1796763170.662
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "9B451F44-CC7F-435B-8C8C-F586BE1A3E35.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-04-candidate-rear-view_0_4F53E237-6B4D-4C9F-B560-656B1DD37F39.png",
+        "timestamp" : 1796763170.148
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "4D6A8634-7EE9-460F-852E-05350118F4D2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-03-candidate-rear-three-quarter_0_F1F6948A-117D-4DD0-A718-FEF284DB500E.png",
+        "timestamp" : 1796763169.23
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "306D98F5-8C92-4AAF-86D7-BA4F7798CFE8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-02-candidate-side-view_0_B9DDFA3E-E69E-4297-AE26-120D06E705A8.png",
+        "timestamp" : 1796763168.099
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5B5C4A54-FA9A-4311-9EE3-5D62F5BF4440",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "E9EAFCFA-D8F7-45C0-9EC9-0C7FFE516BCD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "m11-01-candidate-default-three-quarter_0_0EC51A70-40A9-413C-9716-289EAA3091C4.png",
+        "timestamp" : 1796763166.962
+      }
+    ],
+    "testIdentifier" : "NX300Vehicle3DJourneyTests/testNX300BlockoutLoadsAndRotatesWithGenericFallbackAvailable()",
+    "testIdentifierURL" : "test://com.apple.xcode/CarPal/CarPalUITests/NX300Vehicle3DJourneyTests/testNX300BlockoutLoadsAndRotatesWithGenericFallbackAvailable"
+  }
+]
