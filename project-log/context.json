@@ -1,65 +1,26 @@
 {
   "project_id": "carpal",
   "project_name": "CarPal",
-  "milestone_id": "milestone-8",
-  "state": "hardware_validation_pending",
+  "milestone_id": "M2.6",
+  "state": "design_review",
   "source_versions": {
-    "design_document": "git:8f0d556840c2",
-    "implementation_document": "git:777f14dc02e5",
-    "test_plan": "git:777f14dc02e5#black-box-verification"
+    "design_document": "docs/design/M2.6/v2/README.md",
+    "implementation_document": "documents/Impl/M2.md",
+    "test_plan": "documents/Impl/M2.md"
   },
   "open_decisions": [
-    {
-      "title": "Health Scan pilot criteria",
-      "detail": "Validate signal and context coverage, diagnostic thresholds, and maximum session duration on the target vehicle."
-    }
+    "Owner review of weekly letter v2"
   ],
   "risks": [
-    {
-      "title": "Real hardware repeatability",
-      "status": "open",
-      "detail": "Repeat Milestone 7 tools on the Veepeak OBDCheck BLE and 2020 Lexus NX 300, including switching and cancellation."
-    },
-    {
-      "title": "Diagnostic coverage and evidence authority",
-      "status": "open",
-      "detail": "Validate PID coverage, sustained polling, and profile-scoped Mode 06 interpretation before drawing pilot conclusions."
-    },
-    {
-      "title": "Optional live VIN lookup",
-      "status": "open",
-      "detail": "Tests cover opt-in, successful normalization, and fallback with stub responses. No live VIN lookup was run."
-    }
+    "Pre-departure fuel needs new evidence. Notifications simulated."
   ],
   "evidence_refs": [
-    "artifacts/milestone6/README.md",
-    "artifacts/milestone7/README.md",
-    "artifacts/milestone7/01-freeze-frame.png",
-    "artifacts/milestone7/02-live-data.png",
-    "artifacts/milestone7/03-mode-06.png",
-    "artifacts/milestone7/verification-2026-12-06/test-summary.json",
-    "artifacts/milestone7/verification-2026-12-06/01-freeze-frame.png",
-    "artifacts/milestone7/verification-2026-12-06/02-live-data.png",
-    "artifacts/milestone7/verification-2026-12-06/03-mode-06.png",
-    "documents/PROJECT_BRIEF.md",
-    "documents/Impl/Implementation.md",
-    "artifacts/milestone7/on-device-verification/test-summary.json",
-    "CarPalTests/Backend/LocalVehicleIdentificationTests.swift",
-    "CarPalTests/Scan/OBDArchitectureTests.swift",
-    "documents/Impl/Milestone8_Quick_Assessment.md",
-    "artifacts/milestone8/diagnostic-test-summary.json",
-    "artifacts/milestone8/README.md",
-    "artifacts/milestone8/ui-test-summary.json",
-    "artifacts/milestone8/01-quick-scan-progress.png",
-    "artifacts/milestone8/02-quick-assessment-clean.png",
-    "artifacts/milestone8/03-quick-assessment-fault.png",
-    "artifacts/milestone8/04-quick-assessment-history.png",
-    "artifacts/milestone8/05-quick-assessment-limited.png",
-    "artifacts/milestone8/06-quick-assessment-motion-block.png",
-    "artifacts/milestone8/07-quick-assessment-cancel-confirmation.png"
+    "docs/design/M2.6/v2/README.md",
+    "docs/design/M2.6/v2/index.html",
+    "docs/design/M2.6/v2/QA.md"
   ],
   "metadata": {
-    "reviewed_head": "b3ac8d6",
+    "reviewed_head": "9900626",
     "next_planned_milestone": "milestone-9",
     "documents": {
       "design_document": "documents/PROJECT_BRIEF.md",
@@ -72,18 +33,34 @@
     },
     "version_basis": "Git blob hashes identify the reviewed content of the unversioned Markdown documents.",
     "baseline": "Registration and diagnostics work offline. Quick Scan composes shared Swift OBD readers, verifies stationarity, and saves versioned evidence-linked assessments. Health Scan remains planned.",
-    "scope": "One saved vehicle and one supported Veepeak OBDCheck BLE. The versioned profile registry enables Health Scan eligibility for the 2020 Lexus NX 300 pilot."
+    "scope": "One saved vehicle and one supported Veepeak OBDCheck BLE. The versioned profile registry enables Health Scan eligibility for the 2020 Lexus NX 300 pilot.",
+    "carplay_proposal": {
+      "state": "draft_for_product_review",
+      "documents": [
+        "documents/DD/CarPlay_Proposal.md",
+        "documents/Impl/CarPlay_Design_Notes.md"
+      ],
+      "preview": "artifacts/carplay-design/preview.html",
+      "image": "artifacts/carplay-design/carplay-concept.png",
+      "implementation": "not started",
+      "eligibility": "Apple driving-task entitlement unconfirmed"
+    }
   },
   "project": {
     "id": "carpal",
     "name": "CarPal"
   },
   "milestone": {
-    "id": "milestone-8",
-    "status": "Simulator accepted",
-    "tests": "101 regression / 1 UI"
+    "id": "milestone-11-nx300-exact-model-authoring-spike",
+    "status": "Local visual handoff ready. PM and UX approved the revised renders. App and source GLBs match ce85d211. Runtime verification remains open.",
+    "tests": "Blender renders for Astra. Previous simulator results cover the older model."
   },
   "gates": [
+    {
+      "name": "Milestone 11 product/design",
+      "status": "round2_handoff",
+      "detail": "Local visual handoff ready. PM and UX approved the revised renders. App and source GLBs match ce85d211. Runtime verification remains open."
+    },
     {
       "name": "Milestone 6",
       "status": "Merged",
@@ -123,6 +100,21 @@
       "name": "Milestone 8 hardware",
       "status": "Pending",
       "detail": "Repeat the stationary Quick Scan on the physical Veepeak OBDCheck BLE and Lexus NX 300."
+    },
+    {
+      "name": "Milestone 10 product/design",
+      "status": "PM accepted",
+      "detail": "Free CC0 generic compact SUV is approved as an illustrative local prototype; profile remains the 2020 Lexus NX 300."
+    },
+    {
+      "name": "Milestone 10 implementation",
+      "status": "Implemented",
+      "detail": "Bundled GLB renders locally with rotation/reset controls, SceneKit marker hit-testing, and labeled region-card alternatives."
+    },
+    {
+      "name": "Milestone 10 simulator",
+      "status": "Demo ready; verification incomplete",
+      "detail": "Two focused UI journeys passed on iPhone 17 Pro Simulator. Model load, Engine marker tap, region cards, and unavailable TPMS messaging were verified. Direct taps for all markers and rotation tracking remain open."
     }
   ],
   "decisions": [
@@ -171,119 +163,435 @@
     {
       "name": "artifacts/milestone8/README.md",
       "result": "Fresh offline registration, clean and fault results, persistence on relaunch, incomplete evidence, motion block and cancellation verified. Seven screenshots inspected."
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/verification-detailed-exterior.json",
+      "result": "Final candidate technical verification evidence."
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/screenshots/detailed-exterior/front-left-three-quarter.png",
+      "result": "Final candidate technical verification evidence."
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/screenshots/detailed-exterior/side-view.png",
+      "result": "Final candidate technical verification evidence."
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/screenshots/detailed-exterior/rear-three-quarter.png",
+      "result": "Final candidate technical verification evidence."
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/README.md",
+      "result": "Astra visual study"
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/front.png",
+      "result": "Astra visual study"
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/side.png",
+      "result": "Astra visual study"
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/rear.png",
+      "result": "Astra visual study"
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/face.png",
+      "result": "Astra visual study"
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/tail.png",
+      "result": "Astra visual study"
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/owner-angle.png",
+      "result": "Astra visual study"
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/wheel.png",
+      "result": "Astra visual study"
+    },
+    {
+      "name": "artifacts/milestone11-nx300-modeling/astra/comparison/index.html",
+      "result": "Astra visual study"
     }
   ],
   "recent_events": [
     {
-      "actor": "Codex",
-      "event_id": "evt-20261206221403125532",
-      "event_type": "delivery_ready",
+      "event_id": "evt-20261220042533560332",
+      "event_type": "implementation",
       "evidence_refs": [
-        "artifacts/milestone7/on-device-verification/test-summary.json"
+        "documents/DD/M2.md"
       ],
-      "milestone_id": "milestone-7",
+      "milestone_id": "M2",
       "project_id": "carpal",
       "requires_escalation": false,
-      "risk": "Physical hardware and optional live lookup checks remain open.",
-      "role": "Delivery Manager",
+      "risk": "Physical validation pending",
+      "role": "Architect",
       "source_versions": {
-        "design_document": "git:8f0d556840c2",
-        "implementation_document": "git:03e2c9135f09",
-        "test_plan": "git:03e2c9135f09#30-testing-strategy"
+        "design_document": "documents/DD/M2.md",
+        "implementation_document": "documents/Impl/M2.md",
+        "test_plan": "documents/Impl/M2.md"
       },
-      "summary": "Accepted the on-device migration for local handoff after inspecting simulator evidence and source documents.",
-      "task_id": "on-device-diagnostics-migration",
-      "timestamp": "2026-12-06T22:14:03.125428Z"
+      "summary": "Approved M2 v1 with UX. Historical medians and evidence limits. M1.2 field validation deferred.",
+      "task_id": "baseline",
+      "timestamp": "2026-12-20T04:25:33.559885Z"
     },
     {
-      "actor": "Codex",
-      "event_id": "evt-20261207001643687846",
-      "event_type": "design_approved",
+      "event_id": "evt-20261220042739193198",
+      "event_type": "verification",
       "evidence_refs": [
-        "documents/Impl/Milestone8_Quick_Assessment.md"
+        "documents/DD/M2.md"
       ],
-      "milestone_id": "milestone-8",
+      "milestone_id": "M2",
       "project_id": "carpal",
       "requires_escalation": false,
-      "role": "Program Director",
+      "risk": "Physical validation pending",
+      "role": "Builder",
       "source_versions": {
-        "design_document": "git:8f0d556840c2",
-        "implementation_document": "git:777f14dc02e5",
-        "test_plan": "git:777f14dc02e5#black-box-verification"
+        "design_document": "documents/DD/M2.md",
+        "implementation_document": "documents/Impl/M2.md",
+        "test_plan": "documents/Impl/M2.md"
       },
-      "summary": "PM and Architect approved the on-device Quick Assessment policy and black-box plan. Started implementation and independent UI test setup.",
-      "task_id": "quick-assessment",
-      "timestamp": "2026-12-07T00:16:43.687180Z"
+      "summary": "Engine, comparison disclosure and debug fixtures implemented. Testing history isolation and readability.",
+      "task_id": "baseline",
+      "timestamp": "2026-12-20T04:27:39.192552Z"
     },
     {
-      "actor": "Codex",
-      "event_id": "evt-20261207002151933905",
-      "event_type": "regression_verified",
+      "event_id": "evt-20261220043414458137",
+      "event_type": "visual_recheck",
       "evidence_refs": [
-        "artifacts/milestone8/diagnostic-test-summary.json"
+        "documents/DD/M2.md"
       ],
-      "milestone_id": "milestone-8",
+      "milestone_id": "M2",
       "project_id": "carpal",
       "requires_escalation": false,
-      "role": "Program Director",
+      "risk": "Physical validation pending",
+      "role": "UX",
       "source_versions": {
-        "design_document": "git:8f0d556840c2",
-        "implementation_document": "git:777f14dc02e5",
-        "test_plan": "git:777f14dc02e5#black-box-verification"
+        "design_document": "documents/DD/M2.md",
+        "implementation_document": "documents/Impl/M2.md",
+        "test_plan": "documents/Impl/M2.md"
       },
-      "summary": "Integrated the Quick Assessment and verified 100 simulator regression cases. Independent UI QA is in progress.",
-      "task_id": "quick-assessment",
-      "timestamp": "2026-12-07T00:21:51.933621Z"
+      "summary": "Fixed stale trip role and clarified typical versus high readings. Unit tests passed 122. Reviewing refreshed simulator evidence.",
+      "task_id": "baseline",
+      "timestamp": "2026-12-20T04:34:14.457332Z"
     },
     {
-      "actor": "Codex",
-      "event_id": "evt-20261207002723533933",
-      "event_type": "rework_verified",
+      "event_id": "evt-20261220043724695343",
+      "event_type": "release_ready",
       "evidence_refs": [
-        "artifacts/milestone8/diagnostic-test-summary.json"
+        "documents/DD/M2.md"
       ],
-      "milestone_id": "milestone-8",
+      "milestone_id": "M2",
       "project_id": "carpal",
       "requires_escalation": false,
-      "role": "Program Director",
+      "risk": "Physical validation pending",
+      "role": "Delivery",
       "source_versions": {
-        "design_document": "git:8f0d556840c2",
-        "implementation_document": "git:777f14dc02e5",
-        "test_plan": "git:777f14dc02e5#black-box-verification"
+        "design_document": "documents/DD/M2.md",
+        "implementation_document": "documents/Impl/M2.md",
+        "test_plan": "documents/Impl/M2.md"
       },
-      "summary": "Addressed weak-code coverage, standalone unreadable DTC reporting and the UI cancellation/save race. Independent rework review passed and product acceptance awaits fresh UI evidence.",
-      "task_id": "quick-assessment",
-      "timestamp": "2026-12-07T00:27:23.532453Z"
+      "summary": "PM, UX and independent QA accepted. 122 unit tests and three simulator runs passed. See docs/screenshots/baseline-open.png.",
+      "task_id": "baseline",
+      "timestamp": "2026-12-20T04:37:24.694748Z"
     },
     {
-      "actor": "Codex",
-      "event_id": "evt-20261207003105999723",
-      "event_type": "simulator_accepted",
+      "event_id": "evt-20261220043801790299",
+      "event_type": "m2_v1_pushed",
       "evidence_refs": [
-        "artifacts/milestone8/README.md",
-        "artifacts/milestone8/diagnostic-test-summary.json",
-        "artifacts/milestone8/ui-test-summary.json",
-        "artifacts/milestone8/01-quick-scan-progress.png",
-        "artifacts/milestone8/02-quick-assessment-clean.png",
-        "artifacts/milestone8/03-quick-assessment-fault.png",
-        "artifacts/milestone8/04-quick-assessment-history.png",
-        "artifacts/milestone8/05-quick-assessment-limited.png",
-        "artifacts/milestone8/06-quick-assessment-motion-block.png",
-        "artifacts/milestone8/07-quick-assessment-cancel-confirmation.png"
+        "documents/DD/M2.md"
       ],
-      "milestone_id": "milestone-8",
+      "milestone_id": "M2",
       "project_id": "carpal",
       "requires_escalation": false,
-      "risk": "Physical adapter and pilot vehicle validation remains open.",
-      "role": "Program Director",
+      "risk": "Physical validation pending",
+      "role": "Release",
       "source_versions": {
-        "design_document": "git:8f0d556840c2",
-        "implementation_document": "git:777f14dc02e5",
-        "test_plan": "git:777f14dc02e5#black-box-verification"
+        "design_document": "documents/DD/M2.md",
+        "implementation_document": "documents/Impl/M2.md",
+        "test_plan": "documents/Impl/M2.md"
       },
-      "summary": "PM accepted Quick Assessment and Delivery accepted local handoff. 101 regression cases and the fresh-install UI journey passed. Verified the screenshot and cancellation/history evidence.",
-      "task_id": "quick-assessment",
-      "timestamp": "2026-12-07T00:31:05.999167Z"
+      "summary": "Verified master df7af59. Local historical comparison v1 released to repository. Physical validation deferred.",
+      "task_id": "baseline",
+      "timestamp": "2026-12-20T04:38:01.790150Z"
     }
-  ]
+  ],
+  "previous_milestone": {
+    "milestone_id": "milestone-13-interactive-garage",
+    "state": "simulator_demo_verified",
+    "source_versions": {
+      "design_document": "documents/DD/M13.md",
+      "ux_spec": "documents/DD/M13_UX.md",
+      "implementation_document": "documents/Impl/M13_Garage.md",
+      "test_plan": "documents/Impl/M13_Garage.md"
+    },
+    "risks": [
+      {
+        "title": "Real hardware repeatability",
+        "status": "open",
+        "detail": "Repeat Milestone 7 tools on the Veepeak OBDCheck BLE and 2020 Lexus NX 300, including switching and cancellation."
+      },
+      {
+        "title": "Diagnostic coverage and evidence authority",
+        "status": "open",
+        "detail": "Validate PID coverage, sustained polling, and profile-scoped Mode 06 interpretation before drawing pilot conclusions."
+      },
+      {
+        "title": "Optional live VIN lookup",
+        "status": "open",
+        "detail": "Tests cover opt-in, successful normalization, and fallback with stub responses. No live VIN lookup was run."
+      },
+      {
+        "title": "3D interaction coverage",
+        "status": "open",
+        "detail": "Verify rotation tracking and direct taps on all four markers before milestone completion."
+      },
+      {
+        "title": "Physical vehicle data coverage",
+        "status": "open",
+        "detail": "TPMS remains unavailable; this visual prototype does not prove 2020 NX 300 or Veepeak PID support."
+      },
+      {
+        "title": "NX 300 prototype scope",
+        "status": "open",
+        "detail": "The Astra review covers only local prototype visuals. Physical fidelity, app rendering and distribution remain separate."
+      }
+    ],
+    "open_decisions": [
+      {
+        "title": "Health Scan pilot criteria",
+        "detail": "Validate signal and context coverage, diagnostic thresholds, and maximum session duration on the target vehicle."
+      }
+    ],
+    "recent_events": [
+      {
+        "project_id": "carpal",
+        "milestone_id": "milestone-11-nx300-exact-model-authoring-spike",
+        "task_id": "nx300-owner-finish",
+        "event_id": "astra-2026-12-14T04:56:38.413605+00:00",
+        "actor": "Builder",
+        "role": "Builder",
+        "event_type": "round2_review",
+        "summary": "Round 2 ready for PM and UX. Updated nose, seams, fuel flap, hatch, wipers and wheels with eight rendered views and a comparison slider.",
+        "timestamp": "2026-12-14T04:56:38.413605+00:00",
+        "requires_escalation": false,
+        "source_versions": {
+          "design_document": "d47dd6c",
+          "implementation_document": "f259c79",
+          "test_plan": "9c969f1",
+          "model_sha256": "a088677283a2fd4c129d703c8bc96ca32de1e53a490b8906561104cd9e264479"
+        },
+        "evidence_refs": [
+          "artifacts/milestone11-nx300-modeling/astra/README.md",
+          "artifacts/milestone11-nx300-modeling/astra/front.png",
+          "artifacts/milestone11-nx300-modeling/astra/side.png",
+          "artifacts/milestone11-nx300-modeling/astra/rear.png",
+          "artifacts/milestone11-nx300-modeling/astra/face.png",
+          "artifacts/milestone11-nx300-modeling/astra/tail.png",
+          "artifacts/milestone11-nx300-modeling/astra/owner-angle.png",
+          "artifacts/milestone11-nx300-modeling/astra/wheel.png",
+          "artifacts/milestone11-nx300-modeling/astra/comparison/index.html",
+          "CarPal/Features/VehicleHome/InteractiveVehicle3DView.swift"
+        ],
+        "risk": "Local visual review only. Device rendering and service accuracy remain unverified."
+      },
+      {
+        "project_id": "carpal",
+        "milestone_id": "milestone-11-nx300-exact-model-authoring-spike",
+        "task_id": "nx300-owner-finish",
+        "event_id": "astra-2026-12-14T04:57:06.967678+00:00",
+        "actor": "Program Director",
+        "role": "Program Director",
+        "event_type": "round2_rework",
+        "summary": "PM approved. UX flagged a blunt nose and a projecting lamp edge. UX cited the older GLB by mistake. Visual findings on the new side render warrant refinement and fresh review.",
+        "timestamp": "2026-12-14T04:57:06.967678+00:00",
+        "requires_escalation": false,
+        "source_versions": {
+          "design_document": "d47dd6c",
+          "implementation_document": "f259c79",
+          "test_plan": "9c969f1",
+          "model_sha256": "a088677283a2fd4c129d703c8bc96ca32de1e53a490b8906561104cd9e264479"
+        },
+        "evidence_refs": [
+          "artifacts/milestone11-nx300-modeling/astra/README.md",
+          "artifacts/milestone11-nx300-modeling/astra/front.png",
+          "artifacts/milestone11-nx300-modeling/astra/side.png",
+          "artifacts/milestone11-nx300-modeling/astra/rear.png",
+          "artifacts/milestone11-nx300-modeling/astra/face.png",
+          "artifacts/milestone11-nx300-modeling/astra/tail.png",
+          "artifacts/milestone11-nx300-modeling/astra/owner-angle.png",
+          "artifacts/milestone11-nx300-modeling/astra/wheel.png",
+          "artifacts/milestone11-nx300-modeling/astra/comparison/index.html",
+          "CarPal/Features/VehicleHome/InteractiveVehicle3DView.swift"
+        ],
+        "risk": "Local visual review only. Device rendering and service accuracy remain unverified."
+      },
+      {
+        "project_id": "carpal",
+        "milestone_id": "milestone-11-nx300-exact-model-authoring-spike",
+        "task_id": "nx300-owner-finish",
+        "event_id": "astra-2026-12-14T04:58:36.391580+00:00",
+        "actor": "Builder",
+        "role": "Builder",
+        "event_type": "round2_recheck",
+        "summary": "Reworked the nose profile, lamp returns and rear quarter. Frozen rendering set sent to independent PM and UX for review.",
+        "timestamp": "2026-12-14T04:58:36.391580+00:00",
+        "requires_escalation": false,
+        "source_versions": {
+          "design_document": "0b623c0",
+          "implementation_document": "f92eb08",
+          "test_plan": "fd44014",
+          "model_sha256": "ce85d211de236b0119369cae69e823b9fce1aa345b89cd9f7dbbf8f137980006"
+        },
+        "evidence_refs": [
+          "artifacts/milestone11-nx300-modeling/astra/README.md",
+          "artifacts/milestone11-nx300-modeling/astra/front.png",
+          "artifacts/milestone11-nx300-modeling/astra/side.png",
+          "artifacts/milestone11-nx300-modeling/astra/rear.png",
+          "artifacts/milestone11-nx300-modeling/astra/face.png",
+          "artifacts/milestone11-nx300-modeling/astra/tail.png",
+          "artifacts/milestone11-nx300-modeling/astra/owner-angle.png",
+          "artifacts/milestone11-nx300-modeling/astra/wheel.png",
+          "artifacts/milestone11-nx300-modeling/astra/comparison/index.html",
+          "CarPal/Features/VehicleHome/InteractiveVehicle3DView.swift"
+        ],
+        "risk": "Local visual review only. Device rendering and service accuracy remain unverified."
+      },
+      {
+        "project_id": "carpal",
+        "milestone_id": "milestone-11-nx300-exact-model-authoring-spike",
+        "task_id": "nx300-owner-finish",
+        "event_id": "astra-2026-12-14T04:59:05.701790+00:00",
+        "actor": "PM and UX",
+        "role": "PM and UX",
+        "event_type": "round2_visual_approved",
+        "summary": "Round 2 rework approved for local phone-scale visuals. App copy matches the reviewed export. Simulator verification remains open.",
+        "timestamp": "2026-12-14T04:59:05.701790+00:00",
+        "requires_escalation": false,
+        "source_versions": {
+          "design_document": "0b623c0",
+          "implementation_document": "f92eb08",
+          "test_plan": "fd44014",
+          "model_sha256": "ce85d211de236b0119369cae69e823b9fce1aa345b89cd9f7dbbf8f137980006"
+        },
+        "evidence_refs": [
+          "artifacts/milestone11-nx300-modeling/astra/README.md",
+          "artifacts/milestone11-nx300-modeling/astra/front.png",
+          "artifacts/milestone11-nx300-modeling/astra/side.png",
+          "artifacts/milestone11-nx300-modeling/astra/rear.png",
+          "artifacts/milestone11-nx300-modeling/astra/face.png",
+          "artifacts/milestone11-nx300-modeling/astra/tail.png",
+          "artifacts/milestone11-nx300-modeling/astra/owner-angle.png",
+          "artifacts/milestone11-nx300-modeling/astra/wheel.png",
+          "artifacts/milestone11-nx300-modeling/astra/comparison/index.html",
+          "CarPal/Features/VehicleHome/InteractiveVehicle3DView.swift"
+        ],
+        "risk": "Local visual review only. Device rendering and service accuracy remain unverified."
+      },
+      {
+        "project_id": "carpal",
+        "milestone_id": "milestone-11-nx300-exact-model-authoring-spike",
+        "task_id": "nx300-owner-finish",
+        "event_id": "astra-2026-12-14T04:59:37.912720+00:00",
+        "actor": "Delivery Manager",
+        "role": "Delivery Manager",
+        "event_type": "round2_handoff",
+        "summary": "Local visual handoff ready. PM and UX approved the revised renders. App and source GLBs match ce85d211. Runtime verification remains open.",
+        "timestamp": "2026-12-14T04:59:37.912720+00:00",
+        "requires_escalation": false,
+        "source_versions": {
+          "design_document": "0b623c0",
+          "implementation_document": "f92eb08",
+          "test_plan": "fd44014",
+          "model_sha256": "ce85d211de236b0119369cae69e823b9fce1aa345b89cd9f7dbbf8f137980006"
+        },
+        "evidence_refs": [
+          "artifacts/milestone11-nx300-modeling/astra/README.md",
+          "artifacts/milestone11-nx300-modeling/astra/front.png",
+          "artifacts/milestone11-nx300-modeling/astra/side.png",
+          "artifacts/milestone11-nx300-modeling/astra/rear.png",
+          "artifacts/milestone11-nx300-modeling/astra/face.png",
+          "artifacts/milestone11-nx300-modeling/astra/tail.png",
+          "artifacts/milestone11-nx300-modeling/astra/owner-angle.png",
+          "artifacts/milestone11-nx300-modeling/astra/wheel.png",
+          "artifacts/milestone11-nx300-modeling/astra/comparison/index.html",
+          "CarPal/Features/VehicleHome/InteractiveVehicle3DView.swift"
+        ],
+        "risk": "Local visual review only. Device rendering and service accuracy remain unverified."
+      }
+    ],
+    "evidence_refs": [
+      "artifacts/milestone6/README.md",
+      "artifacts/milestone7/README.md",
+      "artifacts/milestone7/01-freeze-frame.png",
+      "artifacts/milestone7/02-live-data.png",
+      "artifacts/milestone7/03-mode-06.png",
+      "artifacts/milestone7/verification-2026-12-06/test-summary.json",
+      "artifacts/milestone7/verification-2026-12-06/01-freeze-frame.png",
+      "artifacts/milestone7/verification-2026-12-06/02-live-data.png",
+      "artifacts/milestone7/verification-2026-12-06/03-mode-06.png",
+      "documents/PROJECT_BRIEF.md",
+      "documents/Impl/Implementation.md",
+      "artifacts/milestone7/on-device-verification/test-summary.json",
+      "CarPalTests/Backend/LocalVehicleIdentificationTests.swift",
+      "CarPalTests/Scan/OBDArchitectureTests.swift",
+      "documents/Impl/Milestone8_Quick_Assessment.md",
+      "artifacts/milestone8/diagnostic-test-summary.json",
+      "artifacts/milestone8/README.md",
+      "artifacts/milestone8/ui-test-summary.json",
+      "artifacts/milestone8/01-quick-scan-progress.png",
+      "artifacts/milestone8/02-quick-assessment-clean.png",
+      "artifacts/milestone8/03-quick-assessment-fault.png",
+      "artifacts/milestone8/04-quick-assessment-history.png",
+      "artifacts/milestone8/05-quick-assessment-limited.png",
+      "artifacts/milestone8/06-quick-assessment-motion-block.png",
+      "artifacts/milestone8/07-quick-assessment-cancel-confirmation.png",
+      "documents/DD/CarPlay_Proposal.md",
+      "documents/Impl/CarPlay_Design_Notes.md",
+      "artifacts/carplay-design/preview.html",
+      "artifacts/carplay-design/carplay-concept.png",
+      "documents/DD/Milestone10_NX300_Visual_Vehicle_Prototype.md",
+      "documents/Impl/Milestone_NX300_3D_Prototype.md",
+      "documents/DD/NX300_3D_UX_Spec.md",
+      "artifacts/milestone10-nx300-visual/ASSET_LICENSE.md",
+      "artifacts/milestone10-nx300-visual/04-free-cc0-3d-interactive.png",
+      "/tmp/CarPalM10FinalVerified.xcresult",
+      "artifacts/milestone11-nx300-modeling/README.md",
+      "artifacts/milestone11-nx300-modeling/verification-public-refs-winding.json",
+      "artifacts/milestone11-nx300-modeling/screenshots/public-refs-winding/README.md",
+      "documents/DD/Milestone11_NX300_Model_Blockout.md",
+      "documents/Impl/Milestone11_NX300_Modeling_Implementation.md",
+      "documents/Impl/Milestone11_NX300_Modeling_Test_Plan.md",
+      "artifacts/milestone11-nx300-modeling/verification-detailed-exterior.json",
+      "artifacts/milestone11-nx300-modeling/screenshots/detailed-exterior/front-left-three-quarter.png",
+      "artifacts/milestone11-nx300-modeling/screenshots/detailed-exterior/front-facing-three-quarter.png",
+      "artifacts/milestone11-nx300-modeling/screenshots/detailed-exterior/side-view.png",
+      "artifacts/milestone11-nx300-modeling/screenshots/detailed-exterior/rear-facing-three-quarter.png",
+      "artifacts/milestone11-nx300-modeling/screenshots/detailed-exterior/rear-three-quarter.png",
+      "artifacts/milestone11-nx300-modeling/astra/README.md",
+      "artifacts/milestone11-nx300-modeling/astra/front.png",
+      "artifacts/milestone11-nx300-modeling/astra/side.png",
+      "artifacts/milestone11-nx300-modeling/astra/rear.png",
+      "artifacts/milestone11-nx300-modeling/astra/face.png",
+      "artifacts/milestone11-nx300-modeling/astra/tail.png",
+      "CarPal/Features/VehicleHome/InteractiveVehicle3DView.swift",
+      "artifacts/milestone11-nx300-modeling/astra/owner-angle.png",
+      "artifacts/milestone11-nx300-modeling/astra/wheel.png",
+      "artifacts/milestone11-nx300-modeling/astra/comparison/index.html",
+      "artifacts/m12/unit.json",
+      "artifacts/m12/",
+      "artifacts/m12/index.html",
+      "artifacts/m12/README.md",
+      "artifacts/m12/quick-assessment.json",
+      "artifacts/m12/garage-ui.json",
+      "artifacts/m12/03-engine-warning.png",
+      "artifacts/m12/04-engine-detail.png",
+      "artifacts/m12/05-tools-ready.png",
+      "artifacts/m13/"
+    ]
+  },
+  "m12_status": "field_validation_pending"
 }
