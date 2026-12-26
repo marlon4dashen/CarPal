@@ -55,7 +55,7 @@ struct GarageStatusView: View {
                     Text("Simulated readings").font(.caption)
                 }
                 Spacer()
-                CarPalInfo(title: "About car readings", message: "Tank level and mileage come from your car when it shares them. Dates show when each reading was received. The values may have changed since then. Manual mileage is the value you entered in your vehicle profile.")
+                CarPalInfo(title: "About car readings", message: "Tank level and mileage come from your car when it shares them. Dates show when each reading was received. The values may have changed since then. The tank reading can rise after a drive, even without refueling. Manual mileage is the value you entered in your vehicle profile.")
             }
             .foregroundStyle(CarPalColor.secondaryInk)
         }
@@ -68,7 +68,7 @@ struct GarageStatusView: View {
             Label("Tank level", systemImage: "fuelpump")
                 .font(.subheadline).foregroundStyle(CarPalColor.secondaryInk)
             if let (sample, source) = tank {
-                Text(sample.value / 100, format: .percent.precision(.fractionLength(0)))
+                Text("About \(sample.value / 100, format: .percent.precision(.fractionLength(0)))")
                     .font(.title2.weight(.semibold))
                 ProgressView(value: sample.value, total: 100)
                     .tint(CarPalColor.accent).accessibilityHidden(true)

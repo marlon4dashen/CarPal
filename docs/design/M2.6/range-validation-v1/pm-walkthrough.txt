@@ -1,0 +1,156 @@
+start Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 ✓ Adapter connected  See which readings your car can share, including fuel use. This check won’t change any settings.  Check instrument cluster ⓘ  This extra check may find fuel volume. It can’t show your dashboard range.  Stay parked with the car on. Keep CarPal open until the scan finishes. Start scan
+info Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 ✓ Adapter connected  See which readings your car can share, including fuel use. This check won’t change any settings.  Check instrument cluster ⓘ  This extra check may find fuel volume. It can’t show your dashboard range.  Stay parked with the car on. Keep CarPal open until the scan finishes. Start scan Compare with your dashboard  While parked, note the remaining kilometres on your dashboard and the time. Export the scan and keep your note with it.  Compare scans taken at different fuel levels. A fuel reading alone can’t tell us how far you can drive.  Done
+[ 'info', 44 ]
+standard Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+expanded Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% 2 readings listed 2 replies from 2 checks Hide readings Air flow · 4.8 g/s Tank level · 50% Export scan Includes time, sensor codes and replies. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+{
+  "simulated": true,
+  "time": "2026-06-01T09:41:00Z",
+  "checks": [
+    {
+      "request": "012F",
+      "response": "412F80"
+    },
+    {
+      "request": "0110",
+      "response": "411001E0"
+    }
+  ]
+}
+standard retry Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Checking readings Stop
+Reply Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  The cluster replied. The reading may show fuel volume, but we can’t confirm it.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+info Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  The cluster replied. The reading may show fuel volume, but we can’t confirm it.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again Compare with your dashboard  While parked, note the remaining kilometres on your dashboard and the time. Export the scan and keep your note with it.  Compare scans taken at different fuel levels. A fuel reading alone can’t tell us how far you can drive.  Done
+[ 'info', 44 ]
+[
+  [ 'reset', null, 'Reset' ],
+  [ 'back', 'Back', '‹' ],
+  [ '', 'How to compare dashboard range', 'ⓘ' ],
+  [ '', null, 'All readings' ],
+  [ '', null, 'Export scan' ],
+  [ '', null, 'Scan again' ],
+  [ '', null, 'Done' ],
+  [ '', null, 'Cancel' ]
+]
+export Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  The cluster replied. The reading may show fuel volume, but we can’t confirm it.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again Files · Prototype  CarPal-capabilities.json  Cancel Save file
+return Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  The cluster replied. The reading may show fuel volume, but we can’t confirm it.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+{
+  "simulated": true,
+  "time": "2026-06-01T09:41:00Z",
+  "checks": [
+    {
+      "request": "012F",
+      "response": "412F80"
+    },
+    {
+      "request": "0110",
+      "response": "411001E0"
+    }
+  ],
+  "cluster": {
+    "time": "2026-06-01T09:41:02Z",
+    "request": "7C0 21 29",
+    "response": "7C8 03 61 29 38",
+    "outcome": "Reply"
+  }
+}
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Checking readings Stop
+No data Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  The cluster returned no data.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+{
+  "simulated": true,
+  "time": "2026-06-01T09:41:00Z",
+  "checks": [
+    {
+      "request": "012F",
+      "response": "412F80"
+    },
+    {
+      "request": "0110",
+      "response": "411001E0"
+    }
+  ],
+  "cluster": {
+    "time": "2026-06-01T09:41:02Z",
+    "request": "7C0 21 29",
+    "response": null,
+    "outcome": "No data"
+  }
+}
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Checking readings Stop
+Unreadable Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  We couldn’t read the cluster reply.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+{
+  "simulated": true,
+  "time": "2026-06-01T09:41:00Z",
+  "checks": [
+    {
+      "request": "012F",
+      "response": "412F80"
+    },
+    {
+      "request": "0110",
+      "response": "411001E0"
+    }
+  ],
+  "cluster": {
+    "time": "2026-06-01T09:41:02Z",
+    "request": "7C0 21 29",
+    "response": "7C8 02 61 29",
+    "outcome": "Unreadable"
+  }
+}
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Checking readings Stop
+Declined Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  The cluster declined the check.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+{
+  "simulated": true,
+  "time": "2026-06-01T09:41:00Z",
+  "checks": [
+    {
+      "request": "012F",
+      "response": "412F80"
+    },
+    {
+      "request": "0110",
+      "response": "411001E0"
+    }
+  ],
+  "cluster": {
+    "time": "2026-06-01T09:41:02Z",
+    "request": "7C0 21 29",
+    "response": "7C8 03 7F 21 11",
+    "outcome": "Declined"
+  }
+}
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Checking readings Stop
+Timeout Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  The cluster didn’t reply in time.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+{
+  "simulated": true,
+  "time": "2026-06-01T09:41:00Z",
+  "checks": [
+    {
+      "request": "012F",
+      "response": "412F80"
+    },
+    {
+      "request": "0110",
+      "response": "411001E0"
+    }
+  ],
+  "cluster": {
+    "time": "2026-06-01T09:41:02Z",
+    "request": "7C0 21 29",
+    "response": null,
+    "outcome": "Timeout"
+  }
+}
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Checking readings Stop
+Disconnected Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Connection lost. Reconnect and try again.  Reconnect your adapter in Settings to start.  Scan again
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Honda Civic Checking readings Stop
+Other car Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Honda Civic Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Scan again
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Checking readings Stop
+Moving Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan stopped. Park before trying again. Check instrument cluster Scan again
+running Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Checking readings Stop
+Speed unknown Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 We couldn’t confirm the car was stopped. Check instrument cluster Scan again
+stop Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan stopped Check instrument cluster Scan again
+retry Mock · Sample data Reply No data Unreadable Declined Timeout Disconnected Moving Speed unknown Other car Reset ‹ Vehicle Capability Scan Simulation · 2020 Lexus NX 300 Scan complete 1 Jun 2026 · 09:41 UTC Fuel use  Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.  Tank level · 50% Instrument cluster ⓘ Dashboard range unavailable  The cluster replied. The reading may show fuel volume, but we can’t confirm it.  09:41:02 UTC 2 readings listed 2 replies from 2 checks All readings Export scan Includes time, sensor codes and replies, plus the cluster request and result. No VIN or location.  To scan again, park with the car on and keep CarPal open.  Check instrument cluster Scan again
+consent true
+reopen false

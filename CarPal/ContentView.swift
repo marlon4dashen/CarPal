@@ -232,13 +232,36 @@ private struct VehicleAppFlow: View {
             FreezeFrameView(reader: vehicleIntegration.freezeFrameReader)
         case .capabilities:
             if let vehicle = store.vehicle {
-                CapabilityScanView(integration: vehicleIntegration, vehicle: vehicle.draft, vin: vehicle.vin, vehicleID: vehicle.id, simulated: simulated, scanning: $checkingCapabilities)
+                CapabilityScanView(integration: vehicleIntegration,
+                                   vehicle: capabilityDraft(vehicle),
+                                   vin: vehicle.vin, vehicleID: vehicle.id, simulated: simulated,
+                                   matchesDiagnosticProfile: capabilityProfileMatches(vehicle),
+                                   scanning: $checkingCapabilities)
             }
         case .liveData:
             LiveDataView(reader: vehicleIntegration.liveDataReader)
         case .mode06:
             Mode06View(reader: vehicleIntegration.mode06Reader)
         }
+    }
+
+    private func capabilityDraft(_ vehicle: VehicleProfileEntity) -> VehicleDraft {
+#if DEBUG
+        if simulated && DebugLaunchConfiguration.mockScenario == .clusterOtherCar {
+            return VehicleDraft(make: "Honda", model: "Civic", modelYear: "2020", fuelType: "Gasoline")
+        }
+#endif
+        return vehicle.draft
+    }
+
+    private func capabilityProfileMatches(_ vehicle: VehicleProfileEntity) -> Bool {
+        guard NX300VehicleExploreView.supports(vehicle.draft) else { return false }
+        if simulated { return true }
+        guard !vehicle.vin.isEmpty else { return false }
+        if vehicle.diagnosticProfileID.isEmpty { return true }
+        guard vehicle.diagnosticProfileID == "lexus-nx300-2020-na",
+              let registry = try? DiagnosticProfileRegistry.bundled.get() else { return false }
+        return registry.containsEnabledProfile(id: vehicle.diagnosticProfileID, version: vehicle.diagnosticProfileVersion)
     }
 
     private var adapterState: AdapterConnectionState {

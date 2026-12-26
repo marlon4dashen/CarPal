@@ -38,16 +38,18 @@ Trip reports replace Quick Scan and its history screen. Older saved scan records
 
 With the adapter connected and the car parked, open **••• → Advanced Tools → Vehicle Capability Scan → Start scan**. The scan checks all eight standard live-data support pages, tries each listed reading, and makes additional fuel checks. Open **All readings** for individual results. A reply means the car answered during this check. Some responses still need interpretation before CarPal can use them on trips.
 
-Choose **Export scan** before leaving to save a local JSON file with the scan time, discovery pages, requests and matching response bytes. The file excludes vehicle identity and GPS. The scan does not send commands that change the car or probe manufacturer-specific services.
+Choose **Export scan** before leaving to save a local JSON file with the scan time, discovery pages, requests and matching response bytes. The file excludes vehicle identity and GPS. The scan uses read-only commands.
 
 <p align="center">
   <img src="docs/screenshots/capability-complete.png" width="30%" alt="Simulated fuel and capability results">
   <img src="docs/screenshots/capability-expanded.png" width="30%" alt="Listed readings and extra fuel checks">
 </p>
 
+For the registered 2020 Lexus NX 300 gasoline profile, the same parked Capability Scan automatically tries four additional Toyota/Lexus requests. The existing scan export includes the matched fuel signal (7C0 / 2129), odometer (701 / 220103), injection volume (700 / 221017) and port injection time (700 / 221018) evidence, including each reading time and outcome. These are experimental raw readings. A dashboard range command and the fuel signal's NX-specific interpretation remain unverified. Note the dashboard range and average fuel economy at the time of the scan to compare offline. Other vehicles use the standard scan. See [the field investigation](docs/design/M2.6/range-validation-v2/README.md). [Simulator preview](docs/screenshots/capability-lexus-readings.png) · [Sample scan export](docs/design/M2.6/range-validation-v2/native-evidence/standard/R14-reply-export.json).
+
 ## Garage readings and weather
 
-Garage shows the last recorded fuel level and odometer for the selected car. Values include their reading times, and manually entered mileage is identified when car mileage is unavailable. The existing Drive monitoring widget continues to show connection and setup status.
+Garage shows the last reported fuel level estimate and odometer for the selected car. Values include their reading times, and manually entered mileage is identified when car mileage is unavailable. The existing Drive monitoring widget continues to show connection and setup status.
 
 Enable **Local weather** in Garage to see conditions near the phone. Weather is optional, uses separate consent, and sends approximate coordinates to [Open-Meteo](https://open-meteo.com/) while the Garage is active. Open-Meteo's free service is for non-commercial use. CarPal does not send VINs, trip history or routes with the weather request. Tap the conditions to turn weather off. See the [reviewed design](docs/design/M2.6/garage-status-v1/README.md).
 

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarPal · Lexus readings · Prototype</title>
+<style>
+:root{color-scheme:light dark;--bg:#eff3f7;--card:white;--ink:#101c27;--sub:#465565;--accent:#006b89;--on:white}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1016;--card:#1b222c;--ink:#f6faff;--sub:#b7c4d1;--accent:#75e0ff;--on:#07131b}}
+*{box-sizing:border-box}body{margin:auto;max-width:430px;background:var(--bg);color:var(--ink);font:1.05rem/1.35 system-ui;overflow-wrap:anywhere}
+aside,header,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}aside{padding:6px 12px;background:#164456;color:white;font-size:.85rem;flex-wrap:wrap}
+select,button,a{min-height:44px;min-width:44px;font:inherit;border:none;color:var(--accent);background:transparent;font-weight:600;cursor:pointer}
+select{background:var(--card);border-radius:10px;padding:6px}aside button{color:white}
+header{padding:6px 12px;background:var(--card);font-weight:650;justify-content:center}main{padding:16px}
+section,dialog{margin:14px auto;padding:15px;border-radius:18px;background:var(--card);color:inherit;border:0}
+dialog{margin:auto;width:min(90%,380px)}dialog::backdrop{background:#06152375}
+h1{font-size:1.35em;margin:10px 0 0}h2{font-size:1em;color:var(--accent);margin:0}
+p{margin:8px 0}small{display:block;color:var(--sub)}.primary{display:block;background:var(--accent);color:var(--on);border-radius:14px;padding:13px;width:100%;margin:12px 0}
+button:disabled{opacity:.5}.signal{display:flex;justify-content:space-between;flex-wrap:wrap;column-gap:12px;margin:9px 0}.signal span{color:var(--sub)}
+.info{font-size:1.4em}progress{width:100%;accent-color:var(--accent)}a{display:inline-flex;align-items:center}
+</style>
+<aside><span>Mock · Sample data</span><select id="scenario" aria-label="Scenario"></select><button id="reset">Reset</button></aside>
+<header><button id="back" aria-label="Back">‹</button><span id="title"></span></header>
+<main aria-live="polite"></main>
+<dialog id="help" aria-labelledby="topic"><h2 id="topic">Compare with your dashboard</h2><p>While parked, note the range and average fuel use on your dashboard, along with the time.</p><p>Keep your notes with the exported scan. Even matching numbers can’t confirm the fuel amount or driving range.</p><button onclick="help.close()">Done</button></dialog>
+<dialog id="save" aria-label="Simulated file exporter"><small>Files · Prototype</small><p>CarPal-capabilities.json</p><div class="row"><button onclick="save.close()">Cancel</button><a download="CarPal-capabilities.json" id="download" onclick="save.close()">Save file</a></div></dialog>
+<script>
+const main=document.querySelector('main'), scenario=document.querySelector('#scenario'),heading=document.querySelector('#title')
+const outcomes={Reply:'Received',Mixed:'Mixed','No data':'No data',Unreadable:'Unreadable',Declined:'Declined',Timeout:'Timed out',Unsupported:'This connection doesn’t support Lexus readings.',Disconnected:'Connection lost. Reconnect and try again.',Moving:'Scan stopped. Park before trying again.','Speed unknown':'We couldn’t confirm the car was stopped.','Other car':'',Stopped:'Scan stopped'}
+for(const key of Object.keys(outcomes).slice(0,-1))scenario.add(new Option(key,key))
+let timer
+const vehicle=()=>'<strong>Simulation · '+(scenario.value==='Other car'?'2020 Honda Civic':'2020 Lexus NX 300')+'</strong>'
+const info='<button class="info" aria-label="How to compare dashboard range" onclick="help.showModal()">ⓘ</button>'
+function show(html,title='Vehicle Capability Scan'){
+ clearTimeout(timer);heading.textContent=title;main.innerHTML=html;window.scrollTo(0,0)
+}
+function ready(){
+
+ show(vehicle()+'<section><h2>✓ Adapter connected</h2><p>See which readings your car can share, including fuel use. This check won’t change any settings.</p></section>'+
+
+ '<small>Stay parked with the car on. Keep CarPal open until the scan finishes.</small><button class="primary" onclick="start()">Start scan</button>')
+}
+function start(){
+ const state=scenario.value
+ show(vehicle()+'<section><h2>Checking readings</h2><progress aria-label="Scanning"></progress><button onclick="finish(\'Stopped\')">Stop</button></section>')
+ timer=setTimeout(()=>finish(state),2000)
+}
+function retry(){
+ return '<button class="primary" onclick="start()">Scan again</button>'
+}
+function finish(state){
+ const check=state!=='Other car'
+ const guard=['Moving','Speed unknown','Disconnected','Stopped'].includes(state)
+ if(guard){show(vehicle()+'<h1>'+outcomes[state]+'</h1>'+(state==='Disconnected'?'<p>Reconnect your adapter in Settings to start.</p><button class="primary" disabled>Scan again</button>':retry()));return}
+ const report={simulated:true,time:'2026-06-01T09:41:00Z',checks:[{request:'012F',response:'412F80'},{request:'0110',response:'411001E0'}]}
+ const sources=[['Fuel signal','7C0 2129','7C803612950'],['Odometer','701 220103','709076201030200DF69'],['Injection volume','700 221017','708056210172CF8'],['Port injection time','700 221018','708056210180955']]
+ if(check)report.lexus=sources.map(([name,request,bytes],i)=>{
+  const outcome=state==='Mixed'?['Reply','No data','Declined','Unreadable'][i]:state
+  return {name,request,time:'2026-06-01T09:41:0'+(2+i)+'Z',response:outcome==='Reply'?bytes:null,outcome}
+ })
+ const rows=check&&state!=='Unsupported'?report.lexus.map(r=>'<div class="signal">'+r.name+'<span>'+outcomes[r.outcome]+'</span></div>').join('')+'<small>09:41:02–09:41:05 UTC</small>':'<p>'+outcomes[state]+'</p>'
+ download.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(report,null,2))
+ show(vehicle()+'<h1>Scan complete</h1><small>1 Jun 2026 · 09:41 UTC</small><section><h2>Fuel use</h2><p>Your car shared air flow. That may help estimate fuel use, but we can’t calculate litres yet.</p>Tank level · 50%</section>'+
+ (check?'<section><div class="row"><h2>Lexus readings</h2>'+info+'</div><strong>Dashboard range unavailable</strong>'+rows+'</section>':'')+
+ '<section><strong>2 readings listed</strong><small>2 replies from 2 checks</small><button onclick="detailsList.hidden=!detailsList.hidden;this.textContent=detailsList.hidden?\'All readings\':\'Hide readings\'">All readings</button><div id="detailsList" hidden>Air flow · 4.8 g/s<br>Tank level · 50%</div></section>'+
+ '<button onclick="save.showModal()">Export scan</button><small>Includes time, sensor codes and replies'+(check?', plus Lexus requests and results':'')+'. No VIN or location.</small><p>To scan again, park with the car on and keep CarPal open.</p>'+retry())
+}
+scenario.onchange=ready
+reset.onclick=()=>{scenario.selectedIndex=0;ready()}
+back.onclick=()=>show('<button class="primary" onclick="ready()">Vehicle Capability Scan</button>','Diagnostics')
+for(const d of document.querySelectorAll('dialog'))d.onclick=e=>{if(e.target===d&& !d.matches(':hover'))d.close()}
+ready()
+</script></html>

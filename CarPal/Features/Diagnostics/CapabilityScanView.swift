@@ -7,12 +7,17 @@ struct CapabilityScanView: View {
     let vehicleID: UUID
     @Environment(\.modelContext) private var context
     let simulated: Bool
+    let matchesDiagnosticProfile: Bool
     @Binding var scanning: Bool
     @Environment(\.scenePhase) private var phase
     @State private var task: Task<Void, Never>?
     @State private var report: CapabilityScan?
     @State private var failure: String?
     @State private var expanded = false
+    private var clusterEligible: Bool { matchesDiagnosticProfile && NX300VehicleExploreView.supports(vehicle) }
+    private var clusterHelp: some View {
+        CarPalInfo(title: "How to compare dashboard range", message: "While parked, note the range and average fuel use on your dashboard, along with the time. Compare them with your exported scan. Even matching numbers can’t confirm what the cluster reading means.")
+    }
     private var manager: AdapterSessionManager { integration.sessionManager }
     private var connected: Bool { manager.connectionState.isReadyForScan }
 
@@ -30,9 +35,9 @@ struct CapabilityScanView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             if let report {
                                 let finding = report.planned.isEmpty
-                                let count = finding ? report.pages.count : report.checks.count
-                                let total = finding ? 8 : report.planned.count
-                                Text(finding ? "Finding available readings" : "Checking readings").font(.headline)
+                                let count = report.cluster?.count ?? (finding ? report.pages.count : report.checks.count)
+                                let total = report.cluster == nil ? (finding ? 8 : report.planned.count) : 4
+                                Text(report.cluster != nil ? "Checking Lexus readings…" : finding ? "Finding available readings" : "Checking readings").font(.headline)
                                 ProgressView(value: Double(count), total: Double(total))
                                 Text("\(count) of \(total)").monospacedDigit()
                             } else { ProgressView("Checking your car") }
@@ -104,6 +109,44 @@ struct CapabilityScanView: View {
                 if let value = tank?.value { Label("Tank level · \(value)", systemImage: "gauge.with.dots.needle.50percent") }
             }
         }
+        if let cluster = scan.cluster {
+            CarPalCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Lexus readings").font(.headline)
+                        Spacer()
+                        clusterHelp
+                    }
+                    Text("Dashboard range unavailable").font(.headline)
+                    if cluster.isEmpty {
+                        Text("No Lexus readings completed.")
+                    } else if cluster.allSatisfy({ $0.outcome == .unsupportedProtocol }) {
+                        Text("This car’s connection type doesn’t support these checks.")
+                    } else {
+                        Text("The readings may help investigate fuel use. Their meaning remains unverified.")
+                        ForEach(Array(cluster.enumerated()), id: \.offset) { _, reply in
+                            Divider()
+                            ViewThatFits(in: .horizontal) {
+                                HStack {
+                                    Text(reply.label).font(.subheadline.bold())
+                                    Spacer()
+                                    Text(clusterStatus(reply.outcome)).font(.subheadline)
+                                }.fixedSize(horizontal: true, vertical: false)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(reply.label).font(.subheadline.bold())
+                                    Text(clusterStatus(reply.outcome)).font(.subheadline)
+                                }
+                            }
+                        }
+                        if let first = cluster.first, let last = cluster.last {
+                            Text(first.time.formatted(date: .abbreviated, time: .complete) +
+                                 " – " + last.time.formatted(date: .omitted, time: .complete))
+                                .font(.caption).foregroundStyle(CarPalColor.secondaryInk)
+                        }
+                    }
+                }
+            }
+        }
         CarPalCard {
             VStack(alignment: .leading, spacing: 10) {
                 if scan.pages.contains(where: \.received) {
@@ -132,7 +175,7 @@ struct CapabilityScanView: View {
                 }
             }
         }
-        DiagnosticExportButton(title: "Export scan", caption: "Includes time, standard sensor codes and response bytes. No VIN or location.", filename: "CarPal-capabilities") {
+        DiagnosticExportButton(title: "Export scan", caption: "Includes time, standard sensor codes and response bytes." + (scan.cluster == nil ? "" : " Includes the Lexus requests and results.") + " No VIN or location.", filename: "CarPal-capabilities") {
             try scan.data()
         }.accessibilityIdentifier("capability.export")
     }
@@ -146,6 +189,19 @@ struct CapabilityScanView: View {
         case .malformed: return "Unreadable reply"
         case .interrupted: return "Interrupted"
         case .rejected: return "Request declined"
+        case .unsupportedProtocol: return "Connection type not supported"
+        }
+    }
+
+    private func clusterStatus(_ outcome: CapabilityScan.Outcome) -> String {
+        switch outcome {
+        case .received: "Reply received"
+        case .noData: "No data this time"
+        case .malformed: "Unreadable reply"
+        case .rejected: "Request declined"
+        case .timeout: "Timed out"
+        case .interrupted: "Interrupted"
+        case .unsupportedProtocol: "This car’s connection type doesn’t support this check."
         }
     }
 
@@ -155,6 +211,7 @@ struct CapabilityScanView: View {
         failure = nil
         expanded = false
         let generation = manager.connectionGeneration
+        let includeCluster = clusterEligible
         scanning = true
         task = Task { @MainActor in
             defer { task = nil; scanning = false }
@@ -172,7 +229,7 @@ struct CapabilityScanView: View {
                     failure = "Reconnect your adapter and try again."
                     return
                 }
-                let result = try await reader.scanCapabilities(simulated: simulated) { [self] snapshot in
+                let result = try await reader.scanCapabilities(simulated: simulated, checkCluster: includeCluster) { [self] snapshot in
                     await MainActor.run { self.report = snapshot }
                 }
                 report = result

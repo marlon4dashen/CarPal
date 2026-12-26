@@ -2,7 +2,7 @@ import Foundation
 
 nonisolated struct CapabilityScan: Encodable, Sendable {
     enum State: String, Encodable { case checking, complete, stopped, speedUnknown, moving, disconnected }
-    enum Outcome: String, Encodable { case received, noData, malformed, rejected, timeout, interrupted }
+    enum Outcome: String, Encodable { case received, noData, malformed, rejected, timeout, interrupted, unsupportedProtocol }
     struct Reply: Encodable, Identifiable {
         let pid: UInt8
         let command: String
@@ -25,6 +25,17 @@ nonisolated struct CapabilityScan: Encodable, Sendable {
         }
     }
 
+    struct ClusterReply: Encodable, Sendable {
+        let time: Date
+        let request: String
+        let expectedResponseID: String
+        let command: String
+        let label: String
+        let outcome: Outcome
+        let response: String?
+    }
+
+    var cluster: [ClusterReply]?
     let simulated: Bool
     let date = Date()
     var state = State.checking
@@ -68,7 +79,7 @@ nonisolated struct CapabilityScan: Encodable, Sendable {
         catch { return result(.interrupted) }
     }
 
-    static func run(in session: OBDCommandSession, simulated: Bool,
+    static func run(in session: OBDCommandSession, simulated: Bool, checkCluster: Bool = false,
                     update: @Sendable (Self) async -> Void) async -> Self {
         var scan = Self(simulated: simulated)
         func parked() async throws -> State? {
@@ -106,6 +117,34 @@ nonisolated struct CapabilityScan: Encodable, Sendable {
                 }
                 await update(scan)
             }
+            if checkCluster {
+                let protocolNumber: String
+                do {
+                    protocolNumber = try await session.execute(ELMCommandRequest("ATDPN"))
+                        .uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                } catch is CancellationError { throw CancellationError() }
+                catch OBDTransportError.commandTimedOut {
+                    scan.cluster = candidates.map { $0.reply(.unsupportedProtocol) }
+                    await session.invalidate()
+                    scan.state = .disconnected
+                    return scan
+                }
+                catch { protocolNumber = "" }
+                scan.cluster = []
+                if !["6", "A6"].contains(protocolNumber) {
+                    scan.cluster = candidates.map { $0.reply(.unsupportedProtocol) }
+                } else {
+                    await update(scan)
+                    for candidate in candidates {
+                        if let reason = try await parked() { scan.state = reason; return scan }
+                        let result = await clusterRead(candidate, in: session)
+                        if let reply = result.reply { scan.cluster?.append(reply) }
+                        if !result.restored { scan.state = .disconnected; return scan }
+                        if result.cancelled { scan.state = .stopped; return scan }
+                        await update(scan)
+                    }
+                }
+            }
             try Task.checkCancellation()
             scan.state = .complete
         } catch { scan.state = .stopped }
@@ -114,5 +153,89 @@ nonisolated struct CapabilityScan: Encodable, Sendable {
 }
 
 protocol CapabilityScanning: Sendable {
-    func scanCapabilities(simulated: Bool, update: @escaping @Sendable (CapabilityScan) async -> Void) async throws -> CapabilityScan
+    func scanCapabilities(simulated: Bool, checkCluster: Bool, update: @escaping @Sendable (CapabilityScan) async -> Void) async throws -> CapabilityScan
+}
+
+extension CapabilityScan {
+    nonisolated struct Candidate: Sendable {
+        let address: String
+        let responder: String
+        let command: String
+        let positive: [String]
+        let length: Int
+        let label: String
+
+        func reply(_ outcome: Outcome, _ response: String? = nil, time: Date = Date()) -> ClusterReply {
+            ClusterReply(time: time, request: address, expectedResponseID: responder,
+                         command: command, label: label, outcome: outcome, response: response)
+        }
+    }
+
+    nonisolated static let candidates = [
+        Candidate(address: "7C0", responder: "7C8", command: "2129", positive: ["61", "29"], length: 3, label: "Fuel signal"),
+        Candidate(address: "701", responder: "709", command: "220103", positive: ["62", "01", "03"], length: 7, label: "Odometer"),
+        Candidate(address: "700", responder: "708", command: "221017", positive: ["62", "10", "17"], length: 5, label: "Injection volume"),
+        Candidate(address: "700", responder: "708", command: "221018", positive: ["62", "10", "18"], length: 5, label: "Port injection time")
+    ]
+
+    nonisolated private static func clusterRead(_ candidate: Candidate, in session: OBDCommandSession) async -> (reply: ClusterReply?, restored: Bool, cancelled: Bool) {
+        let time = Date()
+        var result = candidate.reply(.interrupted, time: time)
+        var cancelled = false
+        var uncertain = false
+        do {
+            try await configureCluster("ATH1", session)
+            try await configureCluster("ATSH" + candidate.address, session)
+            let raw = try await session.execute(ELMCommandRequest(candidate.command, timeout: .seconds(3), allowsNoData: true))
+            let parsed = parseCluster(raw, candidate: candidate)
+            result = candidate.reply(parsed.0, parsed.1, time: time)
+        } catch is CancellationError {
+            cancelled = true
+        } catch OBDTransportError.commandTimedOut {
+            result = candidate.reply(.timeout, time: time)
+            uncertain = true
+        } catch OBDTransportError.adapterRejectedCommand {
+            result = candidate.reply(.rejected, time: time)
+        } catch OBDTransportError.invalidResponse {
+            result = candidate.reply(.malformed, time: time)
+        } catch {
+            uncertain = true
+        }
+        let restored = await Task.detached { [uncertain] in
+            let headerOK = (try? await configureCluster("ATSH7DF", session)) != nil
+            let displayOK = (try? await configureCluster("ATH0", session)) != nil
+            if !headerOK || !displayOK || uncertain {
+                await session.invalidate()
+                return false
+            }
+            return true
+        }.value
+        return (cancelled ? nil : result, restored, cancelled || Task.isCancelled)
+    }
+
+    nonisolated private static func configureCluster(_ command: String, _ session: OBDCommandSession) async throws {
+        let raw = try await session.execute(ELMCommandRequest(command, timeout: .seconds(2)))
+        guard raw.uppercased().trimmingCharacters(in: .whitespacesAndNewlines) == "OK" else {
+            throw OBDTransportError.invalidResponse(raw)
+        }
+    }
+
+    nonisolated static func parseCluster(_ raw: String, candidate: Candidate = candidates[0]) -> (Outcome, String?) {
+        if raw.uppercased().filter({ !$0.isWhitespace }) == "NODATA" { return (.noData, nil) }
+        let lines = raw.split(whereSeparator: \.isNewline).map { String($0.uppercased().filter { !$0.isWhitespace }) }
+            .filter { $0.hasPrefix(candidate.responder) }
+        guard lines.count == 1, let compact = lines.first, compact.count >= 5,
+              (compact.count - 3).isMultiple(of: 2), compact.allSatisfy(\.isHexDigit) else { return (.malformed, nil) }
+        let bytes = Array(compact.dropFirst(3))
+        let frame = [candidate.responder] + stride(from: 0, to: bytes.count, by: 2).map {
+            String(bytes[$0...($0 + 1)])
+        }
+        guard let length = Int(frame[1], radix: 16), (1...7).contains(length),
+              frame.count >= length + 2, frame.count <= 10 else { return (.malformed, nil) }
+        let payload = Array(frame.dropFirst(2).prefix(length))
+        let evidence = ([candidate.responder, frame[1]] + payload).joined(separator: " ")
+        if length == 3, payload[0] == "7F", payload[1] == String(candidate.command.prefix(2)) { return (.rejected, evidence) }
+        guard payload.starts(with: candidate.positive) else { return (.malformed, nil) }
+        return (length == candidate.length ? .received : .malformed, evidence)
+    }
 }

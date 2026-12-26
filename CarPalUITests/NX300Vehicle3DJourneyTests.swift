@@ -1020,6 +1020,299 @@ extension NX300Vehicle3DJourneyTests {
     }
 }
 
+// DD2 native evidence journeys. Run separately from the older capability tests.
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    private func openRangeScan(_ app: XCUIApplication, scenario: String, theme: String, extraArguments: [String] = []) {
+        continueAfterFailure = false
+        app.launchArguments = ["-useMockAdapter", "-mockScanScenario", scenario,
+                               "-appearance.theme", theme] + extraArguments
+        app.launch()
+        registerIfNeeded(app)
+        app.buttons["Settings"].tap()
+        let connect = app.buttons["adapter.connect"]
+        if connect.waitForExistence(timeout: 3) {
+            tap(connect, in: app)
+            XCTAssertTrue(connect.waitForNonExistence(timeout: 6))
+        }
+        app.buttons["Done"].tap()
+        app.buttons["garage.actions"].tap()
+        app.buttons["Advanced Tools"].tap()
+        let scan = button("Vehicle Capability Scan", in: app)
+        XCTAssertTrue(scan.waitForExistence(timeout: 10))
+        XCTAssertTrue(scan.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        scan.tap()
+        XCTAssertTrue(app.buttons["capability.start"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["capability.cluster"].exists)
+        XCTAssertFalse(app.switches["Check instrument cluster"].exists)
+    }
+
+    @MainActor
+    private func rangeText(_ value: String, in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", value)).firstMatch
+    }
+
+    @MainActor
+    private func rangeReport(_ app: XCUIApplication, row: String, expected: String? = nil) {
+        attach(row + "-ready")
+        tap(app.buttons["capability.start"], in: app)
+        XCTAssertTrue(app.buttons["capability.stop"].waitForExistence(timeout: 4))
+        attach(row + "-progress")
+        XCTAssertTrue(rangeText("Scan complete", in: app).waitForExistence(timeout: 60))
+        XCTAssertTrue(rangeText("Fuel use", in: app).exists)
+        attach(row + "-complete")
+        if let expected {
+            let result = rangeText(expected, in: app)
+            for _ in 0..<4 where !result.isHittable { app.swipeUp() }
+            XCTAssertTrue(result.exists, app.debugDescription)
+            attach(row + "-outcome")
+        }
+    }
+
+    @MainActor
+    func testRangeDD2ReplyAndRetry() { verifyRangeReply(theme: "light") }
+
+    @MainActor
+    func testRangeDD2ReplyAndRetryDark() { verifyRangeReply(theme: "dark") }
+
+    @MainActor
+    private func verifyRangeReply(theme: String) {
+        let app = XCUIApplication()
+        openRangeScan(app, scenario: "serviceSoon", theme: theme)
+        attach("R09-ready")
+        tap(app.buttons["capability.start"], in: app)
+        let stop = app.buttons["capability.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 4))
+        attach("R09-progress")
+        stop.tap()
+        XCTAssertTrue(rangeText("Scan stopped", in: app).waitForExistence(timeout: 10))
+        sleep(4)
+        XCTAssertFalse(rangeText("Scan complete", in: app).exists)
+        attach("R09-stopped")
+        rangeReport(app, row: "R03-R15", expected: "Dashboard range unavailable")
+        verifyRangeHelp(app)
+        let lastReading = rangeText("Port injection time", in: app)
+        for _ in 0..<6 where !lastReading.isHittable { app.swipeUp() }
+        XCTAssertTrue(lastReading.exists)
+        attach("R03-Lexus-details")
+        verifyRangeExport(app)
+        reopenRangeScan(app)
+    }
+
+    @MainActor
+    func testRangeDD2LargeText() {
+        let app = XCUIApplication()
+        openRangeScan(app, scenario: "serviceSoon", theme: "light",
+                      extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        rangeReport(app, row: "R04-large", expected: "Dashboard range unavailable")
+        verifyRangeHelp(app)
+    }
+
+    @MainActor
+    private func verifyRangeHelp(_ app: XCUIApplication) {
+        let info = app.buttons["How to compare dashboard range"]
+        for _ in 0..<4 where !info.isHittable { app.swipeDown() }
+        XCTAssertTrue(info.exists)
+        XCTAssertGreaterThanOrEqual(info.frame.size.width, 44)
+        XCTAssertGreaterThanOrEqual(info.frame.size.height, 44)
+        info.tap()
+        XCTAssertTrue(rangeText("While parked", in: app).waitForExistence(timeout: 5))
+        attach("R04-help")
+        if app.buttons["Done"].exists { app.buttons["Done"].tap() }
+        else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.13)).tap() }
+        XCTAssertTrue(rangeText("Dashboard range unavailable", in: app).exists)
+        attach("R04-return")
+    }
+
+    @MainActor
+    func testRangeDD2Reopen() {
+        let app = XCUIApplication()
+        openRangeScan(app, scenario: "serviceSoon", theme: "light")
+        rangeReport(app, row: "R15")
+        reopenRangeScan(app)
+    }
+
+    @MainActor
+    private func reopenRangeScan(_ app: XCUIApplication) {
+        app.navigationBars.buttons.firstMatch.tap()
+        let scan = button("Vehicle Capability Scan", in: app)
+        if !scan.waitForExistence(timeout: 3) {
+            tap(app.buttons["garage.actions"], in: app)
+            tap(app.buttons["Advanced Tools"], in: app)
+        }
+        tap(scan, in: app)
+        XCTAssertTrue(app.buttons["capability.start"].waitForExistence(timeout: 5))
+        XCTAssertFalse(rangeText("Scan complete", in: app).exists)
+        XCTAssertFalse(app.switches["capability.cluster"].exists)
+        attach("R15-reopened")
+    }
+
+    @MainActor
+    func testRangeDD2Moving() {
+        let app = XCUIApplication()
+        openRangeScan(app, scenario: "moving", theme: "light")
+        tap(app.buttons["capability.start"], in: app)
+        XCTAssertTrue(rangeText("Park before trying again", in: app).waitForExistence(timeout: 15))
+        XCTAssertFalse(rangeText("Dashboard range unavailable", in: app).exists)
+        attach("R11-moving")
+    }
+}
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testRangeDD2Outcomes() { verifyRangeOutcomes(theme: "light") }
+
+    @MainActor
+    func testRangeDD2OutcomesDark() { verifyRangeOutcomes(theme: "dark") }
+
+    @MainActor
+    private func verifyRangeOutcomes(theme: String) {
+        for (row, scenario, expected) in [
+            ("R02", "clusterUnsupported", "Dashboard range unavailable"),
+            ("R05", "clusterNoData", "No data this time"),
+            ("R06", "clusterMalformed", "Unreadable reply"),
+            ("R07", "clusterRejected", "Request declined")
+        ] {
+            let app = XCUIApplication()
+            openRangeScan(app, scenario: scenario, theme: theme)
+            rangeReport(app, row: row, expected: expected)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testRangeDD2Safety() {
+        for (row, scenario, text) in [
+            ("R10", "clusterDisconnected", "Connection lost"),
+            ("R12", "clusterSpeedUnknown", "couldn’t confirm")
+        ] {
+            let app = XCUIApplication()
+            openRangeScan(app, scenario: scenario, theme: "dark")
+            tap(app.buttons["capability.start"], in: app)
+            XCTAssertTrue(rangeText(text, in: app).waitForExistence(timeout: 40))
+            attach(row + "-safety")
+            XCTAssertFalse(rangeText("Scan complete", in: app).exists)
+            if row == "R10" { XCTAssertFalse(app.buttons["capability.start"].isEnabled) }
+            app.terminate()
+        }
+    }
+}
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testRangeDD2OtherCar() {
+        let app = XCUIApplication()
+        openRangeScan(app, scenario: "clusterOtherCar", theme: "light")
+        XCTAssertTrue(rangeText("Honda Civic", in: app).exists)
+        rangeReport(app, row: "R01")
+        XCTAssertFalse(rangeText("Lexus readings", in: app).exists)
+        let list = app.buttons["capability.list"]
+        tap(list, in: app)
+        XCTAssertTrue(list.label.contains("Hide readings"))
+        attach("R01-expanded")
+        tap(list, in: app)
+        tap(app.buttons["capability.export"], in: app)
+        let save = app.buttons["Save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        attach("R01-export")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 10))
+        tap(app.buttons["capability.start"], in: app)
+        XCTAssertTrue(app.buttons["capability.stop"].waitForExistence(timeout: 4))
+        attach("R01-retry")
+    }
+}
+
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testRangeDD2TimeoutAndMixed() { verifyRangeTimeoutAndMixed(theme: "light") }
+
+    @MainActor
+    func testRangeDD2TimeoutAndMixedDark() { verifyRangeTimeoutAndMixed(theme: "dark") }
+
+    @MainActor
+    private func verifyRangeTimeoutAndMixed(theme: String) {
+        let app = XCUIApplication()
+        openRangeScan(app, scenario: "clusterTimeout", theme: theme)
+        tap(app.buttons["capability.start"], in: app)
+        XCTAssertTrue(rangeText("Connection lost", in: app).waitForExistence(timeout: 40))
+        attach("R08-reconnect")
+        let timeout = rangeText("Timed out", in: app)
+        for _ in 0..<5 where !timeout.isHittable { app.swipeUp() }
+        XCTAssertTrue(timeout.exists)
+        XCTAssertTrue(rangeText("Dashboard range unavailable", in: app).exists)
+        attach("R08-timeout")
+        XCTAssertFalse(app.buttons["capability.start"].isEnabled)
+        app.terminate()
+
+        openRangeScan(app, scenario: "clusterMixed", theme: theme)
+        rangeReport(app, row: "R16", expected: "Reply received")
+        for status in ["No data this time", "Request declined", "Unreadable reply"] {
+            XCTAssertTrue(rangeText(status, in: app).exists)
+        }
+        attach("R16-mixed")
+        saveRangeExport(app, row: "R16")
+    }
+}
+
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    private func verifyRangeExport(_ app: XCUIApplication) {
+        let export = app.buttons["capability.export"].firstMatch
+        let picker = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+        let filename = app.textFields["DOCPicker.filenameTextField"]
+        let save = app.buttons["Save"].firstMatch
+        tap(export, in: app)
+        XCTAssertTrue(save.waitForExistence(timeout: 25), app.debugDescription)
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        attach("R13-export")
+        let top = app.coordinate(withNormalizedOffset: .zero)
+        let from = top.withOffset(CGVector(dx: picker.frame.midX, dy: picker.frame.minY - 9))
+        let to = top.withOffset(CGVector(dx: picker.frame.midX, dy: app.frame.height * 0.85))
+        from.press(forDuration: 0.05, thenDragTo: to)
+        if !picker.waitForNonExistence(timeout: 6), app.buttons["Browse"].exists {
+            app.buttons["Browse"].tap()
+            let cancel = app.buttons["Cancel"].firstMatch
+            if cancel.waitForExistence(timeout: 5) { cancel.tap() }
+        }
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(filename.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
+        XCTAssertTrue(export.isHittable)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        attach("R13-return")
+        saveRangeExport(app, row: "R14")
+    }
+
+    @MainActor
+    private func saveRangeExport(_ app: XCUIApplication, row: String) {
+        let export = app.buttons["capability.export"].firstMatch
+        let picker = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+        let filename = app.textFields["DOCPicker.filenameTextField"]
+        let save = app.buttons["Save"].firstMatch
+        tap(export, in: app)
+        XCTAssertTrue(picker.waitForExistence(timeout: 25))
+        let localRoot = app.otherElements.matching(NSPredicate(format: "identifier CONTAINS %@", "com.apple.FileProvider.LocalStorage")).firstMatch
+        if !localRoot.exists {
+            if app.buttons["Browse"].exists { app.buttons["Browse"].tap() }
+            let local = app.staticTexts["On My iPhone"].firstMatch
+            XCTAssertTrue(local.waitForExistence(timeout: 10), app.debugDescription)
+            local.tap()
+        }
+        XCTAssertTrue(localRoot.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        attach(row + "-save")
+        save.tap()
+        if app.buttons["Keep Both"].waitForExistence(timeout: 3) { app.buttons["Keep Both"].tap() }
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(filename.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        attach(row + "-return")
+    }
+}
+
 extension NX300Vehicle3DJourneyTests {
     @MainActor
     private func garageNative(_ flags: [String], light: Bool, large: Bool = false) -> XCUIApplication {
@@ -1051,6 +1344,15 @@ extension NX300Vehicle3DJourneyTests {
         attach(evidence + "-closed")
     }
 
+    @MainActor
+    private func scrollGaragePage(_ app: XCUIApplication, towardsBottom: Bool) {
+        let upperMargin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.33))
+        let lowerMargin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.84))
+        let start = towardsBottom ? lowerMargin : upperMargin
+        let end = towardsBottom ? upperMargin : lowerMargin
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
     @MainActor func testGarageStatusLight() { verifyGarageStatus(light: true) }
     @MainActor func testGarageStatusDark() { verifyGarageStatus(light: false) }
 
@@ -1058,11 +1360,11 @@ extension NX300Vehicle3DJourneyTests {
     private func verifyGarageStatus(light: Bool) {
         continueAfterFailure = true
         for (row, flags, tank, odometer) in [
-            ("G01", ["-garageStatusFixture"], "62%", "82,416"),
-            ("G01-zero", ["-garageStatusFixture", "-garageZeroFixture"], "0%", "82,416"),
-            ("G01-full", ["-garageStatusFixture", "-garageFullFixture"], "100%", "82,416"),
-            ("G02", ["-garageStatusFixture", "-garageOlderFixture"], "62%", "82,416"),
-            ("G03-tank-only", ["-garageStatusFixture", "-garageTankOnlyFixture"], "62%", "Unavailable"),
+            ("G01", ["-garageStatusFixture"], "About 62%", "82,416"),
+            ("G01-zero", ["-garageStatusFixture", "-garageZeroFixture"], "About 0%", "82,416"),
+            ("G01-full", ["-garageStatusFixture", "-garageFullFixture"], "About 100%", "82,416"),
+            ("G02", ["-garageStatusFixture", "-garageOlderFixture"], "About 62%", "82,416"),
+            ("G03-tank-only", ["-garageStatusFixture", "-garageTankOnlyFixture"], "About 62%", "Unavailable"),
             ("G03-odometer-only", ["-garageStatusFixture", "-garageOdometerOnlyFixture"], "Unavailable", "82,416"),
             ("G03-both-missing", [], "Unavailable", "Unavailable")
         ] {
@@ -1074,19 +1376,27 @@ extension NX300Vehicle3DJourneyTests {
             if row == "G01" {
                 nativeHelp("About car readings", "G05", app)
                 let monitor = app.buttons["monitor.open"]
-                app.swipeUp()
+                scrollGaragePage(app, towardsBottom: true)
                 attach("G06-monitor-widget")
                 tap(monitor, in: app)
                 XCTAssertTrue(app.navigationBars["Monitoring status"].waitForExistence(timeout: 6))
                 attach("G06-monitoring")
                 app.buttons["Done"].tap()
                 XCTAssertTrue(monitor.waitForExistence(timeout: 5))
+                let settings = app.buttons["monitor.settings"]
+                if settings.exists {
+                    tap(settings, in: app)
+                    XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+                    attach("G06-monitor-setup")
+                    app.buttons["Done"].tap()
+                }
                 let interactive = app.buttons["Interactive"]
                 tap(interactive, in: app)
                 XCTAssertEqual(interactive.value as? String, "On")
                 attach("G06-inspection")
                 tap(interactive, in: app)
                 XCTAssertEqual(interactive.value as? String, "Off")
+                attach("G06-inspection-exit")
                 app.buttons["garage.actions"].tap()
                 attach("G06-menu")
                 app.buttons["Advanced Tools"].tap()
@@ -1139,6 +1449,9 @@ extension NX300Vehicle3DJourneyTests {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] 'Partly cloudy'"), object: weather)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
         attach("L04-ready")
+        scrollGaragePage(app, towardsBottom: true)
+        attach("G01-weather-and-monitoring")
+        scrollGaragePage(app, towardsBottom: false)
         weather.tap()
         XCTAssertTrue(app.buttons["Turn off weather"].waitForExistence(timeout: 5))
         attach("L05-manage")
@@ -1227,6 +1540,9 @@ extension NX300Vehicle3DJourneyTests {
         continueAfterFailure = false
         let app = garageNative(["-garageStatusFixture", "-simulateTrip", "-garageWeeklyFixture", "W02"], light: false, large: true)
         attach("A01-garage")
+        scrollGaragePage(app, towardsBottom: true)
+        XCTAssertTrue(nativeText("About 62%", app).exists)
+        attach("A01-garage-scrolled")
         nativeHelp("About car readings", "A01-car-help", app)
         app.buttons["garage.actions"].tap()
         app.buttons["Trip History"].tap()

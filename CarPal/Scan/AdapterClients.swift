@@ -103,12 +103,18 @@ protocol VehicleIdentityReading: Sendable {
 
 struct OBDCommandSession: Sendable {
     private let executeRequest: @Sendable (ELMCommandRequest) async throws -> String
+    private let invalidateConnection: @Sendable () async -> Void
 
     nonisolated init(executor: any ELMCommandExecuting) {
         executeRequest = { request in
             try await executor.execute(request)
         }
+        invalidateConnection = {
+            await (executor as? any BluetoothAdapterClient)?.disconnect()
+        }
     }
+
+    nonisolated func invalidate() async { await invalidateConnection() }
 
     nonisolated func execute(_ request: ELMCommandRequest) async throws -> String {
         try Task.checkCancellation()
@@ -330,6 +336,7 @@ enum MockScanScenario: String, CaseIterable, Sendable {
     case warmUp
     case connectionFailure
     case moving
+    case clusterNoData, clusterMalformed, clusterRejected, clusterTimeout, clusterSpeedUnknown, clusterDisconnected, clusterUnsupported, clusterMixed, clusterOtherCar
 }
 
 @MainActor
@@ -391,7 +398,9 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ELMCommandExecuting,
         return switch request.command {
         case "ATZ", "ATI": "ELM327 v1.5"
         case "ATDP": "ISO 15765-4 CAN"
-        case "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0": "OK"
+        case "ATDPN": scenario == .clusterUnsupported ? "A7" : "A6"
+        case "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATH1", "ATSH7C0", "ATSH701", "ATSH700", "ATSH7DF": "OK"
+        case "2129", "220103", "221017", "221018": try enhancedReply(request.command)
         case "0100": scenario == .incompleteData ? "41 00 B6 08 80 01" : "41 00 BE 18 80 01"
         case "0120": scenario == .incompleteData ? "41 20 00 00 00 01" : "41 20 00 02 00 01"
         case "0140": scenario == .incompleteData ? "41 40 00 00 00 00" : "41 40 40 00 00 00"
@@ -407,7 +416,7 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ELMCommandExecuting,
         case "0106": "41 06 84"
         case "0107": "41 07 8B"
         case "010C": nextScriptedRPM()
-        case "010D": scenario == .moving ? "41 0D 16" : "41 0D 00"
+        case "010D": scenario == .moving ? "41 0D 16" : scenario == .clusterSpeedUnknown ? "NO DATA" : "41 0D 00"
         case "0110": "41 10 01 A4"
         case "012F": scenario == .incompleteData ? "NO DATA" : "41 2F 9E"
         case "01A0": scenario == .incompleteData ? "NO DATA" : "41 A0 04 00 00 00"
@@ -429,6 +438,22 @@ final class ScriptedMockAdapter: BluetoothAdapterClient, ELMCommandExecuting,
         case "06": "46 01 01 0B 00 18 00 0A 00 32\n46 A2 0B 7F 00 18 00 0A 00 32"
         default: "NO DATA"
         }
+    }
+
+    private func enhancedReply(_ command: String) throws -> String {
+        if scenario == .clusterDisconnected {
+            disconnect()
+            throw OBDTransportError.connectionFailed("Scripted adapter disconnected")
+        }
+        if scenario == .clusterTimeout { throw OBDTransportError.commandTimedOut(command) }
+        if scenario == .clusterNoData || (scenario == .clusterMixed && command == "220103") { return "NO DATA" }
+        let address = ["2129": "7C8", "220103": "709", "221017": "708", "221018": "708"][command]!
+        if scenario == .clusterMalformed || (scenario == .clusterMixed && command == "221018") { return address + "0161" }
+        if scenario == .clusterRejected || (scenario == .clusterMixed && command == "221017") {
+            return address + "037F" + command.prefix(2) + "11"
+        }
+        return ["2129": "7C803612938", "220103": "7090762010301001234",
+                "221017": "708056210170020", "221018": "708056210180102"][command] ?? "NO DATA"
     }
 
     private func nextScriptedRPM() -> String {
