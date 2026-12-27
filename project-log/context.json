@@ -1,26 +1,26 @@
 {
   "project_id": "carpal",
   "project_name": "CarPal",
-  "milestone_id": "M2.6",
-  "state": "design_review",
+  "milestone_id": "M2.6.3",
+  "state": "design_draft",
   "source_versions": {
-    "design_document": "docs/design/M2.6/v2/README.md",
-    "implementation_document": "documents/Impl/M2.md",
-    "test_plan": "documents/Impl/M2.md"
+    "design_document": "docs/design/M2.6.3/README.md",
+    "implementation_document": "docs/design/M2.6.3/architecture.md",
+    "test_plan": "docs/design/M2.6.3/workflows.md"
   },
   "open_decisions": [
-    "Owner review of weekly letter v2"
+    "Owner review of Driving patterns in Habits"
   ],
   "risks": [
-    "Pre-departure fuel needs new evidence. Notifications simulated."
+    "Earlier trips lack complete band totals and individual wait durations. Provisional fuel still requires field validation."
   ],
   "evidence_refs": [
-    "docs/design/M2.6/v2/README.md",
-    "docs/design/M2.6/v2/index.html",
-    "docs/design/M2.6/v2/QA.md"
+    "docs/design/M2.6.3/index.html",
+    "docs/design/M2.6.3/UX.md",
+    "docs/design/M2.6.3/workflows.md"
   ],
   "metadata": {
-    "reviewed_head": "9900626",
+    "reviewed_head": "9d5fad3",
     "next_planned_milestone": "milestone-9",
     "documents": {
       "design_document": "documents/PROJECT_BRIEF.md",

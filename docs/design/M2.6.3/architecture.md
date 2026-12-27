@@ -1,0 +1,16 @@
+# M2.6.3 · Driving patterns feasibility
+
+Design review for [P1–P8](workflows.md). Feasible for newly recorded drives. No new permissions, polling, location data or inference about traffic, road type or reasons for stopping.
+
+## Storage and interval rules
+
+- **P1, P6.** Show the read-only disclosure in saved Driver reports under Habits. Add an optional versioned patterns summary inside [TripEvidenceSummary](../../../CarPal/Trips/TripEvidenceSummary.swift), initialized on new OBD trips only. Existing records retain their supported time and RPM summaries. Missing patterns stay unavailable. Never reconstruct from chart frames, which are thinned at 600 readings, or from a phone speed maximum. Keep existing habit events, alerts and baseline bands independent.
+- **P2, P5.** Accumulate in [Trip.record](../../../CarPal/Trips/Trip.swift) before thinning. Reuse valid continuous intervals of up to 10 seconds with both speeds in 0–255 km/h. For two positive speeds assign the interval by their arithmetic mean to (0,30], (30,60], (60,90] or (90,255]. Add elapsed seconds and mean speed × seconds / 3600 km. Two zeros enter pending wait. Transitions, gaps and invalid speeds stay unclassified. Ignore nonpositive durations. Keep predeparture evidence outside these totals. Round for display only.
+- **P3.** Alongside accepted litres and seconds pass the corresponding [FuelTotals](../../../CarPal/Trips/FuelSummary.swift) kilometre increment. Within each moving band retain paired litres, paired km, paired seconds and provisional status separately from all observed distance. Compute 100 × summed paired litres / summed paired km for each band and for all movement independently. Reuse the 1 km minimum on the selected paired denominator. Flag incomplete coverage. Never average rates or use stopped fuel, transition fuel or whole-trip distance in this calculation.
+- **P4.** In commitPendingWait count one positive-duration spell and update the maximum before clearing pending state. RPM changes do not split a wait. Reuse running, zero and mixed or missing RPM seconds, which sum to waiting. Only resumed movement confirms a wait. Interruptions and finalization move pending time into unknown. A recorded spell is independent of the existing long-stop event threshold.
+
+## Checks for implementation
+
+Extend [TripEvidenceSummaryTests](../../../CarPalTests/TripEvidenceSummaryTests.swift) and [FuelSummaryTests](../../../CarPalTests/FuelSummaryTests.swift). Verify exact 0, 30, 60, 90 and just-above boundaries, mean crossing bands, missing fuel at either endpoint, provisional source continuity, interruption and terminal stops. Encode and reload mid-wait, exceed 600 samples and compare with full-resolution totals. Decode an older payload without patterns.
+
+Run [the PM walkthrough](workflows.md) on a standard simulator. For P1–P4 compare displayed 4/6/5/1 moving minutes and 1/3.9/5.5/1.6 km against 1.20 paired litres over 12 km, yielding 10 L/100 km. Three waits of 1/2/1 minutes give a 2-minute maximum. Treat these as rounded examples because raw transitions consume time. For P5–P6 verify missing evidence remains distinct from zero. For P7–P8 capture expanded, help, dismissed, light and reset states. Confirm report data and role are unchanged. Hardware, small screens and exhaustive accessibility checks remain deferred.

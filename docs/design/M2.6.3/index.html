@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarPal · Driving patterns · Design preview</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--canvas:#0e1017;--top:#0e1b21;--card:#1c222b;--line:#ffffff22;--ink:#f8fbff;--soft:#bbc3cb;--accent:#65e3ff;--warn:#ffca65;--tint:#66e4ff20;--bar:#27292c}
+.light{color-scheme:light;--canvas:#f1f4f8;--top:#e6f5fa;--card:white;--line:#172b431b;--ink:#101b29;--soft:#495961;--accent:#006782;--warn:#854900;--tint:#00678213;--bar:#f9fbfd}
+body{font:1rem/1.32 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0;color:var(--ink);background:#393f48}
+button,input,select{font:inherit;color:inherit;min-width:44px;min-height:44px;border:none;background:transparent;padding:0}
+button,select{cursor:pointer;color:var(--accent);font-weight:550}
+button:disabled{cursor:default;color:var(--soft)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+[hidden]{display:none!important}
+#device{width:min(100%,402px);height:min(874px,100dvh);display:flex;flex-direction:column;background:linear-gradient(160deg,var(--top),var(--canvas) 35%);margin:0 auto;position:relative;overflow:hidden}
+#tools{display:grid;grid-template-columns:auto auto;gap:8px;padding:16px;background:var(--canvas);border:1px solid var(--line);border-radius:18px;width:214px;margin:12px auto}
+#tools>*:nth-child(-n+2){grid-column:1/-1}
+#tools button,#tools select{background:var(--card);border-radius:10px;padding:0 8px}
+#tools label{font-size:.85rem;color:var(--soft)}
+@media(min-width:900px){#tools{position:fixed;left:calc(50% + 223px);top:0}}
+@media(min-height:900px) and (min-width:480px){#device{margin-top:12px;border-radius:32px}}
+header,.row,.tools,.tabbar,.sheetbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,.sheetbar{padding:6px 14px;font-size:1.055rem}
+header:after{content:"";width:44px}
+svg{width:1.25em;height:1.25em;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+#back{background:var(--tint);border-radius:50%;color:var(--ink)}
+main{overflow:auto;padding:10px 16px 24px;flex:1}
+h1,h2,p{margin:0}
+h1{font-size:1.45rem;letter-spacing:-.025em;margin:20px 0 12px}
+h2{font-size:1.1rem}
+p{color:var(--soft);font-size:.94rem;margin-top:6px}
+.vehicle{font-size:1.03rem}
+.meta{font-size:.93rem}
+.card{background:var(--card);border-radius:22px;padding:14px 16px 16px;border:1px solid var(--line);box-shadow:0 7px 22px #00000008}
+.muted{color:var(--soft)}
+.tabbar{padding:7px 8px max(12px,env(safe-area-inset-bottom));background:var(--bar);border-top:1px solid var(--line);gap:2px}
+.tabbar button{flex:1;color:var(--ink);padding:5px 0;font-size:.9rem;border-radius:14px}
+.tabbar svg{display:block;margin:0 auto 4px;width:24px;height:24px}
+.tabbar [aria-current]{background:var(--tint);color:var(--accent)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;width:min(340px,92%);margin:0;position:fixed;box-shadow:0 10px 36px #0004;max-height:85dvh;overflow:auto}
+dialog::backdrop{background:#030b174d}
+#tools{width:228px}#tools select{grid-column:1/-1}
+header{min-height:56px}h1{margin-top:14px}
+.card{margin:12px 0;padding:12px 15px}
+.row{flex-wrap:wrap}.muted,small{color:var(--soft)}.accent{color:var(--accent)}
+.warn{color:var(--warn);font-size:.92rem}
+button{font-weight:600}button.row{width:100%;text-align:left}
+#patterns{flex:1;justify-content:flex-start;font-size:1.08rem}#patterns span{margin-left:auto}
+#info{margin-right:-9px}
+#patternCard{padding-block:5px;scroll-margin-top:6px}
+#panel{padding-bottom:10px}
+h3{margin:10px 0 6px;font-size:1rem}
+#bars{margin:4px -5px}
+.band{width:100%;display:grid;grid-template-columns:6.1em minmax(30px,1fr) 4em;align-items:center;gap:9px;color:var(--ink);font-size:.95rem;padding:0 6px;text-align:left;border-radius:11px;font-weight:450}
+.band b{text-align:right;font-variant-numeric:tabular-nums}
+.band[aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:650}
+.track{display:block;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.fill{display:block;height:100%;background:var(--accent);opacity:.52;border-radius:5px}
+[aria-pressed=true] .fill{opacity:1}
+#reading{margin-top:6px;padding:9px 12px;border-radius:14px;background:var(--canvas)}
+#reading strong{color:var(--accent);font-size:1rem}
+#reading .row{margin-top:5px;font-variant-numeric:tabular-nums}
+#reading p{font-size:.88rem}
+#stops{border-top:1px solid var(--line);margin-top:8px}
+#stops .row{margin-top:4px;font-size:.96rem}
+#stops .split{display:flex;gap:4px;margin:6px 0}
+.split div{flex:1}
+.split small{display:block;font-size:.8rem}
+.split b{display:block;margin-top:3px;font-size:1.08rem}
+dialog{margin:auto}
+dialog p{margin-top:12px}
+#done{display:block;margin-left:auto}
+#open{display:block;text-align:left;width:100%;color:var(--ink)}
+#open p{font-weight:400}
+#open .row{margin-bottom:8px}
+#open svg{width:1em}
+@media(max-width:355px){.band{grid-template-columns:5.3em 1fr 4em;gap:4px}.split{flex-wrap:wrap}.split div{min-width:76px}}
+</style>
+<svg style="display:none" aria-hidden="true"><defs>
+<symbol id="pump" viewBox="0 0 24 24"><path d="M2 21h13M4 21V4q0-2 2-2h5q2 0 2 2v17M4 10h9m0 3h2q2 0 2 2v2a2 2 0 004 0V8l-4-4m1 1v3q0 2 3 2"/></symbol>
+<symbol id="road" viewBox="0 0 24 24"><path d="M8 3 2 21M16 3l6 18M12 4v3m0 4v3m0 4v3"/></symbol>
+<symbol id="gauge" viewBox="0 0 24 24"><path d="M4 19A10 10 0 1 1 20 19ZM12 14l5-6M5 12h1m5-7v1m9 6h-1"/><circle cx="12" cy="14" r="1.5"/></symbol>
+<symbol id="cash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M15 8c-5-3-10 3-3 4s2 7-3 4m3-11v2m0 10v2"/></symbol>
+<symbol id="about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7v.3m-1.5 4H12v6m-1.5 0h3"/></symbol>
+<symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 11q10-3 20 0M2 12q9 1 9 10m2 0q0-9 9-10"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M6 12h3l2-5 2 10 2-5h3"/></symbol>
+</defs></svg>
+<div id="device">
+<header><button id="back" aria-label="Trip history"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 3-9 9 9 9"/></svg></button><strong id="title">Trip report</strong></header>
+<main id="report">
+<div id="history"><p class="accent">Simulated trips</p><button class="card" id="open"><span class="row">Dec 27, 2026, 8:10 AM <span class="accent">›</span></span>≈ 12.00 km · 20 min<p>Driver · 2020 Lexus NX 300</p></button></div>
+<div id="trip" hidden>
+<strong>Simulation · 2020 Lexus NX 300</strong>
+<p>Dec 27, 2026, 8:10 AM – 8:30 AM</p>
+<h1>Driving habits</h1>
+<b id="totals"></b>
+<section id="patternCard" class="card">
+<div class="row">
+<button class="row" id="patterns" aria-expanded="false" aria-controls="panel"><svg aria-hidden="true"><use href="#gauge"/></svg>Driving patterns<span>›</span></button>
+<button id="info" aria-label="About driving patterns"><svg aria-hidden="true"><use href="#about"/></svg></button></div>
+<div id="panel" hidden>
+<div id="legacy" hidden><h3>Driving patterns unavailable</h3><p>This older trip didn’t save the speed ranges or individual waits needed for this breakdown.</p></div>
+<div id="results">
+<p id="notice"></p>
+<div class="row"><h3>Speed · km/h</h3><small>Time recorded</small></div>
+<div id="bars"></div>
+<p id="unknown"></p>
+<div id="reading" aria-live="polite"></div>
+<div id="stops"></div>
+</div></div>
+</section>
+<section class="card"><b>Route unavailable</b><p>No route was saved for this trip.</p></section>
+</div>
+<div id="other" hidden></div>
+</main>
+<nav class="tabbar" aria-label="Report sections" hidden>
+<button data-tab="Habits" aria-current="page"><svg aria-hidden="true"><use href="#wheel"/></svg>Habits</button>
+<button data-tab="Health"><svg aria-hidden="true"><use href="#heart"/></svg>Health</button>
+<button data-tab="Efficiency"><svg aria-hidden="true"><use href="#pump"/></svg>Efficiency</button>
+</nav></div>
+<aside id="tools"><b>M2.6.3 · Design preview</b><label for="fixture">Simulated Driver trip</label>
+<select id="fixture"><option>Complete</option><option>Gaps</option><option>Older</option></select>
+<button id="theme">Light mode</button><button id="reset">Reset</button></aside>
+<dialog aria-labelledby="heading"><h2 id="heading">About driving patterns</h2>
+<p>Choose a bar to see distance and fuel use. We average consecutive moving speeds. Each range includes its upper limit. Stopped means 0 km/h.</p>
+<p>Times round to the nearest minute. Changes between stopped and moving, missing readings and gaps stay separate.</p>
+<p>We count stops between movements, excluding time before departure and after arrival. 0 RPM means the car reported no engine rotation. These stops can be shorter than the ones in Driving events.</p>
+<p>Fuel estimates use only distance with matching fuel readings. We need at least 1 km with both readings. Estimates can be inaccurate.</p>
+<button id="done">Done</button></dialog>
+<script>
+const q=s=>document.querySelector(s),fixture=q('#fixture'),dialog=q('dialog'),ranges=['Stopped','>0–30','>30–60','>60–90','>90']
+let selected=2,gaps=false
+const row=(label,value)=>`<div class="row"><span>${label}</span><b>${value}</b></div>`
+function choose(i){
+ selected=i
+ document.querySelectorAll('.band').forEach((b,n)=>b.setAttribute('aria-pressed',n===i))
+ const km=[0,1,3.9,gaps?4.4:5.5,1.6][i]
+ const fuel=[0,.15,.39,gaps?.396:.495,.165][i]
+ const heading=i?ranges[i]+' km/h':'Stopped'
+ const unavailable=gaps&&[1,2,4].includes(i)
+ const estimate=unavailable?'Unavailable':'≈ '+(100*fuel/km).toFixed(1)+' L/100 km'
+ q('#reading').innerHTML=`<strong>${heading} · ${minutes(i)} min</strong>`+row('Distance',i?'≈ '+km.toFixed(2)+' km':'0 km')+(i?row('Fuel use',estimate)+
+ (gaps&&i===1?'<p class="warn">Only 0.50 of 1.00 km had fuel readings.</p>':unavailable?'<p class="warn">No matching fuel readings at these speeds.</p>':(gaps?'<p class="warn">Provisional estimate</p>':'')):'')
+}
+function minutes(i){return Math.round((gaps?[180,240,360,240,60]:[238,239,358,299,60])[i]/60)}
+function populate(){
+ gaps=fixture.value==='Gaps'
+ const older=fixture.value==='Older'
+ q('#totals').textContent='20 min · ≈ '+(gaps?'10.90':'12.00')+' km'+(gaps?' · Incomplete':'')
+ q('#legacy').hidden=!older;q('#results').hidden=older
+ q('#notice').className=gaps?'warn':'muted'
+ q('#notice').innerHTML=gaps?'Partial trip · Some stops and fuel readings may be missing.':'16 min moving · ≈ 10.0 L/100 km<br><span class="warn">Fuel estimates are provisional</span>'
+ q('#unknown').textContent='Unclassified · '+(gaps?'2 min':'6 s')
+ q('#bars').innerHTML=ranges.map((r,i)=>`<button class="band" data-band="${i}" aria-label="${i?r+' km/h':r}, ${minutes(i)} min"><span>${r}</span><span class="track"><span class="fill" style="width:${100*minutes(i)/6}%"></span></span><b>${minutes(i)} min</b></button>`).join('')
+ q('#stops').innerHTML=`<h3>Waiting between movements</h3>
+ <div class="split"><div><small>Stops observed</small><b>${gaps?2:3}</b></div><div><small>Longest wait</small><b>2 min</b></div></div>
+ ${row('Engine running',gaps?'1 min':'3 min')}${row('0 RPM recorded','1 min')}${row('Engine status unknown',gaps?'1 min':'0 min')}`
+ choose(gaps?2:3)
+}
+function expand(on){
+ q('#panel').hidden=!on
+ q('#patterns').setAttribute('aria-expanded',on);q('#patterns span').textContent=on?'⌄':'›'
+ if(on)q('#patternCard').scrollIntoView({block:'start'})
+ else q('main').scrollTop=0
+}
+function show(tab){
+ const history=tab==='Trip History'
+ q('#title').textContent=history?tab:'Trip report'
+ q('#history').hidden=!history;q('#back').hidden=q('nav').hidden=history
+ q('#trip').hidden=tab!=='Habits'
+ q('#other').hidden=history||tab==='Habits'
+ q('#other').innerHTML=tab==='Health'?'<h1>Vehicle health</h1><p>No health report in this preview.</p>':'<h1>Ownership efficiency</h1><p>Trip totals are outside this preview.</p>'
+ document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))
+ q('main').scrollTop=0
+}
+q('#open').onclick=()=>{show('Habits');expand(false)}
+q('#patterns').onclick=()=>expand(q('#panel').hidden)
+q('#back').onclick=()=>show('Trip History')
+q('nav').onclick=e=>show(e.target.closest('button')?.dataset.tab||'Habits')
+q('#bars').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.band)}
+q('#info').onclick=()=>dialog.showModal()
+q('#done').onclick=()=>dialog.close()
+dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+fixture.onchange=()=>{
+ populate();show('Habits');expand(true);scrollTo(0,0)
+ q('#open').innerHTML=`<span class="row">Dec 27, 2026, 8:10 AM <span class="accent">›</span></span>${q('#totals').textContent}<p>Driver · 2020 Lexus NX 300</p>`
+}
+q('#theme').onclick=()=>{q('#theme').textContent=document.body.classList.toggle('light')?'Dark mode':'Light mode';scrollTo(0,0)}
+q('#reset').onclick=()=>{document.body.classList.remove('light');q('#theme').textContent='Light mode';fixture.selectedIndex=0;fixture.onchange();expand(false);show('Trip History');scrollTo(0,0)}
+q('#reset').click()
+</script>
