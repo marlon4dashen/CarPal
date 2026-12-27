@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarPal · Trip History · Design preview</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--canvas:#0e1017;--top:#0e1b21;--card:#1c222b;--line:#ffffff22;--ink:#f8fbff;--soft:#bbc3cb;--accent:#65e3ff;--warn:#ffca65;--tint:#66e4ff20;--bar:#27292c}
+.light{color-scheme:light;--canvas:#f1f4f8;--top:#e6f5fa;--card:white;--line:#172b431b;--ink:#101b29;--soft:#495961;--accent:#006782;--warn:#854900;--tint:#00678213;--bar:#f9fbfd}
+body{font:1rem/1.32 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0;color:var(--ink);background:#393f48}
+button,input,select{font:inherit;color:inherit;min-width:44px;min-height:44px;border:none;background:transparent;padding:0}
+button,select{cursor:pointer;color:var(--accent);font-weight:550}
+button:disabled{cursor:default;color:var(--soft)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+[hidden]{display:none!important}
+#device{width:min(100%,402px);height:min(874px,100dvh);display:flex;flex-direction:column;background:linear-gradient(160deg,var(--top),var(--canvas) 35%);margin:0 auto;position:relative;overflow:hidden}
+#tools{display:grid;grid-template-columns:auto auto;gap:8px;padding:16px;background:var(--canvas);border:1px solid var(--line);border-radius:18px;width:214px;margin:12px auto}
+#tools>*:nth-child(-n+2){grid-column:1/-1}
+#tools button,#tools select{background:var(--card);border-radius:10px;padding:0 8px}
+#tools label{font-size:.85rem;color:var(--soft)}
+@media(min-width:900px){#tools{position:fixed;left:calc(50% + 223px);top:0}}
+@media(min-height:900px) and (min-width:480px){#device{margin-top:12px;border-radius:32px}}
+header,.row,.tools,.tabbar,.sheetbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,.sheetbar{padding:6px 14px;font-size:1.055rem}
+#tools{width:248px}main{padding:0 16px 32px;overflow:auto;flex:1}
+h1,h2,p{margin:0}h1{font-size:1.75rem;letter-spacing:-.035em}h2{font-size:1.2rem}
+header{padding:12px 16px 0}p,small{color:var(--soft);font-size:.9rem}
+.row{flex-wrap:wrap}article,#insights,dialog{background:var(--card);border-radius:20px;border:1px solid var(--line);padding:0 15px;margin-top:12px}
+#insights{width:100%;min-height:52px;border-radius:15px}
+.open{color:var(--ink);text-align:left;width:100%;padding:14px 0 6px;font-weight:400;display:grid;gap:8px}
+.arrow{color:var(--soft);font-size:1.25rem;line-height:1}
+footer{border-top:1px solid var(--line);font-size:.91rem}
+.role{max-width:100%;text-align:right}
+.accent,#count{color:var(--accent)}.warn{color:var(--warn)}
+.stats{font-size:1.08rem;font-weight:600;font-variant-numeric:tabular-nums}
+svg{width:112px;height:64px;border-radius:11px;background:#284254;border:1px solid var(--line)}
+.stats{display:grid;gap:4px}
+.stats small{font-weight:500}
+dialog{color:var(--ink);padding:16px;margin:auto;width:min(370px,94vw);max-height:92dvh}
+dialog::backdrop{background:#02060eb3}
+input,dialog select{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--canvas);padding:0 10px;margin-top:6px}
+label{display:block;flex:1;color:var(--soft)}
+fieldset{border:0;padding:0;margin:18px 0}legend{font-weight:600;margin-bottom:6px}
+#apply{border-radius:14px;margin-top:14px;width:100%;background:var(--accent);color:var(--canvas)}
+#apply:disabled{opacity:.5}
+#banner{margin-top:8px}#summary{line-height:1.5}#empty{padding:36px 0;text-align:center}
+#page{padding:16px}#page p{margin:12px 0}
+#tools label{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+#tools input{width:20px;min-width:20px;margin:0}
+#clearAll{font-size:.9rem}
+</style>
+<div id="device">
+<header><h1>Trip History</h1><button id="filters">Filters</button></header>
+<main>
+<div id="history">
+<p class="accent">Simulated trips</p>
+<button id="insights" class="row"><span>Driving insights</span><span aria-hidden="true">↗</span></button>
+<div class="row"><small id="count" aria-live="polite"></small><button id="clearAll">Clear filters</button></div>
+<p id="summary"></p><p role="status" id="banner"></p>
+<div id="list"></div></div>
+<div id="page" hidden></div>
+</main></div>
+<aside id="tools"><b>Trip History · Preview</b><small>Fictional drives and illustrative maps. Changes last until reset or reload.</small>
+<button id="reset">Reset</button><button id="theme">Light mode</button>
+<label><input id="fail" type="checkbox">Fail next save</label>
+<label><input id="none" type="checkbox">No saved trips</label></aside>
+<dialog aria-labelledby="heading">
+<form novalidate>
+<div class="row"><button id="cancel" type="button">Cancel</button><h2 id="heading">Filters</h2><button type="reset">Clear</button></div>
+<label>Travel mode<select name="role"></select></label>
+<div id="ranges"></div>
+<p>Trips must match all filters. Limits include both ends. A distance filter skips trips with no distance.</p>
+<p id="invalid" class="warn" role="alert"></p>
+<button id="apply" aria-live="polite">Show trips</button>
+</form></dialog>
+<script>
+const q=s=>document.querySelector(s),form=q('form'),sheet=q('dialog'),roles=['Unconfirmed','Driver','Passenger','Transit']
+const fixtures=[
+ ['Dec 26, 2026, 8:13 PM',0,20,12.73,'Temperature peaked at 88°C',0,'North York, ON'],
+ ['Dec 25, 2026, 4:32 PM',1,35,24,'Needs attention',2,'Barrie, ON','Incomplete'],
+ ['Dec 24, 2026, 9:01 AM',2,12,5,'Travel recorded',0,null],
+ ['Dec 23, 2026, 5:44 PM',1,8,2,'No anomaly observed',0,null],
+ ['Dec 22, 2026, 2:15 PM',3,25,null,'Travel recorded',0,null,'Incomplete']
+].map(([date,role,min,km,title,events,region,note],id)=>({date,role,min,km,title,events,region,note,id}))
+const options=roles.map((r,i)=>`<option value="${i}">${r}</option>`).join('')
+q('form select').innerHTML='<option value="">Any</option>'+options
+q('#ranges').innerHTML=['Duration (min)','Distance (km)'].map((name,i)=>`<fieldset><legend>${name}</legend><div class="row">${['From','To'].map((label,j)=>`<label>${label}<input type="number" inputmode="decimal" min="0" step="any" name="v${2*i+j}" placeholder="Any"></label>`).join('')}</div></fieldset>`).join('')
+let rows,filters={}
+function result(f){
+ return q('#none').checked?[]:rows.filter(t=>(f.role==null||f.role===t.role)&&[t.min,t.km].every((n,i)=>{
+ const a=f['v'+2*i],b=f['v'+(2*i+1)]
+ return (a==null||n!=null&&n>=a)&&(b==null||n!=null&&n<=b)
+ }))
+}
+function previewMap(t){
+ if(!t.region)return ''
+ const barrie=t.id===1
+ return `<svg viewBox="0 0 112 64" aria-label="Trip area near ${t.region}" role="img">
+ <defs><pattern id="roads${t.id}" width="16" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(${barrie?25:-14})"><path d="M0 0H16V11H0Z M6 0V11M0 6H16" fill="none" stroke="#647684" stroke-width=".7"/></pattern></defs>
+ <path fill="#266052" d="${barrie?'M0 25L28 4L72 0L87 12L111 5V0H0Z M0 49L36 64H0Z':'M11 0L20 9L13 16L37 34L32 46L49 64H31L18 44L27 36L4 18L11 8L5 0Z M75 0Q111 23 78 64H96Q123 23 86 0Z'}"/>
+ <path fill="url(#roads${t.id})" d="M0 0H112V64H0Z"/>
+ <path stroke="#9bb1be" fill="none" stroke-width="1.4" d="${barrie?'M0 7L112 56M12 64L42 0M55 64L86 0M0 34L68 64':'M-5 27L107 0M25 64L112 41M9 0L26 64M73 0L88 64'}"/>
+ <path stroke="#e5b465" stroke-width="2.6" fill="none" d="${barrie?'M33 70Q18 40 40 27T57 -6':'M-2 50C24 59 87 34 115 39M54 -2L69 68'}"/>
+ ${barrie?'<path d="M112 15L83 27Q54 27 67 39L89 48L112 64Z" fill="#196995"/>':''}
+ <text x="56" y="33" dy=".3em" font-size="12" font-weight="650" text-anchor="middle" fill="white" stroke="#142735" stroke-width="3.5" paint-order="stroke">${t.region}</text>
+ </svg>`
+}
+const distance=t=>t.km==null?'Distance unavailable':'≈ '+t.km.toFixed(2)+' km'
+const events=t=>t.events+(t.events===1?' event':' events')
+const tripCount=n=>n+(n===1?' trip':' trips')
+function render(message=''){
+ const data=result(filters),labels=filters.role==null?[]:[roles[filters.role]]
+ ;['min','km'].forEach((unit,i)=>{
+ const a=filters['v'+2*i],b=filters['v'+(2*i+1)]
+ if(a!=null||b!=null)labels.push((a==null?'Up to '+b:b==null?a+'+':a+'–'+b)+' '+unit)
+ })
+ q('#filters').textContent=labels.length?'Filters ('+labels.length+')':'Filters'
+ q('#count').textContent=tripCount(data.length)
+ q('#clearAll').hidden=!labels.length
+ q('#summary').textContent=labels.join(' · ')
+ q('#banner').textContent=message
+ q('#list').innerHTML=data.map(t=>`<article>
+ <button class="open" data-id="${t.id}">
+ ${!t.id?'<small class="accent">Latest trip</small>':[2,4].includes(t.id)?'<small>Phone trip</small>':''}
+ <span class="row"><b>${t.date}</b><span class="arrow" aria-hidden="true">›</span></span>
+ <span class="row"><span class="stats">${distance(t)}<small>${t.min} min</small></span>${previewMap(t)}</span>
+ <span class="${t.events||t.note?'warn':''}">${t.events?'⚠ ':''}${t.title}${t.note?' · '+t.note:''}</span>
+ </button>
+ <footer class="row"><small>${events(t)}</small><select class="role" aria-label="Travel mode for ${t.date}" data-id="${t.id}">${options.replace('value="'+t.role+'"','value="'+t.role+'" selected')}</select></footer>
+ </article>`).join('')||`<div id="empty"><h2>${q('#none').checked?'No trips yet':'No matching trips'}</h2><p>${q('#none').checked?'Enable phone detection in Settings or drive with a verified adapter.':'Try changing or clearing your filters.'}</p></div>`
+}
+function preview(){
+ const draft={}
+ for(const [k,v] of new FormData(form))if(v!=='')draft[k]=Number(v)
+ const error=!form.checkValidity()?'Use zero or a positive number.':draft.v0>draft.v1||draft.v2>draft.v3?'The first number must be no higher than the second.':''
+ q('#invalid').textContent=error
+ q('#apply').disabled=!!error
+ q('#apply').textContent=error?'Show trips':'Show '+tripCount(result(draft).length)
+ return draft
+}
+q('#filters').onclick=()=>{
+ for(const el of form.elements)if(el.name)el.value=filters[el.name]??''
+ preview();sheet.showModal()
+}
+q('#cancel').onclick=()=>sheet.close()
+form.oninput=preview
+form.onreset=()=>queueMicrotask(preview)
+form.onsubmit=e=>{e.preventDefault();filters=preview();sheet.close();render();q('main').scrollTop=0}
+q('#clearAll').onclick=()=>{filters={};render()}
+q('#list').onchange=e=>{
+ const t=rows[e.target.dataset.id]
+ if(q('#fail').checked){
+ q('#fail').checked=false;e.target.value=t.role
+ q('#banner').textContent='Couldn’t save travel mode. Try again.';q('#banner').scrollIntoView({block:'nearest'});return
+ }
+ t.role=Number(e.target.value)
+ render(result(filters).includes(t)?'':'Travel mode saved. This trip no longer matches your filters.')
+ q('.role[data-id="'+t.id+'"]')?.focus({preventScroll:true})
+}
+let position=0
+function page(t){
+ position=q('main').scrollTop
+ q('header').hidden=q('#history').hidden=true
+ q('#page').hidden=false
+ q('#page').innerHTML='<button id="back">‹ Trip History</button>'+(t?`<h1>Trip report</h1><p>${t.date} · ${roles[t.role]}</p><h2>${distance(t)} · ${t.min} min</h2><p>${t.title} · ${events(t)} ${t.note||''}</p>`:'<h1>Driving insights</h1><p>Simulation · 2020 Lexus NX 300</p><p>History filters don’t change your driving insights.</p>')
+ q('#back').onclick=back;q('main').scrollTop=0;q('#back').focus()
+}
+function back(){q('header').hidden=q('#history').hidden=false;q('#page').hidden=true;q('main').scrollTop=position}
+q('#list').onclick=e=>{const b=e.target.closest('.open');if(b)page(rows[b.dataset.id])}
+q('#insights').onclick=()=>page()
+q('#theme').onclick=()=>q('#theme').textContent=document.body.classList.toggle('light')?'Dark mode':'Light mode'
+q('#none').onchange=()=>{back();filters={};render();scrollTo(0,0)}
+q('#reset').onclick=()=>{
+ rows=structuredClone(fixtures);filters={};position=0;back()
+ q('#none').checked=q('#fail').checked=false
+ document.body.classList.remove('light');q('#theme').textContent='Light mode';render();scrollTo(0,0)
+}
+q('#reset').click()
+</script>

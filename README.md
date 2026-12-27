@@ -28,7 +28,7 @@ Open **Trip History** and choose a report. **Habits** maps recorded speed change
 ## What you can do
 
 - Rotate, tilt and zoom the Lexus NX 300. Enable interactive mode to inspect the engine, electrical system, emissions and tires.
-- From Garage, tap **••• → Trip History**. The newest report appears first under **Latest trip**. Review detected events, sensor charts, coverage and next steps. Component evidence belongs to the dated trip.
+- From Garage, tap **••• → Trip History**. The newest report appears first under **Latest trip**. Use the menu on each card to choose Driver, Passenger, Transit or Unconfirmed. A read-only Apple Maps preview shows the general area when the trip has saved GPS points. Map labels depend on zoom and tile availability. Combine travel type, minutes and kilometres in **Filters** to narrow the list without changing Driving insights. Review detected events, sensor charts, coverage and next steps. Component evidence belongs to the dated trip.
 - Enable automatic trips, optional iPhone motion detection, route recording and report notifications in Settings. Tag trips as driver, passenger or transit. Pan and zoom saved routes.
 - Open **••• → Advanced Tools** for trouble codes, emissions readiness, freeze frames, live data and Mode 06 self-tests. These tools share the Bluetooth adapter with trip monitoring.
 
@@ -81,7 +81,7 @@ For a debug preview, use `-useMockAdapter -temporaryHistory -simulateTrip -simul
 
 ## Weekly driving insights
 
-Open **••• → Trip History → Driving insights**. In each vehicle report, choose **Driver** if you drove. The 30-day trends section covers the 30 days ending at the start of this local week. The share of drives under ten minutes appears alongside the previous 30 days once each period has five driver trips. Changing a travel label updates the next view.
+Open **••• → Trip History → Driving insights**. Choose **Driver** on each trip card where you drove. The 30-day trends section covers the 30 days ending at the start of this local week. The share of drives under ten minutes appears alongside the previous 30 days once each period has five driver trips. Changing a travel label updates the next view.
 
 CarPal groups repeat warnings across checked drives even when the driver is unknown. One stored warning may appear more than once. Phone-only, passenger and transit trips are excluded. Closely spaced readings can show time stopped with the engine running. Recording usually starts after movement, so pre-drive waiting may be unavailable. With saved routes, the app can show typical duration for a repeated journey on at least three days. All comparisons stay on the phone.
 

@@ -4,6 +4,8 @@ import Charts
 
 struct TripHistory: View {
     @Query private var rows: [TripRecord]
+    @State private var filters = HistoryFilters()
+    @State private var filtering = false
     let vehicle: UUID
     let simulated: Bool
     let monitor: TripMonitor
@@ -55,55 +57,49 @@ struct TripHistory: View {
                         }
                     }.buttonStyle(.plain).accessibilityIdentifier("trip.insights")
                 }
-                ForEach(rows) { row in
-                    let latest = row.id == rows.first?.id
-                    Button { open(row.id) } label: {
-                        CarPalCard {
-                            VStack(alignment: .leading, spacing: 8) {
-                                if latest {
-                                    HStack {
-                                        Text("Latest trip").font(.carPalEyebrow)
-                                        Spacer()
-                                        Text("\(row.eventCount) \(row.eventCount == 1 ? "event" : "events")").font(.caption)
-                                        Image(systemName: "chevron.right").font(.caption.bold())
-                                    }.foregroundStyle(CarPalColor.accent)
-                                }
-                                if row.vehicleID == TripMonitor.personalID {
-                                    Label("Phone trip", systemImage: "iphone").font(.caption)
-                                }
-                                Text(row.start.formatted()).font(.headline)
-                                if latest, let trip = row.trip {
-                                    let brief = trip.brief
-                                    Label(brief.title, systemImage: brief.attention ? "exclamationmark.triangle.fill" : "waveform.path.ecg")
-                                        .foregroundStyle(brief.attention ? CarPalColor.warning : CarPalColor.accent)
-                                    Text(trip.detail).font(.subheadline)
-                                } else {
-                                    Text(row.detail.contains("Incomplete") ? (row.trip?.detail ?? row.detail) : row.detail).font(.subheadline)
-                                    Label("\(row.title) · \(row.eventCount) \(row.eventCount == 1 ? "event" : "events")",
-                                          systemImage: row.eventCount > 0 ? "exclamationmark.triangle" : "waveform.path.ecg")
-                                        .foregroundStyle(row.eventCount > 0 ? CarPalColor.warning : CarPalColor.ink)
-                                }
-                            }
+                let visible = filters.count == 0 ? rows : rows.filter { row in
+                    guard let trip = row.trip else { return false }
+                    return filters.matches(HistoryFacts(trip))
+                }
+                if !rows.isEmpty {
+                    HStack {
+                        Text(visible.count == 1 ? "1 trip" : "\(visible.count) trips").font(.subheadline)
+                        Spacer()
+                        if filters.count > 0 {
+                            Button("Clear filters") { filters = HistoryFilters() }.frame(minHeight: 44)
                         }
-                    }.buttonStyle(.plain).accessibilityIdentifier(latest ? "trip.latest" : "trip.row")
+                    }
+                    if filters.count > 0 {
+                        Text(filters.summary).font(.subheadline).foregroundStyle(CarPalColor.secondaryInk)
+                    }
+                    if visible.isEmpty {
+                        ContentUnavailableView("No matching trips", systemImage: "line.3.horizontal.decrease.circle",
+                            description: Text("Change or clear your filters to see more trips."))
+                    }
+                }
+                ForEach(visible) { row in
+                    HistoryCard(row: row, latest: row.id == rows.first?.id) { open(row.id) }
                 }
             }.padding()
         }.background(CarPalCanvas()).navigationTitle("Trip History")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(filters.count == 0 ? "Filters" : "Filters (\(filters.count))") { filtering = true }
+                    .accessibilityIdentifier("history.filters")
+            }
+        }
+        .sheet(isPresented: $filtering) {
+            HistoryFilterSheet(draft: filters, records: rows.compactMap { $0.trip.map(HistoryFacts.init) }) {
+                filters = $0
+            }
+        }
     }
 }
 
 struct TripReport: View {
     let trip: Trip
     let supportsModel: Bool
-    @Environment(\.modelContext) private var context
-    @State private var role: TravelRole?
-    @State private var tagError = false
-    private var selectedRole: TravelRole { role ?? trip.role ?? .unknown }
-    private var comparisonTrip: Trip {
-        var snapshot = trip
-        snapshot.role = selectedRole
-        return snapshot
-    }
+    private var selectedRole: TravelRole { trip.role ?? .unknown }
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var chart = "coolantTemperature"
     private let labels = ["massAirFlow": "Air flow · g/s", "engineFuelRate": "Fuel use · L/h", "coolantTemperature": "Coolant · °C", "vehicleSpeed": "Speed · km/h",
@@ -120,30 +116,17 @@ struct TripReport: View {
                 Text((trip.simulated ? "Simulation • " : "") + trip.identity).font(.headline)
                 Text(trip.start.formatted() + " – " + trip.endTime.formatted(date: .omitted, time: .standard))
                     .font(.subheadline)
-                if trip.phone != nil || trip.hasOBD {
-                    Text("How did you travel?").font(.subheadline)
-                    Picker("Travel mode", selection: Binding(get: { selectedRole }, set: { value in
-                        do {
-                            try TripRecord.tag(trip, role: value, in: context)
-                            role = value
-                            tagError = false
-                        } catch { tagError = true }
-                    })) {
-                        ForEach(TravelRole.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.menu).accessibilityIdentifier("trip.travelMode")
-                    if tagError { Text("Couldn’t save travel mode. Try again.") }
-                }
                 Text(page.rawValue).font(.title2.bold())
                 switch page {
                 case .habits:
                     habits
                 case .health:
-                    DriverBrief(trip: comparisonTrip)
+                    DriverBrief(trip: trip)
                     systems
                 case .efficiency:
                     if trip.hasOBD {
-                        FuelCard(summary: FuelSummary(trip: comparisonTrip), vehicle: trip.vehicleID,
-                                 simulated: trip.simulated, trip: comparisonTrip)
+                        FuelCard(summary: FuelSummary(trip: trip), vehicle: trip.vehicleID,
+                                 simulated: trip.simulated, trip: trip)
                     } else {
                         Text(trip.tripLine(distance: true))
                         Text("Your phone recorded this trip. Fuel use needs readings from the car.")
@@ -233,7 +216,7 @@ struct TripReport: View {
         let driver = selectedRole == .driver
         let analysis = driver ? displayedHabits : nil
         let events = analysis?.events ?? []
-        Text(comparisonTrip.tripLine(distance: true)).font(.subheadline.bold())
+        Text(trip.tripLine(distance: true)).font(.subheadline.bold())
         #if DEBUG
         if driver && trip.hasOBD {
             Toggle("Preview more events", isOn: $previewEvents)
@@ -250,7 +233,7 @@ struct TripReport: View {
             }
         }
         if !driver {
-            Text(selectedRole == .unknown ? "If you drove, choose Driver above to see your driving habits." : "This trip doesn’t count toward your driving habits.")
+            Text(selectedRole == .unknown ? "If you drove, choose Driver in Trip History to see your driving habits." : "This trip doesn’t count toward your driving habits.")
         } else if let data = analysis, data.seconds > 0 {
             CarPalCard {
                 VStack(alignment: .leading, spacing: 12) {
@@ -314,7 +297,7 @@ struct TripReport: View {
         if trip.hasOBD {
             DisclosureGroup("Sensor details") {
                 if selectedRole != .passenger && selectedRole != .transit && trip.vehicleID != TripMonitor.personalID {
-                    DriveComparisonView(trip: comparisonTrip).id(trip.id)
+                    DriveComparisonView(trip: trip).id(trip.id)
                 }
                 Text(trip.coverageSummary).font(.caption)
                 if !trip.observations.isEmpty {

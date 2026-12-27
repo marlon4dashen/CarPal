@@ -85,15 +85,15 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
                 attach("weekly-warning")
             }
             app.navigationBars.buttons.firstMatch.tap()
-            app.buttons["trip.latest"].tap()
-            XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
-            attach(full ? "weekly-trip" : "empty-trip")
-            let mode = app.buttons["trip.travelMode"]
+            let mode = app.buttons["trip.travelMode"].firstMatch
             XCTAssertTrue(mode.waitForExistence(timeout: 4))
             mode.tap()
             attach(full ? "role-menu" : "light-role-menu")
             app.buttons["Driver"].tap()
             XCTAssertTrue(app.buttons["Driver"].waitForNonExistence(timeout: 4))
+            app.buttons["trip.latest"].tap()
+            XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
+            attach(full ? "weekly-trip" : "empty-trip")
             if full { XCTAssertTrue(app.buttons["trip.focusEvent"].firstMatch.waitForExistence(timeout: 4)) }
             attach(full ? "role-driver" : "light-role-driver")
             if full {
@@ -638,11 +638,17 @@ extension NX300Vehicle3DJourneyTests {
         XCTAssertTrue(chip.waitForNonExistence(timeout: 4))
         control.tap()
         XCTAssertTrue(chip.waitForExistence(timeout: 4))
-        app.buttons["trip.travelMode"].tap()
+        app.navigationBars["Trip report"].buttons.firstMatch.tap()
+        app.buttons["trip.travelMode"].firstMatch.tap()
         app.buttons["Passenger"].tap()
+        latest.tap()
+        XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
         XCTAssertTrue(toggle.waitForNonExistence(timeout: 4))
-        app.buttons["trip.travelMode"].tap()
+        app.navigationBars["Trip report"].buttons.firstMatch.tap()
+        app.buttons["trip.travelMode"].firstMatch.tap()
         app.buttons["Driver"].tap()
+        latest.tap()
+        XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
         XCTAssertTrue(toggle.waitForExistence(timeout: 4))
         XCTAssertFalse(chip.exists)
         control.tap()
@@ -1577,5 +1583,50 @@ extension NX300Vehicle3DJourneyTests {
         fuelHelp("About readings before driving", capture: "Departure-help", in: app)
         app.swipeUp()
         attach("Before-driving")
+    }
+}
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testHistoryFilters() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-useMockAdapter", "-simulateTrip", "-temporaryHistory", "-simulateInsights", "-simulateHabits"]
+        app.launch()
+        registerIfNeeded(app)
+        app.buttons["garage.actions"].tap()
+        app.buttons["Trip History"].tap()
+        let latest = app.buttons["trip.latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 8))
+        attach("History")
+        let role = app.buttons["trip.travelMode"].firstMatch
+        role.tap()
+        attach("Role")
+        app.buttons["Driver"].tap()
+        latest.tap()
+        XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
+        XCTAssertFalse(role.exists)
+        attach("Report")
+        app.navigationBars["Trip report"].buttons.firstMatch.tap()
+        XCTAssertTrue(role.label.contains("Driver"))
+        app.buttons["history.filters"].tap()
+        app.buttons["history.role"].tap()
+        app.buttons["Driver"].tap()
+        let minimum = app.textFields["Duration (min) from"]
+        minimum.tap()
+        minimum.typeText("10")
+        let maximum = app.textFields["Distance (km) to"]
+        maximum.tap()
+        maximum.typeText("12")
+        app.navigationBars["Filters"].tap()
+        attach("Filters")
+        let apply = app.buttons["history.apply"]
+        tap(apply, in: app)
+        XCTAssertTrue(latest.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["trip.row"].firstMatch.waitForExistence(timeout: 5))
+        attach("Filtered")
+        app.buttons["Clear filters"].tap()
+        XCTAssertTrue(latest.waitForExistence(timeout: 4))
+        XCTAssertTrue(role.label.contains("Driver"))
     }
 }

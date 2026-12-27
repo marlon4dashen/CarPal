@@ -62,7 +62,7 @@ struct DrivingInsightsView: View {
                     }
                     if data.current.count == 0 {
                         ContentUnavailableView("No driver trips in the previous 30 days", systemImage: "steeringwheel",
-                            description: Text("Open a trip with car readings and choose Driver if you drove. New trips appear next week."))
+                            description: Text("In Trip History, choose Driver for trips you drove with car readings. New trips appear next week."))
                     }
                     if let route {
                         CarPalCard {
@@ -105,7 +105,7 @@ struct DrivingInsightsView: View {
                     CarPalInfo(title: "About weekly counts", message: "Both weeks end at the same day and time. Only recorded parts of trips marked Driver count. A dash means there’s no data to compare.")
                 }
                 if thisWeek.drives + lastWeek.drives == 0 {
-                    Text("Choose Driver on a trip with recent speed readings to see your weekly counts.")
+                    Text("In Trip History, choose Driver for trips with recent speed readings to see your weekly counts.")
                         .font(.callout).foregroundStyle(.secondary)
                 } else {
                     Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
