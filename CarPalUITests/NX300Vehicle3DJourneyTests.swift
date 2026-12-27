@@ -1554,3 +1554,25 @@ extension NX300Vehicle3DJourneyTests {
         attach("A01-week-scrolled")
     }
 }
+
+extension NX300Vehicle3DJourneyTests {
+    @MainActor
+    func testTripWarmUp() {
+        let app = fuelFixture(["-simulateWarmup"])
+        XCTAssertTrue(fuelText("Trip breakdown", in: app).waitForExistence(timeout: 5))
+        attach("Cost")
+        app.buttons["Time"].firstMatch.tap()
+        attach("Time")
+        app.buttons["Fuel"].firstMatch.tap()
+        XCTAssertTrue(fuelText("0.06 L", in: app).exists)
+        attach("Fuel")
+        fuelHelp("About trip breakdown", capture: "Breakdown-help", in: app)
+        tapFuelControl(app.buttons["Next reading"], in: app)
+        attach("Temperature")
+        fuelHelp("About engine temperature", capture: "Temperature-help", in: app)
+        XCTAssertTrue(fuelText("0.03 L", in: app).exists)
+        fuelHelp("About readings before driving", capture: "Departure-help", in: app)
+        app.swipeUp()
+        attach("Before-driving")
+    }
+}

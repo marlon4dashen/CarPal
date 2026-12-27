@@ -22,4 +22,4 @@ For owner review, consider whether the observed temperature and elapsed time ans
 | No price | Add fuel price applies a simulated price for this preview only. |
 | Reset | Returns to Complete in dark mode with Cost selected. |
 
-Browser walkthrough at 390 × 844 with simulated data. The original PM and UX reviews refer to draft 1. No production changes.
+Browser walkthrough at 390 × 844 with simulated data. The original PM and UX reviews refer to draft 1. The browser prototype uses synthetic data. See [native implementation](native.md) for the app.

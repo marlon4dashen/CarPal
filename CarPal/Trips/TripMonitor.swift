@@ -258,8 +258,14 @@ final class TripMonitor {
     private var loadedMock = false
     private var generation = 0
     private var seeded = false
+    private var parkedDeparture: DepartureEvidence?
+
+    private func discardParkedDeparture() {
+        parkedDeparture = nil
+    }
 
     func forget() {
+        discardParkedDeparture()
         configurePhone(false)
         configureRoutes(false)
         generation += 1
@@ -291,6 +297,7 @@ final class TripMonitor {
 
     func pause() {
         defer { updateGPS() }
+        discardParkedDeparture()
         session.candidate = nil
         if let active = session.active, !active.interrupted {
             if active.hasOBD { session.active?.diagnostics?.adapterGaps += 1 }
@@ -320,6 +327,7 @@ final class TripMonitor {
         let id = vehicle?.id ?? Self.personalID
         let name = vehicle.map { [$0.modelYear, $0.make, $0.variant.isEmpty ? $0.model : $0.variant].joined(separator: " ") } ?? "Phone trip"
         if loadedID != id || simulated != loadedMock {
+            discardParkedDeparture()
             pause()
             if let old = session.close(reason: .vehicleChanged) { pending = old }
             saveCheckpoint()
@@ -377,7 +385,10 @@ final class TripMonitor {
         var garageAttemptedGeneration: Int?
         var rotation = 0
         while !Task.isCancelled && generation == token {
-            if verifiedGeneration != manager.connectionGeneration { signals = [] }
+            if verifiedGeneration != manager.connectionGeneration {
+                signals = []
+                discardParkedDeparture()
+            }
             if let last = session.active?.last.time, !signals.isEmpty,
                Date.now.timeIntervalSince(last) > session.sampleLimit {
                 signals = []
@@ -385,6 +396,7 @@ final class TripMonitor {
             }
             if pending != nil { saveCheckpoint() }
             if pending != nil || blocked || vin.count != 17 {
+                discardParkedDeparture()
                 expire()
                 if blocked { status = "Paused for diagnostics" }
                 if vin.count != 17 { status = "A verified VIN is required" }
@@ -439,6 +451,7 @@ final class TripMonitor {
                     try Task.checkCancellation()
                     guard generation == token, connection == manager.connectionGeneration else { continue }
                     if let problem = Self.identityProblem(identity.vin, expected: vin) {
+                        discardParkedDeparture()
                         expire()
                         status = problem
                         await manager.waitForAdapter(upTo: .seconds(30))
@@ -475,6 +488,7 @@ final class TripMonitor {
                 if let value = initial?.value, value.isFinite, speed.id != "vehicleSpeed" || value >= 0 {
                     values[speed.id] = value
                 }
+                if !monitoring && values["vehicleSpeed"] == nil { discardParkedDeparture() }
                 // An idle, verified foreground session can collect Garage data once.
                 // A moving car or an active trip always keeps the normal sampling cadence.
                 if !monitoring, values["vehicleSpeed"] == 0, foreground,
@@ -494,18 +508,26 @@ final class TripMonitor {
                 var observation = FuelObservation(type: plan.type)
                 var scheduledExtra: String?
                 var rotationWidth: Int?
+                var parkedRuntime: Int?
                 // Capture movement before slow auxiliary reads. Rotate secondary PIDs within a short budget.
-                if monitoring || (values["vehicleSpeed"] ?? 0) > 0 {
+                let driving = monitoring || (values["vehicleSpeed"] ?? 0) > 0
+                let parkedReader = reader as? StandardOBDDiagnosticService
+                let parked = !driving && combustion && values["vehicleSpeed"] == 0 && parkedReader != nil
+                if driving || parked {
+                    // 019D must follow speed within one second, before auxiliary reads.
                     if plan.flow, let fuelReader {
                         let reply = try await fuelReader.readFuelPID(0x9D)
                         observation.profileGasoline = plan.type == nil ? plan.profileGasoline : nil
                         observation.capture(reply, delay: Date.now.timeIntervalSince(timestamp))
                     }
+                    if parked {
+                        parkedRuntime = try? await parkedReader?.readEngineRuntimeSeconds()
+                    }
                     let fuelSignal = signals.contains { $0.id == "engineFuelRate" } ? "engineFuelRate" : "massAirFlow"
                     let core = ["engineRPM", "coolantTemperature", fuelSignal]
                     let extras = signals.filter { !core.contains($0.id) && $0.id != speed.id }
-                    var sweep = signals.filter { core.contains($0.id) && $0.id != speed.id }
-                    if !extras.isEmpty {
+                    var sweep = signals.filter { core.contains($0.id) && $0.id != speed.id && (driving || $0.id != "massAirFlow") }
+                    if driving, !extras.isEmpty {
                         let extra = extras[rotation % extras.count]
                         scheduledExtra = extra.id
                         rotationWidth = extras.count
@@ -519,7 +541,7 @@ final class TripMonitor {
                             values[signal.id] = reading.value
                         }
                     }
-                    if plan.tank, let fuelReader, Date.now >= nextTank, Date.now.timeIntervalSince(timestamp) < 5 {
+                    if driving, plan.tank, let fuelReader, Date.now >= nextTank, Date.now.timeIntervalSince(timestamp) < 5 {
                         let tank = try await fuelReader.readFuelPID(0x2F)
                         if tank.received, Set(tank.payloads).count == 1, let hex = tank.payloads.first {
                             observation.tank = UInt8(hex, radix: 16)
@@ -539,8 +561,27 @@ final class TripMonitor {
                 if observation.type != nil || observation.tank != nil || observation.outcome != nil {
                     frame.fuelObservation = observation
                 }
+                if !monitoring, session.active == nil, frame.speed == 0 {
+                    if let parkedRuntime, (frame.rpm ?? 0) > 0,
+                       Date.now.timeIntervalSince(timestamp) <= 10 {
+                        // Constant-size accumulator preserves the start even on long warm-ups.
+                        if parkedDeparture?.append(frame, runtime: parkedRuntime) != true {
+                            parkedDeparture = DepartureEvidence(frame: frame, runtime: parkedRuntime)
+                        }
+                    } else {
+                        discardParkedDeparture()
+                    }
+                }
                 pending = session.receive(frame, vehicle: id, name: name, simulated: simulated,
                                           combustion: combustion, background: background)
+                if (!wasActive || parkedDeparture != nil), session.active != nil {
+                    if let parkedDeparture, let departure = session.active?.start,
+                       departure > parkedDeparture.lastObservedAt,
+                       departure.timeIntervalSince(parkedDeparture.lastObservedAt) <= 10 {
+                        session.active?.preDeparture = parkedDeparture
+                    }
+                    discardParkedDeparture()
+                }
                 if !simulated, session.active?.vehicleID == id {
                     session.active?.diagnostics?.airflowAdvertised = signals.contains { $0.id == "massAirFlow" }
                     session.active?.diagnostics?.fuelRateAdvertised = signals.contains { $0.id == "engineFuelRate" }
@@ -578,10 +619,11 @@ final class TripMonitor {
                     nextCodes = Date.now.addingTimeInterval(120)
                 }
                 let slow = (values["vehicleSpeed"] ?? 100) < 15
-                try await Task.sleep(for: .seconds(monitoring ? (slow ? 2 : 4) : 6))
+                try await Task.sleep(for: .seconds(monitoring ? (slow ? 2 : 4) : parkedDeparture != nil ? 3 : 6))
             } catch {
                 if Task.isCancelled || generation != token { return }
                 signals = []
+                discardParkedDeparture()
                 expire()
                 status = endingAfterStop ? "Stopped • Finishing trip" : "Waiting for adapter readings"
                 await manager.waitForAdapter(upTo: .seconds(15))
@@ -594,6 +636,25 @@ final class TripMonitor {
         let args = ProcessInfo.processInfo.arguments
         if let flag = args.firstIndex(of: "-garageWeeklyFixture"), args.indices.contains(flag + 1) {
             try simulateGarageWeek(id, name, context, scenario: args[flag + 1])
+            return
+        }
+        if args.contains("-simulateWarmup") {
+            let start = Date.now.addingTimeInterval(-1500)
+            FuelCard.seedPrice(id, start: start.addingTimeInterval(-60), priced: true)
+            var trip = Trip(id: UUID(), vehicleID: id, name: name, simulated: true, start: start,
+                            last: TripFrame(time: start, values: [:]))
+            for t in stride(from: -125, through: 1200, by: 5) {
+                let parked = t < 0 || (420...660).contains(t)
+                let temp = min(88, 18 + Double(t) * 62 / 360)
+                let values = ["vehicleSpeed": parked ? 0.0 : 48, "engineRPM": parked ? 900 : 1600,
+                              "coolantTemperature": temp, "engineFuelRate": parked ? 0.9 : 6.5]
+                let frame = TripFrame(time: start.addingTimeInterval(Double(t)), values: values)
+                if t == -125 { trip.preDeparture = DepartureEvidence(frame: frame, runtime: 8) }
+                else if t < 0 { _ = trip.preDeparture?.append(frame, runtime: 133 + t) }
+                else { trip.record(frame) }
+            }
+            trip.finish(incomplete: false)
+            try TripRecord.save(trip, in: context)
             return
         }
         if args.contains("-simulate019D") {

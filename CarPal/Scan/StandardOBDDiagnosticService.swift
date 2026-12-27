@@ -77,6 +77,18 @@ actor StandardOBDDiagnosticService: CapabilityScanning, OBDCapabilityDiscovering
         }
     }
 
+    // PID 011F is deliberately outside the live-data catalogue: it is sampled
+    // only in an already verified parked monitoring session.
+    func readEngineRuntimeSeconds() async throws -> Int? {
+        guard supportedPIDs.contains(0x1F) else { return nil }
+        return try await scheduler.withExclusiveLease(named: "Predeparture runtime") { session in
+            let response = try await session.execute(ELMCommandRequest("011F", allowsNoData: true))
+            let payloads = self.parser.modePayloads(responseMode: 0x41, pid: 0x1F, in: response)
+            guard Set(payloads).count == 1, let bytes = payloads.first, bytes.count == 2 else { return nil }
+            return Int(UInt16(bytes[0]) << 8 | UInt16(bytes[1]))
+        }
+    }
+
     func discoverSupport() async throws -> OBDSupportReport {
         let discovered = try await scheduler.withExclusiveLease(named: "Discover capabilities") { session in
             try await self.discoverPIDs(in: session)

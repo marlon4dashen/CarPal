@@ -101,6 +101,11 @@ struct FuelCard: View {
     }
 
     var body: some View {
+        if !weekly, let trip, let evidence = trip.evidence {
+            TripEfficiency(trip: trip, evidence: evidence, summary: summary, cost: amount) {
+                editing = true
+            }
+        }
         CarPalCard {
             VStack(alignment: .leading, spacing: 12) {
                 if weekly {

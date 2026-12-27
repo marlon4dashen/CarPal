@@ -114,6 +114,8 @@ struct Trip: Codable, Identifiable {
     var route: [RoutePoint]?
     var frames = [TripFrame]()
     var fuel: FuelTotals?
+    var evidence: TripEvidenceSummary?
+    var preDeparture: DepartureEvidence?
     var reportedFuelType: UInt8?
     var lastTank: TankReading?
     var attemptedFlow: Bool?
@@ -188,6 +190,7 @@ struct Trip: Codable, Identifiable {
     }
 
     mutating func interrupt() {
+        evidence?.interrupt()
         interrupted = true
         partial = true
         highSince = nil
@@ -205,7 +208,17 @@ struct Trip: Codable, Identifiable {
             }
             if observation.outcome != nil { attemptedFlow = true }
         }
+        let fuelBefore = fuel
         FuelTotals.integrate(previous: last, current: frame, interrupted: interrupted, into: &fuel)
+        let tripStart = self.start
+        if evidence == nil {
+            evidence = TripEvidenceSummary()
+            if count > 0 { evidence?.unknownSeconds = max(0, last.time.timeIntervalSince(tripStart)) }
+        }
+        evidence?.observe(previous: last, current: frame, start: tripStart, interrupted: interrupted,
+                          acceptedFuelLitres: (fuel?.litres ?? 0) - (fuelBefore?.litres ?? 0),
+                          acceptedFuelSeconds: (fuel?.seconds ?? 0) - (fuelBefore?.seconds ?? 0),
+                          provisionalFuel: fuel?.provisional == true)
         let delta = frame.time.timeIntervalSince(last.time)
         if !simulated {
             if diagnostics == nil { diagnostics = TripDiagnostics() }
@@ -278,6 +291,7 @@ struct Trip: Codable, Identifiable {
     }
 
     mutating func finish(incomplete: Bool) {
+        evidence?.finish()
         partial = partial || incomplete
         finished = true
         if let lastPoint = route?.last, lastPoint.time > endTime {
