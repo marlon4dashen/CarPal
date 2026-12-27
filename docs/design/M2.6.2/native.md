@@ -18,4 +18,12 @@ Trip History → saved vehicle trip → Efficiency. Check the Cost, Time and Fue
 
 The iPhone 17 Pro walkthrough used a synthetic saved drive. The fixture supplies pre-departure frames directly and therefore does not establish real adapter latency or connection timing. The UX review passed the breakdown selector, unclassified time, idle fuel, temperature selection, parked readings and all three help popovers. The reviewer identified a cent difference when rounding the two cost shares independently. The display now assigns that cent to other use after rounding idle cost. Stored amounts and slice proportions retain full precision.
 
-The final testTripWarmUp walkthrough passed. [Cost](../../screenshots/trip-cost.png) shows CAD 2.94 plus 0.10 for CAD 3.04 total. [Temperature and Before driving](../../screenshots/trip-temperature.png) show the selected reading and separate 0.03 L estimate.
+The initial testTripWarmUp walkthrough passed. [Cost](../../screenshots/trip-cost.png) shows CAD 2.94 plus 0.10 for CAD 3.04 total. [Temperature and Before driving](../../screenshots/trip-temperature.png) show the selected reading and separate 0.03 L estimate.
+
+## Consolidated Efficiency card
+
+[Summary](../../screenshots/trip-summary.png) · [Partial coverage](../../screenshots/trip-partial.png) · [Expanded](../../screenshots/trip-temperature.png)
+
+On a saved vehicle trip, read the totals and rate, tap Fuel price to open the existing editor, cancel and expand Trip details. Cost and Fuel show the idle percentage with exact amounts beside it. Time retains duration. The chart omits incomplete fuel shares. The summary owns the warning, price and coverage. The existing separate readings and export section holds the raw observations. Weekly insights retain their price controls.
+
+The standard simulator checks testTripWarmUp and testFuelEvidencePartialAlternateTheme passed, including the price sheet, selection, partial estimate and help presentations. Compact, accessibility, regional network lookup and alternate states remain deferred.

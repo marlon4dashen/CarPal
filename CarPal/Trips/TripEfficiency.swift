@@ -17,7 +17,6 @@ struct TripEfficiency: View {
     let evidence: TripEvidenceSummary
     let summary: FuelSummary
     let cost: Double?
-    let editPrice: () -> Void
 
     private enum Metric: String, CaseIterable { case time = "Time", fuel = "Fuel", cost = "Cost" }
     private struct Slice: Identifiable {
@@ -83,51 +82,48 @@ struct TripEfficiency: View {
     }
 
     var body: some View {
-        CarPalCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Trip breakdown").font(.headline)
-                    Spacer()
-                    CarPalInfo(title: "About trip breakdown", message: "Idling means the engine ran while stopped between movements. Other fuel use includes driving and changes in speed. Time between different states or missing readings stays unclassified. Idle fuel is already in the total. Tap a slice or label for its share, then tap the centre to reset.")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Trip breakdown").font(.headline)
+                Spacer()
+                CarPalInfo(title: "About trip breakdown", message: "Idling means the engine ran while stopped between movements. Other fuel use includes driving and changes in speed. Time between different states or missing readings stays unclassified. Idle fuel is already in the total. Tap a slice or label for its share, then tap the centre to reset.")
+            }
+            Picker("Trip breakdown", selection: $metric) {
+                ForEach(Metric.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented).onChange(of: metric) { selected = nil }
+            if let total {
+                if !slices.isEmpty && (metric == .time || evidence.runningWaitSeconds > 0) {
+                    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 12))
+                    layout {
+                        donut(total)
+                        legend
+                    }
+                } else if let idle {
+                    LabeledContent("Recorded while idling", value: label(idle))
                 }
-                Picker("Trip breakdown", selection: $metric) {
-                    ForEach(Metric.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented).onChange(of: metric) { selected = nil }
-                if let total {
-                    if !slices.isEmpty {
-                        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 12))
-                        layout {
-                            donut(total)
-                            legend
-                        }
-                    } else {
-                        LabeledContent("Recorded total", value: label(total))
-                        if let idle { LabeledContent("Recorded while idling", value: label(idle)) }
-                    }
-                    if metric == .time {
-                        Text("Stopped · \(elapsed(evidence.waitingSeconds)) between movements").font(.footnote)
-                    } else {
-                        if partial {
-                            Text("Partial breakdown · Fuel covered \(elapsed(evidence.idleFuelSeconds)) of \(elapsed(evidence.runningWaitSeconds)) observed idling.").foregroundStyle(CarPalColor.warning)
-                        }
-                        if evidence.runningWaitSeconds == 0 { Text("No confirmed idling between movements.") }
-                        if summary.provisional { Text("Provisional estimate · Fuel and cost may be inaccurate.").foregroundStyle(CarPalColor.warning) }
-                        if metric == .cost, let price { Text("CAD \(price.formatted(.number.precision(.fractionLength(3))))/L") }
-                    }
-                } else if summary.litres == nil {
-                    Text("No usable trip fuel readings. Select Time to see recorded movement.")
+                if metric == .time {
+                    Text("Stopped · \(elapsed(evidence.waitingSeconds)) between movements").font(.footnote)
                 } else {
-                    Text("No price available for this drive.")
-                    Button("Set fuel price", action: editPrice).frame(minHeight: 44)
+                    if partial {
+                        Text("Partial breakdown · Fuel covered \(elapsed(evidence.idleFuelSeconds)) of \(elapsed(evidence.runningWaitSeconds)) observed idling.").foregroundStyle(CarPalColor.warning)
+                    }
+                    if evidence.runningWaitSeconds == 0 { Text("No confirmed idling between movements.") }
                 }
-            }.font(.subheadline)
-        }
+            } else if summary.litres == nil {
+                Text("No usable trip fuel readings. Select Time to see recorded movement.")
+            } else {
+                Text("Choose Time or Fuel while cost is unavailable.")
+            }
+        }.font(.subheadline)
+        Divider()
         WarmUpChart(evidence: evidence, duration: trip.duration)
+        Divider()
         BeforeDriving(sample: trip.preDeparture)
     }
 
     private func donut(_ total: Double) -> some View {
         let active = slices.first { $0.id == selected }
+        let share = active?.value ?? slices.first { $0.id == "Idling" }?.value ?? 0
         return ZStack {
             Chart(slices) { slice in
                 SectorMark(angle: .value("Share", slice.value), innerRadius: .ratio(0.75))
@@ -144,10 +140,15 @@ struct TripEfficiency: View {
             }
             Button { selected = nil } label: {
                 VStack(spacing: 3) {
-                    Text(active.map(sliceLabel) ?? label(total)).font(.headline).minimumScaleFactor(0.6).lineLimit(1)
-                    Text(active.map { ($0.value / total).formatted(.percent.precision(.fractionLength(1))) } ?? (metric == .cost ? "Est. cost" : "Total " + metric.rawValue.lowercased())).font(.caption)
+                    if metric == .time && active == nil {
+                        Text(label(total)).font(.headline).minimumScaleFactor(0.6).lineLimit(1)
+                        Text("Total time").font(.caption)
+                    } else {
+                        Text((share / total).formatted(.percent.precision(.fractionLength(1)))).font(.headline)
+                        Text(active?.id ?? "Idling").font(.caption)
+                    }
                 }.frame(width: 98, height: 80)
-            }.buttonStyle(.plain).accessibilityHint("Show the total")
+            }.buttonStyle(.plain).accessibilityHint("Reset chart selection")
         }.frame(width: 142, height: 142)
     }
 
@@ -184,32 +185,30 @@ private struct WarmUpChart: View {
         return "No reading reached 80°C"
     }
     var body: some View {
-        CarPalCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Engine temperature").font(.headline)
-                    Spacer()
-                    CarPalInfo(title: "About engine temperature", message: "This chart shows coolant temperature while the engine ran. Time starts with the trip. The first reading at or above 80°C is a comparison point. It doesn’t tell you when the engine is ready or when it started.")
-                }
-                if let first = points.first {
-                    Text(outcome).font(.subheadline.bold())
-                    Text("First reading · \(Int(first.celsius))°C at \(elapsed(first.time))").font(.footnote)
-                    plot
-                    HStack {
-                        Button { selection = points[max(0, index - 1)].time } label: {
-                            Image(systemName: "chevron.left").frame(width: 44, height: 44)
-                        }.disabled(index == 0).accessibilityLabel("Previous reading")
-                        Spacer()
-                        Text("\(elapsed(points[index].time)) · \(Int(points[index].celsius))°C")
-                            .font(.subheadline.bold()).monospacedDigit()
-                        Spacer()
-                        Button { selection = points[min(points.count - 1, index + 1)].time } label: {
-                            Image(systemName: "chevron.right").frame(width: 44, height: 44)
-                        }.disabled(index == points.count - 1).accessibilityLabel("Next reading")
-                    }.background(CarPalColor.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    Text("Minutes from departure · 80°C reference").font(.caption).foregroundStyle(.secondary)
-                } else { Text("No coolant readings recorded while the engine ran.") }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Engine temperature").font(.headline)
+                Spacer()
+                CarPalInfo(title: "About engine temperature", message: "This chart shows coolant temperature while the engine ran. Time starts with the trip. The first reading at or above 80°C is a comparison point. It doesn’t tell you when the engine is ready or when it started.")
             }
+            if let first = points.first {
+                Text(outcome).font(.subheadline.bold())
+                Text("First reading · \(Int(first.celsius))°C at \(elapsed(first.time))").font(.footnote)
+                plot
+                HStack {
+                    Button { selection = points[max(0, index - 1)].time } label: {
+                        Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                    }.disabled(index == 0).accessibilityLabel("Previous reading")
+                    Spacer()
+                    Text("\(elapsed(points[index].time)) · \(Int(points[index].celsius))°C")
+                        .font(.subheadline.bold()).monospacedDigit()
+                    Spacer()
+                    Button { selection = points[min(points.count - 1, index + 1)].time } label: {
+                        Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                    }.disabled(index == points.count - 1).accessibilityLabel("Next reading")
+                }.background(CarPalColor.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                Text("Minutes from departure · 80°C reference").font(.caption).foregroundStyle(.secondary)
+            } else { Text("No coolant readings recorded while the engine ran.") }
         }
     }
     private var plot: some View {
@@ -247,31 +246,29 @@ private struct WarmUpChart: View {
 private struct BeforeDriving: View {
     let sample: DepartureEvidence?
     var body: some View {
-        CarPalCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Before driving").font(.headline)
-                    Spacer()
-                    CarPalInfo(title: "About readings before driving", message: "Automatic monitoring starts collecting after your car connects and its identity is verified. Only uninterrupted readings while parked just before departure count. A cool engine reading alone can’t confirm a cold start.")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Before driving").font(.headline)
+                Spacer()
+                CarPalInfo(title: "About readings before driving", message: "Automatic monitoring starts collecting after your car connects and its identity is verified. Only uninterrupted readings while parked just before departure count. A cool engine reading alone can’t confirm a cold start.")
+            }
+            if let sample {
+                if let temp = sample.firstCoolantCelsius {
+                    LabeledContent("First coolant reading", value: "\(Int(temp))°C")
                 }
-                if let sample {
-                    if let temp = sample.firstCoolantCelsius {
-                        LabeledContent("First coolant reading", value: "\(Int(temp))°C")
+                Text("Engine runtime at first reading · \(elapsed(Double(sample.firstEngineRuntimeSeconds)))")
+                if sample.seconds > 0 {
+                    LabeledContent("Engine running", value: elapsed(sample.seconds) + " observed")
+                }
+                if let fuel = sample.fuel {
+                    LabeledContent("Fuel used", value: volume(fuel.litres))
+                    if fuel.provisional == true { Text("Provisional fuel estimate").foregroundStyle(CarPalColor.warning) }
+                    if fuel.seconds + 0.001 < sample.seconds {
+                        Text("Partial fuel readings · \(elapsed(fuel.seconds)) covered").foregroundStyle(CarPalColor.warning)
                     }
-                    Text("Engine runtime at first reading · \(elapsed(Double(sample.firstEngineRuntimeSeconds)))")
-                    if sample.seconds > 0 {
-                        LabeledContent("Engine running", value: elapsed(sample.seconds) + " observed")
-                    }
-                    if let fuel = sample.fuel {
-                        LabeledContent("Fuel used", value: volume(fuel.litres))
-                        if fuel.provisional == true { Text("Provisional fuel estimate").foregroundStyle(CarPalColor.warning) }
-                        if fuel.seconds + 0.001 < sample.seconds {
-                            Text("Partial fuel readings · \(elapsed(fuel.seconds)) covered").foregroundStyle(CarPalColor.warning)
-                        }
-                    } else { Text("Fuel use unavailable") }
-                    Text("Earlier fuel use is unknown. These readings are separate from trip totals.").foregroundStyle(.secondary)
-                } else { Text("No readings were recorded before this drive.") }
-            }.font(.subheadline)
-        }
+                } else { Text("Fuel use unavailable") }
+                Text("Earlier fuel use is unknown. These readings are separate from trip totals.").foregroundStyle(.secondary)
+            } else { Text("No readings were recorded before this drive.") }
+        }.font(.subheadline)
     }
 }

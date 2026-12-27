@@ -165,9 +165,6 @@ final class NX300Vehicle3DJourneyTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
         app.buttons["report.Efficiency"].tap()
         attach("fuel-trip")
-        let details = button("Fuel details", in: app)
-        if !details.isHittable { app.swipeUp() }
-        details.tap()
         XCTAssertTrue(app.buttons["About this estimate"].firstMatch.waitForExistence(timeout: 5))
         attach("fuel-details")
         price.tap()
@@ -780,17 +777,14 @@ extension NX300Vehicle3DJourneyTests {
     private func verifyFuelEvidenceProvisional(light: Bool) {
         let app = fuelFixture(["-simulate019D", "-fuelPriced"], light: light)
         attach("A01-provisional")
-        for label in ["2.04 L", "3.47", "019D", "provisional"] {
+        for label in ["2.04 L", "3.47", "provisional"] {
             XCTAssertTrue(fuelText(label, in: app).exists, label)
         }
         fuelHelp("About this estimate", capture: "A07-estimate", in: app)
-        let details = button("Fuel details", in: app)
-        tapFuelControl(details, in: app)
         XCTAssertTrue(fuelText("8.5 L/100 km", in: app).waitForExistence(timeout: 4))
         attach("A07-details")
         app.swipeUp()
         attach("A07-details-scrolled")
-        tapFuelControl(details, in: app)
         app.swipeUp()
         attach("A01-readings")
         fuelHelp("About fuel readings", capture: "A07-readings", in: app)
@@ -894,7 +888,6 @@ extension NX300Vehicle3DJourneyTests {
         attach("A03-direct")
         XCTAssertTrue(fuelText("2.04 L", in: app).exists)
         XCTAssertFalse(fuelText("provisional", in: app).exists)
-        tapFuelControl(button("Fuel details", in: app), in: app)
         XCTAssertTrue(fuelText("8.5 L/100 km", in: app).waitForExistence(timeout: 4))
         attach("A03-details")
         app.swipeUp()
@@ -1559,7 +1552,17 @@ extension NX300Vehicle3DJourneyTests {
     @MainActor
     func testTripWarmUp() {
         let app = fuelFixture(["-simulateWarmup"])
-        XCTAssertTrue(fuelText("Trip breakdown", in: app).waitForExistence(timeout: 5))
+        let details = button("Trip details", in: app)
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["About trip breakdown"].exists)
+        attach("Summary")
+        tapFuelControl(app.buttons["fuel.price"], in: app)
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 4))
+        attach("Price-editor")
+        app.buttons["Cancel"].tap()
+        tapFuelControl(details, in: app)
+        XCTAssertTrue(app.buttons["About trip breakdown"].waitForExistence(timeout: 5))
+        tapFuelControl(app.buttons["Cost"].firstMatch, in: app)
         attach("Cost")
         app.buttons["Time"].firstMatch.tap()
         attach("Time")

@@ -84,7 +84,7 @@ struct FuelCard: View {
 
     private var estimateTitle: String {
         if summary.provisional {
-            return summary.partial ? "Partial provisional estimate · 019D" : "Provisional estimate · 019D"
+            return summary.partial ? "Partial provisional estimate" : "Provisional estimate"
         }
         return summary.partial ? "Partial fuel estimate" : "Fuel estimate"
     }
@@ -100,12 +100,12 @@ struct FuelCard: View {
         return summary.cost(prices: settings.manual)
     }
 
+    private var tripPrice: FuelPrice? {
+        guard let settings, amount != nil else { return nil }
+        return summary.appliedManualPrice(settings.automatic ? regional : settings.manual)
+    }
+
     var body: some View {
-        if !weekly, let trip, let evidence = trip.evidence {
-            TripEfficiency(trip: trip, evidence: evidence, summary: summary, cost: amount) {
-                editing = true
-            }
-        }
         CarPalCard {
             VStack(alignment: .leading, spacing: 12) {
                 if weekly {
@@ -145,20 +145,36 @@ struct FuelCard: View {
                             }
                         } else {
                             HStack {
-                                Text(estimateTitle).font(.subheadline)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    if let rate = summary.per100 {
+                                        Text("≈ \(rate.formatted(.number.precision(.fractionLength(1)))) L/100 km")
+                                    }
+                                    if summary.partial || summary.provisional {
+                                        Text(estimateTitle).foregroundStyle(CarPalColor.warning)
+                                    }
+                                    if let settings, settings.automatic {
+                                        Text(settings.label).font(.caption)
+                                        if let quote = tripPrice {
+                                            Text("Survey · " + quote.effective.formatted(Date.FormatStyle(date: .abbreviated, timeZone: TimeZone(identifier: "America/Toronto")!))).font(.caption)
+                                        }
+                                        surveyLink.font(.caption)
+                                    } else if settings != nil && amount == nil {
+                                        Text("No saved price applies to this drive.").font(.caption)
+                                    }
+                                }.font(.subheadline)
                                 Spacer()
-                                CarPalInfo(title: "About this estimate", message: (summary.partial ? coverage + " " : "") + "Only sections with both speed and fuel readings count.")
+                                CarPalInfo(title: "About this estimate", message: "Only sections with both speed and fuel readings count. " + (settings?.automatic == true ? "The Ontario survey can be up to eight days older than this drive. Your price may differ." : "Cost uses the fuel price that applies on the drive date."))
                             }
                             if summary.provisional {
                                 Text("Fuel use and cost may be inaccurate.").font(.footnote)
-                                if summary.partial { Text(coverage).font(.footnote.weight(.medium)) }
                             }
+                            if summary.partial { Text(coverage).font(.footnote.weight(.medium)) }
                         }
                         if weekly && amount == nil && (request == nil || resolved == request) {
                             Text("Cost unavailable. A drive is missing a fuel price.")
                                 .font(.footnote.weight(.medium)).foregroundStyle(CarPalColor.warning)
                         }
-                        if summary.per100 != nil || settings != nil {
+                        if weekly && (summary.per100 != nil || settings != nil) {
                             DisclosureGroup("Fuel details") {
                                 VStack(alignment: .leading, spacing: 8) {
                                     if let rate = summary.per100 {
@@ -167,21 +183,14 @@ struct FuelCard: View {
                                     if let settings, settings.automatic {
                                         Text(settings.label)
                                         if resolved == request {
-                                            if !weekly || summary.fuelCount == 1 {
+                                            if summary.fuelCount == 1 {
                                                 PriceQuote(prices: regional, date: first)
                                             }
                                             Text("Each drive uses the latest Ontario survey on or before its date, up to eight days earlier. Your actual price may differ.")
                                         }
                                         surveyLink
-                                    } else if let settings {
-                                        if !weekly, let price = summary.appliedManualPrice(settings.manual), amount != nil {
-                                            let amount = price.cadPerLitre.formatted(.currency(code: "CAD").precision(.fractionLength(3)))
-                                            Text("\(amount)/L · Your saved price")
-                                        } else if weekly {
-                                            Text(amount == nil ? "No saved price applies to one or more drives." : "Cost uses the price you saved for each drive.")
-                                        } else {
-                                            Text("No saved price applies to this drive.")
-                                        }
+                                    } else if settings != nil {
+                                        Text(amount == nil ? "No saved price applies to one or more drives." : "Cost uses the price you saved for each drive.")
                                     }
                                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
                             }.font(.subheadline)
@@ -193,8 +202,21 @@ struct FuelCard: View {
                                 Text("Regional price unavailable for some readings. Try again later or enter a price.").font(.caption)
                             }
                         }
-                        Button(settings == nil ? "Set fuel price" : "Edit fuel price") {
-                            editing = true
+                        Button { editing = true } label: {
+                            if weekly {
+                                Text(settings == nil ? "Set fuel price" : "Edit fuel price")
+                            } else {
+                                HStack {
+                                    Text("Fuel price")
+                                    Spacer()
+                                    if let quote = tripPrice {
+                                        Text(quote.cadPerLitre.formatted(.currency(code: "CAD").precision(.fractionLength(3))) + "/L")
+                                    } else if request == nil || resolved == request {
+                                        Text(settings == nil ? "Set price" : "Edit price")
+                                    }
+                                    Image(systemName: "chevron.right").font(.caption)
+                                }.font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+                            }
                         }.accessibilityIdentifier("fuel.price")
                         .sheet(isPresented: $editing) {
                             FuelPriceEditor(settings: storedSettings, first: first, gasoline: gasoline, regionalGrades: regionalGrades) { updated in
@@ -204,6 +226,14 @@ struct FuelCard: View {
                     } else {
                         Label(summary.missingFuel, systemImage: "fuelpump")
                             .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if !weekly, let trip, let evidence = trip.evidence {
+                        Divider()
+                        DisclosureGroup {
+                            TripEfficiency(trip: trip, evidence: evidence, summary: summary, cost: amount)
+                        } label: {
+                            Label("Trip details", systemImage: "chart.pie").font(.subheadline.bold()).frame(minHeight: 44)
+                        }
                     }
                 }
             }
