@@ -174,14 +174,8 @@ final class TripGPS: NSObject, CLLocationManagerDelegate {
     }
 }
 
-struct TripRouteMap: View {
-    let points: [RoutePoint]
-    var events: [DrivingHabits.Event] = []
-    let preview: Bool
-    let resolve: (DrivingHabits.Event) -> DrivingHabits.Event
-    @State private var focused: Date?
-    @State private var camera: MapCameraPosition = .automatic
-    private var segments: [[RoutePoint]] {
+extension RoutePoint {
+    static func segments(_ points: [RoutePoint]) -> [[RoutePoint]] {
         var groups = [[RoutePoint]]()
         for point in points {
             if let last = groups.last?.last, point.time.timeIntervalSince(last.time) <= 45 {
@@ -190,6 +184,15 @@ struct TripRouteMap: View {
         }
         return groups
     }
+}
+
+struct TripRouteMap: View {
+    let points: [RoutePoint]
+    var events: [DrivingHabits.Event] = []
+    let preview: Bool
+    let resolve: (DrivingHabits.Event) -> DrivingHabits.Event
+    @State private var focused: Date?
+    @State private var camera: MapCameraPosition = .automatic
     private func focus(_ event: DrivingHabits.Event, at point: RoutePoint) {
         focused = event.time
         camera = .region(MKCoordinateRegion(center: point.coordinate,
@@ -231,7 +234,7 @@ struct TripRouteMap: View {
                 CarPalInfo(title: "About the route", message: "The pins show the first and last recorded locations. Gaps can occur. Nearby locations may help estimate where you stopped." + summary)
             }
             Map(position: $camera, interactionModes: .all) {
-                ForEach(segments, id: \.first?.time) { segment in
+                ForEach(RoutePoint.segments(points), id: \.first?.time) { segment in
                     if segment.count > 1 {
                         MapPolyline(coordinates: segment.map(\.coordinate)).stroke(.blue, lineWidth: 5)
                     }

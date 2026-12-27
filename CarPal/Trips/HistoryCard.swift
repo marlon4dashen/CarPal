@@ -26,13 +26,8 @@ struct HistoryCard: View {
                         let brief = latest ? trip.brief : nil
                         let attention = brief?.attention ?? (row.eventCount > 0 || row.title == "Needs attention")
                         metrics(trip)
-                        if let points = trip.route, let region = historyRegion(points) {
-                            Map(initialPosition: .region(region), interactionModes: []) {}
-                                .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-                                .frame(height: 112)
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                                .allowsHitTesting(false)
-                                .accessibilityLabel("Saved trip area")
+                        if let route = trip.route {
+                            HistoryRoutePreview(points: route, events: trip.role == .driver ? trip.reportHabits?.events ?? [] : [])
                         }
                         Text(brief?.title ?? row.title).font(.subheadline)
                             .foregroundStyle(attention ? CarPalColor.warning : CarPalColor.ink)
@@ -93,16 +88,59 @@ struct HistoryCard: View {
     }
 }
 
-// Keep the view regional even for a single fix or a short drive.
-private func historyRegion(_ points: [RoutePoint]) -> MKCoordinateRegion? {
-    var bounds = MKMapRect.null
-    for point in points where CLLocationCoordinate2DIsValid(point.coordinate) {
-        bounds = bounds.union(MKMapRect(origin: MKMapPoint(point.coordinate), size: MKMapSize(width: 1, height: 1)))
+private struct HistoryRoutePreview: View {
+    let points: [RoutePoint]
+    let events: [DrivingHabits.Event]
+
+    var body: some View {
+        let fixes = points.filter { CLLocationCoordinate2DIsValid($0.coordinate) }
+        if let first = fixes.first, let last = fixes.last {
+            let locations = events.compactMap { $0.nearby(fixes) }
+            Map(initialPosition: .region(region(fixes)), interactionModes: []) {
+                ForEach(RoutePoint.segments(fixes), id: \.first?.time) { segment in
+                    if segment.count > 1 {
+                        MapPolyline(coordinates: segment.map(\.coordinate)).stroke(.blue, lineWidth: 3)
+                    }
+                }
+                ForEach(locations.indices, id: \.self) { index in
+                    Annotation("Driving event", coordinate: locations[index].coordinate) {
+                        Circle().fill(.yellow).frame(width: 8, height: 8).overlay(Circle().stroke(.black))
+                    }.annotationTitles(.hidden)
+                }
+                if fixes.count == 1 {
+                    pin(first, "Recorded location", "mappin", .white)
+                } else {
+                    pin(first, "First recorded location", "circle", .white)
+                    pin(last, "Last recorded location", "flag.checkered", .black)
+                }
+            }
+            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .frame(height: 112)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(fixes.count == 1 ? "Recorded location" : "Recorded route with first and last locations")
+        }
     }
-    guard !bounds.isNull else { return nil }
-    let center = MKMapPoint(x: bounds.midX, y: bounds.midY).coordinate
-    let metres = MKMetersPerMapPointAtLatitude(center.latitude)
-    return MKCoordinateRegion(center: center,
-                              latitudinalMeters: max(8000, bounds.height * metres * 1.4),
-                              longitudinalMeters: max(8000, bounds.width * metres * 1.4))
+
+    private func pin(_ point: RoutePoint, _ title: String, _ symbol: String, _ color: Color) -> some MapContent {
+        Annotation(title, coordinate: point.coordinate) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .heavy))
+                .foregroundStyle(color == .black ? Color.white : Color.black).frame(width: 21, height: 21)
+                .background(color, in: Circle()).overlay(Circle().stroke(color == .black ? Color.white : Color.black, lineWidth: 1.5))
+                .shadow(radius: 2)
+        }.annotationTitles(.hidden)
+    }
+
+    private func region(_ fixes: [RoutePoint]) -> MKCoordinateRegion {
+        var bounds = MKMapRect.null
+        for fix in fixes {
+            bounds = bounds.union(MKMapRect(origin: MKMapPoint(fix.coordinate), size: MKMapSize(width: 1, height: 1)))
+        }
+        let center = MKMapPoint(x: bounds.midX, y: bounds.midY).coordinate
+        let metres = MKMetersPerMapPointAtLatitude(center.latitude)
+        return MKCoordinateRegion(center: center,
+                                  latitudinalMeters: max(350, bounds.height * metres * 1.8),
+                                  longitudinalMeters: max(350, bounds.width * metres * 1.5))
+    }
 }

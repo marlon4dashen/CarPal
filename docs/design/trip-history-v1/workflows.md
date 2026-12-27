@@ -14,7 +14,7 @@
 | H8 | From a filtered list, open filters, tap Clear and show all trips. | All roles and unrestricted ranges are restored after confirmation. Trip order and saved roles remain intact. |
 | H9 | Reset. Select Fail next save. Change Unconfirmed to Driver. Retry the same change. | The failed edit keeps Unconfirmed visible with a reason. Retry updates only that card. |
 | H10 | Show Driver trips with blank ranges. Change the 8 min trip to Passenger. Clear filters. | The changed trip leaves the filtered list and reappears as Passenger after clearing. |
-| H11 | Compare trips with and without saved GPS points. | Only the former shows a read-only region map. Tapping it opens the report. |
+| H11 | Compare trips with and without saved GPS points. | Only the former shows a read-only map. Check the recorded line, gaps, ring and checkered flag. Tapping it opens the report. |
 
 Production validation should also cover interrupted monitoring, no saved trips, unavailable distances, locale-specific decimals, large text, VoiceOver and compact screens. On save failure retain the old role and offer retry. Verify separate accessible names and 44-point targets for the report and role controls.
 
@@ -26,6 +26,6 @@ Production validation should also cover interrupted monitoring, no saved trips, 
 | H4–H6 | Pass | Combined criteria returned only the 35 min drive. Cancel restored the 10 min minimum. A 60–35 min range showed a correction message. Removing the upper limit allowed submission. |
 | H7–H8 | Pass | Zero matches showed Clear filters. Clearing in the list and clearing in the sheet followed by confirmation both restored five cards. |
 | H9–H10 | Pass | Failed save retained Unconfirmed. Repeating the selection saved Driver. Changing the 8 min Driver to Passenger removed it from the Driver list. Clearing restored all five with the corrected role. |
-| H11 | Revised | The area map supersedes the original speed illustration. See the native review. |
+| H11 | Revised | The saved route and symbolic endpoints replace the plain area map. See the native review. |
 
 The prototype stores edits in memory. Confirm persistence after relaunch, estimated ending labels and native controls separately.

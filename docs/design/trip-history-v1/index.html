@@ -33,9 +33,8 @@ footer{border-top:1px solid var(--line);font-size:.91rem}
 .role{max-width:100%;text-align:right}
 .accent,#count{color:var(--accent)}.warn{color:var(--warn)}
 .stats{font-size:1.08rem;font-weight:600;font-variant-numeric:tabular-nums}
-svg{width:112px;height:64px;border-radius:11px;background:#284254;border:1px solid var(--line)}
-.stats{display:grid;gap:4px}
-.stats small{font-weight:500}
+svg{width:100%;height:auto;border-radius:11px;background:#284254;border:1px solid var(--line)}
+.open{grid-template-columns:minmax(0,1fr)}
 dialog{color:var(--ink);padding:16px;margin:auto;width:min(370px,94vw);max-height:92dvh}
 dialog::backdrop{background:#02060eb3}
 input,dialog select{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--canvas);padding:0 10px;margin-top:6px}
@@ -95,14 +94,23 @@ function result(f){
 function previewMap(t){
  if(!t.region)return ''
  const barrie=t.id===1
- return `<svg viewBox="0 0 112 64" aria-label="Trip area near ${t.region}" role="img">
- <defs><pattern id="roads${t.id}" width="16" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(${barrie?25:-14})"><path d="M0 0H16V11H0Z M6 0V11M0 6H16" fill="none" stroke="#647684" stroke-width=".7"/></pattern></defs>
- <path fill="#266052" d="${barrie?'M0 25L28 4L72 0L87 12L111 5V0H0Z M0 49L36 64H0Z':'M11 0L20 9L13 16L37 34L32 46L49 64H31L18 44L27 36L4 18L11 8L5 0Z M75 0Q111 23 78 64H96Q123 23 86 0Z'}"/>
- <path fill="url(#roads${t.id})" d="M0 0H112V64H0Z"/>
- <path stroke="#9bb1be" fill="none" stroke-width="1.4" d="${barrie?'M0 7L112 56M12 64L42 0M55 64L86 0M0 34L68 64':'M-5 27L107 0M25 64L112 41M9 0L26 64M73 0L88 64'}"/>
- <path stroke="#e5b465" stroke-width="2.6" fill="none" d="${barrie?'M33 70Q18 40 40 27T57 -6':'M-2 50C24 59 87 34 115 39M54 -2L69 68'}"/>
- ${barrie?'<path d="M112 15L83 27Q54 27 67 39L89 48L112 64Z" fill="#196995"/>':''}
- <text x="56" y="33" dy=".3em" font-size="12" font-weight="650" text-anchor="middle" fill="white" stroke="#142735" stroke-width="3.5" paint-order="stroke">${t.region}</text>
+ const path=barrie?'M49 90L68 54L96 68L107 46 M137 40L163 53L178 25L230 50':'M46 90L40 68L109 51L117 79L195 59L190 38L266 34'
+ const pin=(x,y,first)=>`<g transform="translate(${x} ${y})">
+ <circle r="13" fill="${first?'white':'#101720'}" stroke="${first?'#101720':'white'}" stroke-width="1.8"/>
+ ${first?'<circle r="5" fill="none" stroke="#101720" stroke-width="2.6"/>':
+ '<path d="M-6 7V-7H6V2H-6" fill="none" stroke="white" stroke-width="1.5"/><path d="M-6 -7h3v3h-3zM0 -7h3v3H0zM-3 -4h3v3h-3zM3 -4h3v3H3zM-6 -1h3v3h-3zM0 -1h3v3H0z" fill="white"/>'}
+ </g>`
+ return `<svg viewBox="0 0 324 112" aria-label="Saved route near ${t.region}, first and last recorded locations${barrie?', with a gap':''}" role="img">
+ <defs><pattern id="roads${t.id}" width="30" height="19" patternUnits="userSpaceOnUse" patternTransform="rotate(${barrie?27:-14})"><path d="M0 0H30V19H0Z M11 0V19M0 9H30" fill="none" stroke="#647684" stroke-width=".7"/></pattern></defs>
+ <path fill="#266052" d="${barrie?'M0 63L32 15L92 0L190 15L224 0H0Z M0 94L45 112H0Z':'M11 0L20 9L13 16L37 34L32 46L49 112H32L18 44L27 36L4 18L11 8L5 0Z M205 0Q267 23 221 112H244Q282 23 222 0Z'}"/>
+ <path fill="url(#roads${t.id})" d="M0 0H324V112H0Z"/>
+ <path stroke="#a5b4c2" opacity=".65" fill="none" stroke-width="1.5" d="${barrie?'M0 7L210 112M38 112L97 0M133 112L190 0M77 0L290 109':'M0 78L308 0M0 109L324 26M23 0L51 112M96 0L126 112M180 0L208 112'}"/>
+ <path stroke="#b89a68" stroke-width="2.6" fill="none" d="${barrie?'M78 116Q64 72 116 40T152 -6':'M-2 96C62 113 254 61 326 75'}"/>
+ ${barrie?'<path d="M324 15L278 39Q234 48 250 67L282 80L324 112Z" fill="#196995"/>':''}
+ <text x="157" y="99" font-size="13" font-weight="650" text-anchor="middle" fill="white" stroke="#142735" stroke-width="3.5" paint-order="stroke">${t.region}</text>
+ <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${path}" stroke="#112c43" stroke-width="6"/><path d="${path}" stroke="#35a3ff" stroke-width="3.6"/></g>
+ ${barrie?'<g fill="#ffd24c" stroke="#142735" stroke-width="1.5"><circle cx="96" cy="68" r="4"/><circle cx="163" cy="53" r="4"/></g>':''}
+ ${pin(barrie?49:46,90,true)}${pin(barrie?230:266,barrie?50:34,false)}
  </svg>`
 }
 const distance=t=>t.km==null?'Distance unavailable':'≈ '+t.km.toFixed(2)+' km'
@@ -123,7 +131,7 @@ function render(message=''){
  <button class="open" data-id="${t.id}">
  ${!t.id?'<small class="accent">Latest trip</small>':[2,4].includes(t.id)?'<small>Phone trip</small>':''}
  <span class="row"><b>${t.date}</b><span class="arrow" aria-hidden="true">›</span></span>
- <span class="row"><span class="stats">${distance(t)}<small>${t.min} min</small></span>${previewMap(t)}</span>
+ <span class="stats">${distance(t)} · ${t.min} min</span>${previewMap(t)}
  <span class="${t.events||t.note?'warn':''}">${t.events?'⚠ ':''}${t.title}${t.note?' · '+t.note:''}</span>
  </button>
  <footer class="row"><small>${events(t)}</small><select class="role" aria-label="Travel mode for ${t.date}" data-id="${t.id}">${options.replace('value="'+t.role+'"','value="'+t.role+'" selected')}</select></footer>
@@ -162,7 +170,7 @@ function page(t){
  position=q('main').scrollTop
  q('header').hidden=q('#history').hidden=true
  q('#page').hidden=false
- q('#page').innerHTML='<button id="back">‹ Trip History</button>'+(t?`<h1>Trip report</h1><p>${t.date} · ${roles[t.role]}</p><h2>${distance(t)} · ${t.min} min</h2><p>${t.title} · ${events(t)} ${t.note||''}</p>`:'<h1>Driving insights</h1><p>Simulation · 2020 Lexus NX 300</p><p>History filters don’t change your driving insights.</p>')
+ q('#page').innerHTML='<button id="back">‹ Trip History</button>'+(t?`<h1>Trip report</h1><p>${t.date} · ${roles[t.role]}</p><h2>${distance(t)} · ${t.min} min</h2><p>${t.title} · ${events(t)} ${t.note||''}</p>${previewMap(t)}`:'<h1>Driving insights</h1><p>Simulation · 2020 Lexus NX 300</p><p>History filters don’t change your driving insights.</p>')
  q('#back').onclick=back;q('main').scrollTop=0;q('#back').focus()
 }
 function back(){q('header').hidden=q('#history').hidden=false;q('#page').hidden=true;q('main').scrollTop=position}

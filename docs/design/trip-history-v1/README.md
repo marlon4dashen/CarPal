@@ -6,4 +6,4 @@ Find a drive by its saved area, timing, distance or travel type. Keep the existi
 
 Try changing the latest trip from Unconfirmed to Driver. Open Filters, select Driver and enter minimum and maximum minutes and kilometres. Check the match count before applying. Edit a displayed role to see it leave the filtered list. Clear filters to see it again.
 
-The read-only map uses saved GPS bounds. Apple Maps supplies streets and place labels, which vary by zoom and network availability. No extra location permission, geocoding or changes to trip capture are required. Trips without saved coordinates remain text-only.
+The read-only map fits the saved route. A ring marks the first recorded location and a checkered flag marks the last. Driver trips can also show yellow driving event dots. Apple Maps supplies streets and place labels, which vary by zoom and network availability. No extra location permission, geocoding or changes to trip capture are required. Trips without saved coordinates remain text-only.

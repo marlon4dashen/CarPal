@@ -1603,7 +1603,8 @@ extension NX300Vehicle3DJourneyTests {
         role.tap()
         attach("Role")
         app.buttons["Driver"].tap()
-        latest.tap()
+        // Tap the read-only map in the middle of the card.
+        latest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
         XCTAssertTrue(app.navigationBars["Trip report"].waitForExistence(timeout: 5))
         XCTAssertFalse(role.exists)
         attach("Report")
